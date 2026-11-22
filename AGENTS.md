@@ -1,12 +1,19 @@
 # Flywheel
 
-A GTK4 app for GNOME, written in Rust, that sets a target power on a Bluetooth bike trainer.
+A GTK4/libadwaita app for GNOME, written in Rust, that composes FTP-relative bike workouts and rides them on a Bluetooth bike trainer.
 
 ## Public repository
 
 Everything committed or filed here is public. Write placeholders for anything personal, and use synthetic or anonymised data in test fixtures (no real names, emails, user IDs, hostnames, IP addresses, tokens, or Bluetooth device addresses and serial numbers). Real hosts and credentials stay in the local environment: the git remote, `~/.config`.
 
 Every agent-written commit carries a `Co-Authored-By` trailer, so AI involvement stays traceable from history.
+
+## Flathub
+
+[Flathub's generative AI policy](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy) (checked 2026-10-31) sets two rules:
+
+- The Flatpak manifest and the Flathub submission (its pull request, commit messages, description, review comments and replies) are human-written. Agents research, explain and debug them, and the human writes them.
+- AI-generated code and docs are disclosed at submission. Every agent-written commit carries a `Co-Authored-By` trailer, so the disclosure can be traced from history.
 
 ## Agent skills
 
