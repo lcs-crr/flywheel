@@ -10,8 +10,11 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+async-trait = "0.1"
 gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
 relm4 = { version = "0.11", features = ["libadwaita", "gnome_46"] }
+thiserror = "2"
+tokio = { version = "1", default-features = false, features = ["sync", "time"] }
 
 # The dev profile keeps line tables only, which is what backtraces and a debugger's line stepping need. It drops the variable and type information that made up most of the size of every test binary. Each integration test in crates/flywheel/tests/ links the whole app library, with GTK, libadwaita and relm4, into its own binary, so the saving adds up. A debugging session that needs to inspect variables can set CARGO_PROFILE_DEV_DEBUG=2 in the environment. The release profile is left alone.
 [profile.dev]

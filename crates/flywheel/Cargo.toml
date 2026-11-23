@@ -11,3 +11,7 @@ publish = false
 adw.workspace = true
 gtk.workspace = true
 relm4.workspace = true
+
+[dev-dependencies]
+flywheel-trainer = { path = "../flywheel-trainer" }
+tokio = { workspace = true, features = ["macros", "rt"] }
