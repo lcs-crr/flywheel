@@ -97,19 +97,31 @@ pub fn saved_workouts(dir: &Path) -> Vec<Workout> {
         .workouts
 }
 
-/// The steady blocks of the only saved workout, as (target percent, duration in seconds), or None while no single workout is saved.
-pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
+/// The blocks of the only saved workout, or None while no single workout is saved.
+pub fn saved_block_list(dir: &Path) -> Option<Vec<Block>> {
     let workouts = saved_workouts(dir);
     let [workout] = workouts.as_slice() else {
         return None;
     };
-    Some(
-        workout
-            .blocks
-            .iter()
-            .map(|block| (block.target_percent(), block.duration_secs()))
-            .collect(),
-    )
+    Some(workout.blocks.clone())
+}
+
+/// The steady blocks of the only saved workout, as (target percent, duration in seconds), or None while no single workout is saved. A ramp block has two targets, so a test that saves one reads it with `saved_block_list`.
+pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
+    saved_block_list(dir).map(|blocks| {
+        blocks
+            .into_iter()
+            .map(|block| match block {
+                Block::Steady {
+                    target_percent,
+                    duration_secs,
+                } => (target_percent, duration_secs),
+                Block::Ramp { .. } => {
+                    panic!("the workout has a ramp block, which saved_blocks cannot show")
+                }
+            })
+            .collect()
+    })
 }
 
 /// The FTP entry the rider can see, in Preferences.

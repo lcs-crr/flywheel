@@ -20,6 +20,10 @@ fn steady(percent: u32, secs: u32) -> Block {
     Block::steady(percent, secs).expect("a valid steady block")
 }
 
+fn ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::ramp(start, end, secs).expect("a valid ramp block")
+}
+
 fn workout(name: &str) -> Workout {
     Workout::with_id(id(), name).expect("a valid name")
 }
@@ -191,9 +195,10 @@ fn a_file_without_a_description_loads_with_an_empty_one() {
 
 #[test]
 fn an_unknown_block_kind_makes_the_file_unreadable() {
+    // Intervals are a later kind, so this release reads them as unknown.
     let text = format!(
-        r#"{{"version": 1, "id": "{ID}", "name": "Ramp", "description": "",
-            "blocks": [{{"kind": "ramp", "start_percent": 50, "end_percent": 90, "duration_secs": 300}}]}}"#
+        r#"{{"version": 1, "id": "{ID}", "name": "Intervals", "description": "",
+            "blocks": [{{"kind": "intervals", "work_percent": 120, "work_secs": 60, "rest_secs": 60, "repeats": 5}}]}}"#
     );
     assert!(matches!(
         Workout::from_json(&text),
@@ -242,6 +247,11 @@ fn out_of_limit_values_in_a_file_make_it_unreadable() {
     let block = |percent: u32, secs: u32| {
         format!(r#"{{"kind": "steady", "target_percent": {percent}, "duration_secs": {secs}}}"#)
     };
+    let ramp_block = |start: u32, end: u32, secs: u32| {
+        format!(
+            r#"{{"kind": "ramp", "start_percent": {start}, "end_percent": {end}, "duration_secs": {secs}}}"#
+        )
+    };
     let file = |name: &str, blocks: &str| {
         format!(
             r#"{{"version": 1, "id": "{ID}", "name": "{name}", "description": "", "blocks": [{blocks}]}}"#
@@ -251,6 +261,18 @@ fn out_of_limit_values_in_a_file_make_it_unreadable() {
         (
             file("Zero target", &block(0, 300)),
             LimitError::InvalidTarget,
+        ),
+        (
+            file("Zero ramp start", &ramp_block(0, 100, 300)),
+            LimitError::InvalidStartTarget,
+        ),
+        (
+            file("Big ramp end", &ramp_block(100, 301, 300)),
+            LimitError::InvalidEndTarget,
+        ),
+        (
+            file("Long ramp", &ramp_block(100, 50, 21601)),
+            LimitError::InvalidDuration,
         ),
         (
             file("Big target", &block(301, 300)),
@@ -342,9 +364,12 @@ fn a_target_change_keeps_the_duration_and_the_other_blocks() {
     let mut workout = workout("Edit");
     workout.add_block(steady(50, 60)).expect("fits");
     workout.add_block(steady(70, 90)).expect("fits");
-    workout.set_target(0, 120).expect("a valid target");
+    workout.set_steady_target(0, 120).expect("a valid target");
     assert_eq!(workout.blocks, vec![steady(120, 60), steady(70, 90)]);
-    assert_eq!(workout.set_target(0, 301), Err(LimitError::InvalidTarget));
+    assert_eq!(
+        workout.set_steady_target(0, 301),
+        Err(LimitError::InvalidTarget)
+    );
     assert_eq!(workout.blocks, vec![steady(120, 60), steady(70, 90)]);
 }
 
@@ -397,4 +422,197 @@ fn workouts_sort_by_name_ignoring_case_and_then_by_id() {
             ("Gamma".to_owned(), 4),
         ]
     );
+}
+
+#[test]
+fn a_ramp_target_is_one_to_three_hundred_percent_at_each_end() {
+    assert_eq!(
+        Block::ramp(0, 100, 300),
+        Err(LimitError::InvalidStartTarget)
+    );
+    assert!(Block::ramp(1, 100, 300).is_ok());
+    assert!(Block::ramp(300, 100, 300).is_ok());
+    assert_eq!(
+        Block::ramp(301, 100, 300),
+        Err(LimitError::InvalidStartTarget)
+    );
+    assert_eq!(Block::ramp(100, 0, 300), Err(LimitError::InvalidEndTarget));
+    assert!(Block::ramp(100, 1, 300).is_ok());
+    assert!(Block::ramp(100, 300, 300).is_ok());
+    assert_eq!(
+        Block::ramp(100, 301, 300),
+        Err(LimitError::InvalidEndTarget)
+    );
+}
+
+#[test]
+fn a_ramp_that_rises_falls_or_stays_flat_is_valid() {
+    assert_eq!(ramp(50, 100, 600).ramp_targets(), Some((50, 100)));
+    assert_eq!(ramp(100, 50, 600).ramp_targets(), Some((100, 50)));
+    assert_eq!(ramp(80, 80, 600).ramp_targets(), Some((80, 80)));
+}
+
+#[test]
+fn a_ramp_duration_has_the_block_limits() {
+    assert_eq!(Block::ramp(50, 100, 0), Err(LimitError::InvalidDuration));
+    assert!(Block::ramp(50, 100, 1).is_ok());
+    assert!(Block::ramp(50, 100, 21600).is_ok());
+    assert_eq!(
+        Block::ramp(50, 100, 21601),
+        Err(LimitError::InvalidDuration)
+    );
+}
+
+#[test]
+fn the_kind_accessors_answer_only_for_their_own_kind() {
+    assert_eq!(steady(70, 300).steady_target(), Some(70));
+    assert_eq!(steady(70, 300).ramp_targets(), None);
+    assert_eq!(ramp(50, 100, 600).steady_target(), None);
+    assert_eq!(ramp(50, 100, 600).ramp_targets(), Some((50, 100)));
+    assert_eq!(ramp(50, 100, 600).duration_secs(), 600);
+}
+
+#[test]
+fn a_ramp_counts_toward_the_six_hour_limit() {
+    let mut workout = workout("Long");
+    workout
+        .add_block(steady(100, 10800))
+        .expect("three hours fit");
+    workout
+        .add_block(ramp(50, 100, 10800))
+        .expect("six hours fit exactly");
+    assert_eq!(
+        workout.add_block(ramp(50, 100, 1)),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.total_secs(), 21600);
+    assert_eq!(workout.blocks.len(), 2);
+}
+
+#[test]
+fn the_total_time_counts_ramp_blocks() {
+    let mut workout = workout("Warm up");
+    workout.add_block(ramp(50, 100, 600)).expect("fits");
+    workout.add_block(steady(100, 300)).expect("fits");
+    workout.add_block(ramp(100, 50, 300)).expect("fits");
+    assert_eq!(workout.total_secs(), 1200);
+}
+
+#[test]
+fn the_json_tags_a_ramp_with_its_kind_and_its_three_fields() {
+    let mut workout = workout("Warm up");
+    workout.add_block(ramp(50, 100, 600)).expect("fits");
+    let value: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the JSON parses");
+    assert_eq!(
+        value["blocks"][0],
+        serde_json::json!({"kind": "ramp", "start_percent": 50, "end_percent": 100, "duration_secs": 600})
+    );
+}
+
+#[test]
+fn a_workout_with_steady_and_ramp_blocks_survives_a_json_round_trip() {
+    let mut workout = workout("Mixed");
+    workout.add_block(ramp(50, 100, 600)).expect("fits");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout.add_block(ramp(100, 50, 300)).expect("fits");
+    let loaded = Workout::from_json(&workout.to_json()).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+}
+
+#[test]
+fn a_file_from_before_ramps_existed_still_loads() {
+    let text = format!(
+        r#"{{"version": 1, "id": "{ID}", "name": "Before", "description": "", "blocks": [{{"kind": "steady", "target_percent": 88, "duration_secs": 600}}]}}"#
+    );
+    let workout = Workout::from_json(&text).expect("the file loads");
+    assert_eq!(workout.blocks, vec![steady(88, 600)]);
+}
+
+#[test]
+fn set_start_and_set_end_change_only_their_end_and_refuse_out_of_limit_targets() {
+    let mut workout = workout("Edit");
+    workout.add_block(ramp(50, 100, 600)).expect("fits");
+    workout.set_start(0, 80).expect("a valid start");
+    assert_eq!(workout.blocks, vec![ramp(80, 100, 600)]);
+    workout.set_end(0, 120).expect("a valid end");
+    assert_eq!(workout.blocks, vec![ramp(80, 120, 600)]);
+    assert_eq!(workout.set_start(0, 0), Err(LimitError::InvalidStartTarget));
+    assert_eq!(workout.set_end(0, 301), Err(LimitError::InvalidEndTarget));
+    assert_eq!(
+        workout.blocks,
+        vec![ramp(80, 120, 600)],
+        "the refused edits changed nothing"
+    );
+}
+
+#[test]
+fn set_start_and_set_end_leave_a_steady_block_alone() {
+    let mut workout = workout("Edit");
+    workout.add_block(steady(70, 300)).expect("fits");
+    workout.set_start(0, 90).expect("nothing to refuse");
+    workout.set_end(0, 90).expect("nothing to refuse");
+    assert_eq!(workout.blocks, vec![steady(70, 300)]);
+}
+
+#[test]
+fn a_ramp_duration_change_past_six_hours_changes_nothing() {
+    let mut workout = workout("Edit");
+    workout.add_block(ramp(50, 100, 10800)).expect("fits");
+    workout.add_block(steady(70, 10800)).expect("fits");
+    assert_eq!(
+        workout.set_duration(0, 10801),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(
+        workout.blocks,
+        vec![ramp(50, 100, 10800), steady(70, 10800)]
+    );
+    workout.set_duration(0, 600).expect("a shorter ramp fits");
+    assert_eq!(workout.blocks, vec![ramp(50, 100, 600), steady(70, 10800)]);
+    assert_eq!(workout.total_secs(), 11400);
+}
+
+#[test]
+fn duplicate_move_and_delete_work_for_a_mix_of_steady_and_ramp_blocks() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(90, 60)).expect("fits");
+    workout.add_block(ramp(50, 100, 120)).expect("fits");
+    workout.add_block(steady(70, 60)).expect("fits");
+    workout.duplicate_block(1).expect("fits");
+    assert_eq!(
+        workout.blocks,
+        vec![
+            steady(90, 60),
+            ramp(50, 100, 120),
+            ramp(50, 100, 120),
+            steady(70, 60)
+        ]
+    );
+    workout.move_block_down(0);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            ramp(50, 100, 120),
+            steady(90, 60),
+            ramp(50, 100, 120),
+            steady(70, 60)
+        ]
+    );
+    workout.move_block_up(2);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            ramp(50, 100, 120),
+            ramp(50, 100, 120),
+            steady(90, 60),
+            steady(70, 60)
+        ]
+    );
+    workout.delete_block(1);
+    assert_eq!(
+        workout.blocks,
+        vec![ramp(50, 100, 120), steady(90, 60), steady(70, 60)]
+    );
+    assert_eq!(workout.total_secs(), 240);
 }

@@ -6,7 +6,8 @@ use uuid::Uuid;
 
 use crate::block::Block;
 use crate::limits::{
-    LimitError, check_block_secs, check_target_percent, check_workout_secs, checked_name,
+    LimitError, check_block_secs, check_end_percent, check_start_percent, check_target_percent,
+    check_workout_secs, checked_name,
 };
 
 /// The file format version this release writes, and the newest it reads.
@@ -125,8 +126,12 @@ impl Workout {
         }
     }
 
-    /// Sets the target of the block at `index`, keeping its duration. A target outside 1 to 300 percent is refused.
-    pub fn set_target(&mut self, index: usize, target_percent: u32) -> Result<(), LimitError> {
+    /// Sets the target of the steady block at `index`, keeping its duration. A target outside 1 to 300 percent is refused. A ramp block at `index` is left alone.
+    pub fn set_steady_target(
+        &mut self,
+        index: usize,
+        target_percent: u32,
+    ) -> Result<(), LimitError> {
         check_target_percent(target_percent)?;
         if let Some(Block::Steady {
             target_percent: target,
@@ -138,7 +143,32 @@ impl Workout {
         Ok(())
     }
 
-    /// Sets the duration of the block at `index` in seconds, keeping its target. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged.
+    /// Sets the start target of the ramp block at `index`, keeping its other fields. A start outside 1 to 300 percent is refused. A steady block at `index` is left alone.
+    pub fn set_start(&mut self, index: usize, start_percent: u32) -> Result<(), LimitError> {
+        check_start_percent(start_percent)?;
+        if let Some(Block::Ramp {
+            start_percent: start,
+            ..
+        }) = self.blocks.get_mut(index)
+        {
+            *start = start_percent;
+        }
+        Ok(())
+    }
+
+    /// Sets the end target of the ramp block at `index`, keeping its other fields. An end outside 1 to 300 percent is refused. A steady block at `index` is left alone.
+    pub fn set_end(&mut self, index: usize, end_percent: u32) -> Result<(), LimitError> {
+        check_end_percent(end_percent)?;
+        if let Some(Block::Ramp {
+            end_percent: end, ..
+        }) = self.blocks.get_mut(index)
+        {
+            *end = end_percent;
+        }
+        Ok(())
+    }
+
+    /// Sets the duration of the block at `index` in seconds, keeping its targets, for every kind. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
         let Some(old) = self.blocks.get(index).map(|block| block.duration_secs()) else {
@@ -146,12 +176,8 @@ impl Workout {
         };
         let total = self.total_secs() - u64::from(old) + u64::from(duration_secs);
         check_workout_secs(total)?;
-        if let Some(Block::Steady {
-            duration_secs: secs,
-            ..
-        }) = self.blocks.get_mut(index)
-        {
-            *secs = duration_secs;
+        if let Some(block) = self.blocks.get_mut(index) {
+            *block.duration_secs_mut() = duration_secs;
         }
         Ok(())
     }
