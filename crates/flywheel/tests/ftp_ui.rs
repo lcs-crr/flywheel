@@ -40,6 +40,7 @@ fn write_settings(path: &Path, text: &str) {
 fn launch(ui: &Ui, path: &Path) -> Controller<MainWindow> {
     ui.launch::<MainWindow>(MainWindowInit {
         settings_path: path.to_path_buf(),
+        workouts_dir: path.with_file_name("workouts"),
         trainer_backend: Arc::new(FakeBackend::new()),
     })
     .detach()

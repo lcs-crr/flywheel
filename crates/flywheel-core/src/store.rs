@@ -64,7 +64,7 @@ impl SettingsStore {
     }
 }
 
-fn write_then_rename(temporary: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_then_rename(temporary: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = File::create(temporary)?;
     file.write_all(bytes)?;
     file.sync_all()?;

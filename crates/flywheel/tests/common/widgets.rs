@@ -1,6 +1,6 @@
 //! Finders and presses for the widgets a test reads. They look only at what the rider can see: a label counts when it is shown, and a button can be pressed only when it is shown and sensitive.
 
-use gtk::prelude::*;
+use adw::prelude::*;
 
 /// Every widget under `root`, `root` included, in tree order.
 pub fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
@@ -35,6 +35,32 @@ pub fn find_button(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Butt
                             .is_some_and(|label| label.text() == text)
                     }))
         })
+}
+
+/// Every button under `root` that is shown and has the tooltip `tooltip`, in tree order.
+pub fn find_buttons_by_tooltip(root: &impl IsA<gtk::Widget>, tooltip: &str) -> Vec<gtk::Button> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Button>().ok())
+        .filter(|button| button.is_mapped() && button.tooltip_text().as_deref() == Some(tooltip))
+        .collect()
+}
+
+/// Every entry row under `root` that is shown and titled `title`, in tree order.
+pub fn find_entry_rows(root: &impl IsA<gtk::Widget>, title: &str) -> Vec<adw::EntryRow> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::EntryRow>().ok())
+        .filter(|row| row.is_mapped() && row.title().as_str() == title)
+        .collect()
+}
+
+/// The first action row under `root` that is shown and titled `title`.
+pub fn find_action_row(root: &impl IsA<gtk::Widget>, title: &str) -> Option<adw::ActionRow> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::ActionRow>().ok())
+        .find(|row| row.is_mapped() && row.title().as_str() == title)
 }
 
 /// Presses `button` as the rider would. A button that is hidden or insensitive cannot be pressed, so the test fails here rather than pressing it anyway.

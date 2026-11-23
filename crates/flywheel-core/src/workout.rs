@@ -1,0 +1,221 @@
+//! A named workout: its blocks, the editing rules that keep it within the limits, the JSON file format, and the order the library lists workouts in.
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+use uuid::Uuid;
+
+use crate::block::Block;
+use crate::limits::{
+    LimitError, check_block_secs, check_target_percent, check_workout_secs, checked_name,
+};
+
+/// The file format version this release writes, and the newest it reads.
+const FORMAT_VERSION: u32 = 1;
+
+/// A workout: a name, a description and an ordered list of blocks. Its id is also the stem of its file name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Workout {
+    pub id: Uuid,
+    pub name: String,
+    pub description: String,
+    pub blocks: Vec<Block>,
+}
+
+/// Why a workout file cannot be used. The variant names the cause, for the line that tells the rider about the skipped file.
+#[derive(Debug, Error)]
+pub enum WorkoutError {
+    #[error("the workout file cannot be read: {0}")]
+    Unreadable(#[source] std::io::Error),
+    #[error("the workout file is not a valid workout: {0}")]
+    Malformed(#[source] serde_json::Error),
+    #[error("the workout file has format version {found}, which this release does not read")]
+    UnsupportedVersion { found: u32 },
+    #[error(
+        "the workout file has format version {found}, but this release reads up to version {supported}"
+    )]
+    NewerVersion { found: u32, supported: u32 },
+    #[error("the workout file holds a value outside its limits: {0}")]
+    Invalid(LimitError),
+    #[error("the file is named {file_name}, but the workout inside has the id {id}")]
+    IdMismatch { file_name: String, id: Uuid },
+}
+
+/// The JSON shape of a workout file. The version is checked before this is read, so the fields can change in a later version.
+#[derive(Serialize, Deserialize)]
+struct FileFormat {
+    version: u32,
+    id: Uuid,
+    name: String,
+    #[serde(default)]
+    description: String,
+    blocks: Vec<Block>,
+}
+
+impl Workout {
+    /// A new, empty workout with a random id.
+    pub fn new(name: &str) -> Result<Self, LimitError> {
+        Self::with_id(Uuid::new_v4(), name)
+    }
+
+    /// An empty workout with the given id. The name is trimmed and must be 1 to 100 characters.
+    pub fn with_id(id: Uuid, name: &str) -> Result<Self, LimitError> {
+        Ok(Self {
+            id,
+            name: checked_name(name)?,
+            description: String::new(),
+            blocks: Vec::new(),
+        })
+    }
+
+    /// The total duration of all blocks, in seconds.
+    pub fn total_secs(&self) -> u64 {
+        self.blocks
+            .iter()
+            .map(|block| u64::from(block.duration_secs()))
+            .sum()
+    }
+
+    /// Renames the workout. A name that is empty or too long is refused and the old name is kept.
+    pub fn set_name(&mut self, name: &str) -> Result<(), LimitError> {
+        self.name = checked_name(name)?;
+        Ok(())
+    }
+
+    /// Replaces the description. Any text is allowed.
+    pub fn set_description(&mut self, description: &str) {
+        self.description = description.to_owned();
+    }
+
+    /// Adds a block at the end. A block that breaks a limit, or that takes the workout past six hours, is refused and the workout is unchanged.
+    pub fn add_block(&mut self, block: Block) -> Result<(), LimitError> {
+        block.check()?;
+        check_workout_secs(self.total_secs() + u64::from(block.duration_secs()))?;
+        self.blocks.push(block);
+        Ok(())
+    }
+
+    /// Inserts a copy of the block at `index` right after it. Nothing happens when there is no block at `index`. A copy that takes the workout past six hours is refused and the workout is unchanged.
+    pub fn duplicate_block(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(&block) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        check_workout_secs(self.total_secs() + u64::from(block.duration_secs()))?;
+        self.blocks.insert(index + 1, block);
+        Ok(())
+    }
+
+    /// Swaps the block at `index` with the one before it. Nothing happens for the first block.
+    pub fn move_block_up(&mut self, index: usize) {
+        if index > 0 && index < self.blocks.len() {
+            self.blocks.swap(index - 1, index);
+        }
+    }
+
+    /// Swaps the block at `index` with the one after it. Nothing happens for the last block.
+    pub fn move_block_down(&mut self, index: usize) {
+        if index + 1 < self.blocks.len() {
+            self.blocks.swap(index, index + 1);
+        }
+    }
+
+    /// Removes the block at `index`. Nothing happens when there is no block there.
+    pub fn delete_block(&mut self, index: usize) {
+        if index < self.blocks.len() {
+            self.blocks.remove(index);
+        }
+    }
+
+    /// Sets the target of the block at `index`, keeping its duration. A target outside 1 to 300 percent is refused.
+    pub fn set_target(&mut self, index: usize, target_percent: u32) -> Result<(), LimitError> {
+        check_target_percent(target_percent)?;
+        if let Some(Block::Steady {
+            target_percent: target,
+            ..
+        }) = self.blocks.get_mut(index)
+        {
+            *target = target_percent;
+        }
+        Ok(())
+    }
+
+    /// Sets the duration of the block at `index` in seconds, keeping its target. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged.
+    pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
+        check_block_secs(duration_secs)?;
+        let Some(old) = self.blocks.get(index).map(|block| block.duration_secs()) else {
+            return Ok(());
+        };
+        let total = self.total_secs() - u64::from(old) + u64::from(duration_secs);
+        check_workout_secs(total)?;
+        if let Some(Block::Steady {
+            duration_secs: secs,
+            ..
+        }) = self.blocks.get_mut(index)
+        {
+            *secs = duration_secs;
+        }
+        Ok(())
+    }
+
+    /// Checks the whole workout against the limits: the name, every block, and the total length.
+    pub fn validate(&self) -> Result<(), LimitError> {
+        checked_name(&self.name)?;
+        for block in &self.blocks {
+            block.check()?;
+        }
+        check_workout_secs(self.total_secs())
+    }
+
+    /// The workout as pretty-printed JSON, with a final newline.
+    pub fn to_json(&self) -> String {
+        let file = FileFormat {
+            version: FORMAT_VERSION,
+            id: self.id,
+            name: self.name.clone(),
+            description: self.description.clone(),
+            blocks: self.blocks.clone(),
+        };
+        let mut json = serde_json::to_string_pretty(&file).expect("workouts serialize to JSON");
+        json.push('\n');
+        json
+    }
+
+    /// Reads a workout from JSON. The version is checked first, so a newer file is reported as newer even if its blocks have changed shape. Then the file is checked against the same limits as an edited workout.
+    pub fn from_json(text: &str) -> Result<Self, WorkoutError> {
+        #[derive(Deserialize)]
+        struct VersionOnly {
+            version: u32,
+        }
+
+        let found = serde_json::from_str::<VersionOnly>(text)
+            .map_err(WorkoutError::Malformed)?
+            .version;
+        if found > FORMAT_VERSION {
+            return Err(WorkoutError::NewerVersion {
+                found,
+                supported: FORMAT_VERSION,
+            });
+        }
+        if found != FORMAT_VERSION {
+            return Err(WorkoutError::UnsupportedVersion { found });
+        }
+        let file: FileFormat = serde_json::from_str(text).map_err(WorkoutError::Malformed)?;
+        let workout = Self {
+            id: file.id,
+            name: file.name,
+            description: file.description,
+            blocks: file.blocks,
+        };
+        workout.validate().map_err(WorkoutError::Invalid)?;
+        Ok(workout)
+    }
+}
+
+/// Sorts workouts by name, ignoring case, and then by id so that two workouts with the same name always come in the same order.
+pub fn sort_workouts(workouts: &mut [Workout]) {
+    workouts.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then_with(|| a.id.cmp(&b.id))
+    });
+}

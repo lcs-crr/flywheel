@@ -75,6 +75,7 @@ fn saved(path: &Path) -> Value {
 fn launch(ui: &Ui, path: &Path, backend: &Arc<FakeBackend>) -> Controller<MainWindow> {
     ui.launch::<MainWindow>(MainWindowInit {
         settings_path: path.to_path_buf(),
+        workouts_dir: path.with_file_name("workouts"),
         trainer_backend: backend.clone(),
     })
     .detach()
@@ -493,7 +494,7 @@ fn bluetooth_off_shows_its_message_inline_and_no_toast() {
             ui.wait_until(SHOWN_DEADLINE, || shown_inline(window, BLUETOOTH_OFF)),
             "Bluetooth being off is not shown inline in the dialog"
         );
-        assert_no_toast(window);
+        assert_no_toast(window, BLUETOOTH_OFF);
     });
 }
 
@@ -527,7 +528,7 @@ fn a_trainer_without_target_power_shows_the_missing_feature_inline() {
             )),
             "the missing feature is not shown inline in the dialog"
         );
-        assert_no_toast(window);
+        assert_no_toast(window, MISSING_TARGET_POWER);
         assert!(
             shows_tooltip(window, "Trainer: disconnected"),
             "a refused trainer leaves the link up"
@@ -563,7 +564,7 @@ fn a_trainer_held_by_another_app_shows_its_message_inline() {
             ui.wait_until(SHOWN_DEADLINE, || shown_inline(window, HELD_BY_ANOTHER_APP)),
             "the trainer held by another app is not shown inline in the dialog"
         );
-        assert_no_toast(window);
+        assert_no_toast(window, HELD_BY_ANOTHER_APP);
     });
 }
 
@@ -656,12 +657,15 @@ fn changing_the_ftp_keeps_the_remembered_trainer() {
     });
 }
 
-/// The app never shows a toast, so no toast overlay belongs in its window.
-fn assert_no_toast(window: &impl IsA<gtk::Widget>) {
-    assert!(
-        !descendants(window)
-            .iter()
-            .any(|widget| widget.downcast_ref::<adw::ToastOverlay>().is_some()),
-        "the window has a toast overlay, so an error may be shown as a toast"
+/// A trainer error belongs inline in the dialog, not in a toast. The window has a toast overlay for the workout deletes, so this checks the message itself: it is shown once in the window, which is the label in the dialog.
+fn assert_no_toast(window: &impl IsA<gtk::Widget>, text: &str) {
+    let shown = descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .filter(|label| label.is_mapped() && label.text() == text)
+        .count();
+    assert_eq!(
+        shown, 1,
+        "the message is shown {shown} times in the window, so it may also be a toast"
     );
 }

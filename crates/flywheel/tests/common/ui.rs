@@ -199,6 +199,8 @@ fn start() {
         .env("DISPLAY_NAME", DISPLAY)
         .env("RUNTIME", &runtime)
         .env("XDG_RUNTIME_DIR", &runtime)
+        // The Cairo renderer keeps gtk4-broadwayd from dropping the client mid-test, which the default renderer does on some hosts.
+        .env("GSK_RENDERER", "cairo")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()
@@ -219,6 +221,7 @@ fn start() {
     unsafe {
         env::set_var("DBUS_SESSION_BUS_ADDRESS", &bus);
         env::set_var("GDK_BACKEND", "broadway");
+        env::set_var("GSK_RENDERER", "cairo");
         env::set_var("BROADWAY_DISPLAY", DISPLAY);
         env::remove_var("DISPLAY");
         env::remove_var("WAYLAND_DISPLAY");

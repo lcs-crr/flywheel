@@ -31,8 +31,10 @@ fn main_window_shows_flywheel_in_its_header_bar() {
         fs::write(&settings_path, r#"{"version": 1, "ftp": 200}"#)
             .expect("the settings file can be written");
 
+        let workouts_dir = folder.path().join("workouts");
         let connector = ui.launch::<MainWindow>(MainWindowInit {
             settings_path,
+            workouts_dir,
             trainer_backend: Arc::new(FakeBackend::new()),
         });
         let window = connector.widget();

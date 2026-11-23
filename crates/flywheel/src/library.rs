@@ -1,0 +1,184 @@
+//! The library: the workouts as a list, each with its name and total time, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
+
+use adw::prelude::*;
+use flywheel_core::{Workout, format_total};
+use relm4::prelude::*;
+use uuid::Uuid;
+
+use crate::primary_menu_button;
+
+/// The stack page that shows the empty state.
+const EMPTY_PAGE: &str = "empty";
+/// The stack page that shows the list of workouts.
+const LIST_PAGE: &str = "list";
+
+/// The library page. It shows the workouts it is given, and the count of workout files that could not be read.
+pub struct Library {
+    list: gtk::ListBox,
+    stack: gtk::Stack,
+    unreadable: gtk::Label,
+}
+
+/// What the workspace tells the library to show.
+#[derive(Debug)]
+pub enum LibraryInput {
+    /// The workouts to list, and how many workout files could not be read.
+    Show {
+        workouts: Vec<Workout>,
+        unreadable: usize,
+    },
+}
+
+/// What the library reports to the workspace.
+#[derive(Debug)]
+pub enum LibraryOutput {
+    /// The rider pressed New workout.
+    New,
+    /// The rider tapped a workout to open it.
+    Open(Uuid),
+    /// The rider pressed the delete button of a workout.
+    Delete(Uuid),
+}
+
+/// The line that says how many workout files could not be read.
+pub fn unreadable_text(count: usize) -> String {
+    match count {
+        1 => "1 workout file could not be read.".to_owned(),
+        _ => format!("{count} workout files could not be read."),
+    }
+}
+
+/// The row of one workout: its name, its total time, and a button that deletes it.
+fn workout_row(workout: &Workout, sender: &ComponentSender<Library>) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(workout.name.as_str())
+        .subtitle(format_total(workout.total_secs()))
+        .activatable(true)
+        .build();
+    row.set_use_markup(false);
+
+    let id = workout.id;
+    let open = sender.clone();
+    row.connect_activated(move |_| {
+        let _ = open.output(LibraryOutput::Open(id));
+    });
+
+    let delete = gtk::Button::from_icon_name("user-trash-symbolic");
+    delete.set_tooltip_text(Some("Delete workout"));
+    delete.set_valign(gtk::Align::Center);
+    delete.add_css_class("flat");
+    let remove = sender.clone();
+    delete.connect_clicked(move |_| {
+        let _ = remove.output(LibraryOutput::Delete(id));
+    });
+    row.add_suffix(&delete);
+    row
+}
+
+impl SimpleComponent for Library {
+    /// The trainer button, which the header bar shows at its end, left of the primary menu.
+    type Init = gtk::Widget;
+    type Input = LibraryInput;
+    type Output = LibraryOutput;
+    type Root = adw::NavigationPage;
+    type Widgets = ();
+
+    fn init_root() -> Self::Root {
+        adw::NavigationPage::builder().title("Flywheel").build()
+    }
+
+    fn init(
+        trainer_button: Self::Init,
+        root: Self::Root,
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        let new_button = gtk::Button::with_label("New workout");
+        new_button.add_css_class("suggested-action");
+        let new_sender = sender.clone();
+        new_button.connect_clicked(move |_| {
+            let _ = new_sender.output(LibraryOutput::New);
+        });
+
+        let header = adw::HeaderBar::new();
+        header.pack_start(&new_button);
+        header.pack_end(&primary_menu_button());
+        header.pack_end(&trainer_button);
+
+        let status = adw::StatusPage::builder()
+            .title("No workouts yet")
+            .description("Press New workout to compose your first workout.")
+            .icon_name("view-list-symbolic")
+            .build();
+
+        let list = gtk::ListBox::new();
+        list.add_css_class("boxed-list");
+        list.set_selection_mode(gtk::SelectionMode::None);
+        let clamp = adw::Clamp::builder()
+            .maximum_size(600)
+            .child(&list)
+            .margin_top(24)
+            .margin_bottom(24)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        let scrolled = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .child(&clamp)
+            .build();
+
+        let stack = gtk::Stack::new();
+        stack.add_named(&status, Some(EMPTY_PAGE));
+        stack.add_named(&scrolled, Some(LIST_PAGE));
+        stack.set_visible_child_name(EMPTY_PAGE);
+
+        let unreadable = gtk::Label::new(None);
+        unreadable.add_css_class("warning");
+        unreadable.set_wrap(true);
+        unreadable.set_xalign(0.0);
+        unreadable.set_margin_top(12);
+        unreadable.set_margin_start(12);
+        unreadable.set_margin_end(12);
+        unreadable.set_visible(false);
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(&unreadable);
+        content.append(&stack);
+
+        let toolbar = adw::ToolbarView::new();
+        toolbar.add_top_bar(&header);
+        toolbar.set_content(Some(&content));
+        root.set_child(Some(&toolbar));
+
+        let model = Library {
+            list,
+            stack,
+            unreadable,
+        };
+        ComponentParts { model, widgets: () }
+    }
+
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
+        match message {
+            LibraryInput::Show {
+                workouts,
+                unreadable,
+            } => {
+                while let Some(row) = self.list.first_child() {
+                    self.list.remove(&row);
+                }
+                for workout in &workouts {
+                    self.list.append(&workout_row(workout, &sender));
+                }
+                let page = if workouts.is_empty() {
+                    EMPTY_PAGE
+                } else {
+                    LIST_PAGE
+                };
+                self.stack.set_visible_child_name(page);
+                self.unreadable.set_label(&unreadable_text(unreadable));
+                self.unreadable.set_visible(unreadable > 0);
+            }
+        }
+    }
+}

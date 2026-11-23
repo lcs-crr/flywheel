@@ -1,9 +1,22 @@
 //! The pure logic of Flywheel: the workout model, the ride logic and the FTP analysis. It has no GTK and no Bluetooth dependency, so it is tested without widgets.
 
+mod block;
+mod duration;
 mod ftp;
+mod limits;
 mod settings;
 mod store;
+mod workout;
+mod workout_store;
 
+pub use block::{Block, target_watts};
+pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use ftp::{Ftp, FtpError};
+pub use limits::{
+    BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, TARGET_PERCENT_MAX,
+    TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration, parse_target_percent,
+};
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
+pub use workout::{Workout, WorkoutError, sort_workouts};
+pub use workout_store::{LoadedWorkouts, SaveError, SkippedWorkout, WorkoutStore};

@@ -1,9 +1,12 @@
 //! The Flywheel interface: the relm4 components, and the entry point that the binary starts.
 
+mod composer;
+mod library;
 mod preferences;
 mod prompt;
 mod trainer_dialog;
 mod trainer_status;
+mod workspace;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -19,6 +22,7 @@ use relm4::prelude::*;
 use preferences::{Preferences, PreferencesOutput};
 use prompt::FtpPrompt;
 use trainer_status::{TrainerStatus, TrainerStatusInit, TrainerStatusOutput};
+use workspace::{Workspace, WorkspaceInit, WorkspaceInput};
 
 /// The application ID, used wherever Flywheel needs one. It is a placeholder until the project settles on its reverse-DNS ID. The desktop entry, the metainfo and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
 pub const APP_ID: &str = "io.github.OWNER.Flywheel";
@@ -27,11 +31,13 @@ pub const APP_ID: &str = "io.github.OWNER.Flywheel";
 pub struct MainWindowInit {
     /// The settings file that holds the FTP and the remembered trainer. The app puts it in the user's config folder.
     pub settings_path: PathBuf,
+    /// The folder of the workout files. The app puts it in the user's data folder.
+    pub workouts_dir: PathBuf,
     /// The Bluetooth backend that finds and connects to trainers. The app passes the BlueZ backend, and tests pass a fake.
     pub trainer_backend: Arc<dyn TrainerBackend>,
 }
 
-/// The main window. It holds the rider's settings, asks for the FTP on the first launch, edits the FTP from Preferences, and keeps the trainer button in the header bar.
+/// The main window. It holds the rider's settings, asks for the FTP on the first launch, edits the FTP from Preferences, and keeps the trainer button in the library's header bar.
 pub struct MainWindow {
     window: adw::ApplicationWindow,
     store: SettingsStore,
@@ -41,6 +47,8 @@ pub struct MainWindow {
     settings: Option<Settings>,
     /// The trainer status behind the header button. It is only kept here, because a controller that is dropped shuts its component down.
     _trainer_status: Controller<TrainerStatus>,
+    /// The workspace that holds the library and the composer. It is the window's content.
+    workspace: Controller<Workspace>,
     prompt: Option<Controller<FtpPrompt>>,
     /// The open Preferences dialog. It is None while the dialog is closed.
     preferences: Option<Controller<Preferences>>,
@@ -70,17 +78,6 @@ impl SimpleComponent for MainWindow {
     view! {
         adw::ApplicationWindow {
             set_title: Some("Flywheel"),
-            #[wrap(Some)]
-            set_content = &adw::ToolbarView {
-                #[name = "header_bar"]
-                add_top_bar = &adw::HeaderBar {
-                    pack_end = &gtk::MenuButton {
-                        set_icon_name: "open-menu-symbolic",
-                        set_tooltip_text: Some("Main menu"),
-                        set_menu_model: Some(&primary_menu),
-                    },
-                },
-            },
         }
     }
 
@@ -110,10 +107,14 @@ impl SimpleComponent for MainWindow {
             .forward(sender.input_sender(), |output| match output {
                 TrainerStatusOutput::Remember(trainer) => MainInput::TrainerRemembered(trainer),
             });
-        let trainer_button = trainer_status.widget().clone();
 
-        let primary_menu = gio::Menu::new();
-        primary_menu.append(Some("Preferences"), Some("win.preferences"));
+        let workspace = Workspace::builder()
+            .launch(WorkspaceInit {
+                workouts_dir: init.workouts_dir,
+                ftp: settings.as_ref().map(|settings| settings.ftp),
+                trainer_button: trainer_status.widget().clone().upcast(),
+            })
+            .detach();
 
         let window = root.clone();
         let mut model = MainWindow {
@@ -122,11 +123,12 @@ impl SimpleComponent for MainWindow {
             may_write,
             settings,
             _trainer_status: trainer_status,
+            workspace,
             prompt: None,
             preferences: None,
         };
         let widgets = view_output!();
-        widgets.header_bar.pack_end(&trainer_button);
+        window.set_content(Some(model.workspace.widget()));
 
         let preferences = gio::SimpleAction::new("preferences", None);
         let action_sender = sender.clone();
@@ -182,11 +184,12 @@ impl MainWindow {
         self.settings.as_ref().map(|settings| settings.ftp)
     }
 
-    /// Sets the FTP and writes the settings. The first FTP creates the settings, and after that only the FTP changes, so the remembered trainer is kept.
+    /// Sets the FTP and writes the settings, then tells the workspace so the composer shows the targets in the new watts. The first FTP creates the settings, and after that only the FTP changes, so the remembered trainer is kept.
     fn set_ftp(&mut self, ftp: Ftp) {
         let settings = self.settings.get_or_insert_with(|| Settings::new(ftp));
         settings.ftp = ftp;
         self.save();
+        self.workspace.emit(WorkspaceInput::SetFtp(ftp));
     }
 
     /// Sets the remembered trainer, or clears it, and writes the settings. Nothing can be written before the settings exist, which is only while the first-launch prompt is open.
@@ -214,6 +217,22 @@ impl MainWindow {
             eprintln!("flywheel: the settings could not be saved: {error}");
         }
     }
+}
+
+/// The primary menu that each page's header bar shows. Its Preferences item runs the window's preferences action.
+pub(crate) fn primary_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    menu.append(Some("Preferences"), Some("win.preferences"));
+    menu
+}
+
+/// The menu button that opens the primary menu, for the end of a page's header bar.
+pub(crate) fn primary_menu_button() -> gtk::MenuButton {
+    let button = gtk::MenuButton::new();
+    button.set_icon_name("open-menu-symbolic");
+    button.set_tooltip_text(Some("Main menu"));
+    button.set_menu_model(Some(&primary_menu()));
+    button
 }
 
 /// Where the icons compiled into the binary are, as a GResource path. It follows the application ID, as the prefix in `data/flywheel.gresource.xml` does.
@@ -253,12 +272,14 @@ pub fn run() {
     let settings_path = glib::user_config_dir()
         .join("flywheel")
         .join("settings.json");
+    let workouts_dir = glib::user_data_dir().join("flywheel").join("workouts");
     // The window is launched here instead of by relm4's `run`, which would block on an empty main loop after a remote launch. GLib's `run` forwards the activation to a running instance and returns.
     app.connect_startup(move |app| {
         add_icon_theme_path();
         let mut window = ComponentBuilder::<MainWindow>::default()
             .launch(MainWindowInit {
                 settings_path: settings_path.clone(),
+                workouts_dir: workouts_dir.clone(),
                 trainer_backend: Arc::new(BluezBackend::new()),
             })
             .detach();

@@ -3,5 +3,6 @@
 // Each test binary uses only some of these helpers.
 #![allow(dead_code)]
 
+pub mod app;
 pub mod ui;
 pub mod widgets;

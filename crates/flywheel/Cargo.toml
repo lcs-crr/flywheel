@@ -12,6 +12,7 @@ adw.workspace = true
 gtk.workspace = true
 relm4.workspace = true
 flywheel-core = { path = "../flywheel-core" }
+uuid.workspace = true
 flywheel-trainer = { path = "../flywheel-trainer" }
 
 [dev-dependencies]
