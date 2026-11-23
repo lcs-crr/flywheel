@@ -2,11 +2,13 @@
 //! to drive rides: they inject readings, drop the connection and refuse control, then inspect what
 //! the ride asked of the trainer.
 
-use std::sync::{Mutex, MutexGuard};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use async_trait::async_trait;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{broadcast, mpsc, watch};
 
+use crate::backend::{DiscoveredTrainer, Scan, TrainerBackend, TrainerId, prepare};
 use crate::{ConnectionState, Feature, Features, Reading, SimulationParams, Trainer, TrainerError};
 
 /// Readings a slow subscriber can fall behind by before it starts missing them.
@@ -175,6 +177,150 @@ impl Trainer for FakeTrainer {
         self.require_control(None)?.commands.push(Command::Stop);
         Ok(())
     }
+
+    async fn disconnect(&self) -> Result<(), TrainerError> {
+        self.state().control_granted = false;
+        self.connection.send_replace(ConnectionState::Disconnected);
+        Ok(())
+    }
+}
+
+/// What the fake backend knows about one trainer.
+#[derive(Debug, Clone)]
+struct FakeDevice {
+    name: String,
+    features: Features,
+    refuses_control: bool,
+}
+
+#[derive(Default)]
+struct BackendState {
+    devices: HashMap<String, FakeDevice>,
+    bluetooth_off: bool,
+    /// Each running scan, with the number that its stop callback uses to remove it.
+    scans: Vec<(u64, mpsc::UnboundedSender<DiscoveredTrainer>)>,
+    next_scan: u64,
+    connect_attempts: usize,
+    last_connected: Option<Arc<FakeTrainer>>,
+}
+
+/// A backend whose trainers a test adds. Adding a trainer does not announce it: [`FakeBackend::show`] does, to every scan that is running, as a real advertisement would. Connecting builds a [`FakeTrainer`] with the features the test chose for it.
+#[derive(Default)]
+pub struct FakeBackend {
+    state: Arc<Mutex<BackendState>>,
+}
+
+impl FakeBackend {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a trainer that a scan can show and a connection can reach.
+    pub fn add_trainer(&self, id: &str, name: &str, features: Features) {
+        self.lock().devices.insert(
+            id.to_owned(),
+            FakeDevice {
+                name: name.to_owned(),
+                features,
+                refuses_control: false,
+            },
+        );
+    }
+
+    /// Sends the trainer `id` to every running scan.
+    pub fn show(&self, id: &str) {
+        let state = self.lock();
+        let device = state
+            .devices
+            .get(id)
+            .expect("a trainer is added before it is shown");
+        let found = DiscoveredTrainer {
+            id: TrainerId::new(id),
+            name: device.name.clone(),
+        };
+        for (_, sender) in &state.scans {
+            // A scan that has stopped has already removed its sender, so a failed send is not a fault.
+            let _ = sender.send(found.clone());
+        }
+    }
+
+    /// Makes Bluetooth off or on. While it is off, scans and connections fail.
+    pub fn set_bluetooth_available(&self, available: bool) {
+        self.lock().bluetooth_off = !available;
+    }
+
+    /// Makes the trainer `id` refuse control, as a trainer that another app holds does.
+    pub fn refuse_control(&self, id: &str) {
+        self.lock()
+            .devices
+            .get_mut(id)
+            .expect("a trainer is added before control is refused")
+            .refuses_control = true;
+    }
+
+    /// How many scans are running.
+    pub fn active_scans(&self) -> usize {
+        self.lock().scans.len()
+    }
+
+    /// How many connections have been attempted, whether or not they succeeded.
+    pub fn connect_attempts(&self) -> usize {
+        self.lock().connect_attempts
+    }
+
+    /// The trainer that the last connection made, ready or not. Tests use it to inject readings and to check the link.
+    pub fn last_connected(&self) -> Option<Arc<FakeTrainer>> {
+        self.lock().last_connected.clone()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, BackendState> {
+        self.state
+            .lock()
+            .expect("fake backend state lock was poisoned")
+    }
+}
+
+#[async_trait]
+impl TrainerBackend for FakeBackend {
+    async fn scan(&self) -> Result<Scan, TrainerError> {
+        let mut state = self.lock();
+        if state.bluetooth_off {
+            return Err(TrainerError::BluetoothUnavailable);
+        }
+        let (sender, found) = mpsc::unbounded_channel();
+        let scan_id = state.next_scan;
+        state.next_scan += 1;
+        state.scans.push((scan_id, sender));
+        let shared = Arc::clone(&self.state);
+        Ok(Scan::new(found, move || {
+            shared
+                .lock()
+                .expect("fake backend state lock was poisoned")
+                .scans
+                .retain(|(id, _)| *id != scan_id);
+        }))
+    }
+
+    async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError> {
+        let (features, refuses_control) = {
+            let mut state = self.lock();
+            state.connect_attempts += 1;
+            if state.bluetooth_off {
+                return Err(TrainerError::BluetoothUnavailable);
+            }
+            let device = state
+                .devices
+                .get(id.as_str())
+                .ok_or(TrainerError::ConnectionFailed)?;
+            (device.features, device.refuses_control)
+        };
+        let fake = Arc::new(FakeTrainer::new(features));
+        if refuses_control {
+            fake.refuse_control();
+        }
+        self.lock().last_connected = Some(Arc::clone(&fake));
+        prepare(fake).await
+    }
 }
 
 #[cfg(test)]
@@ -290,6 +436,23 @@ mod tests {
         assert_eq!(
             trainer.commands(),
             vec![Command::Start, Command::Pause, Command::Stop]
+        );
+    }
+
+    #[tokio::test]
+    async fn disconnecting_drops_the_link_and_the_control_with_it() {
+        let trainer = power_trainer();
+        trainer.request_control().await.unwrap();
+
+        trainer.disconnect().await.unwrap();
+
+        assert_eq!(
+            *trainer.connection_state().borrow(),
+            ConnectionState::Disconnected
+        );
+        assert_eq!(
+            trainer.set_target_power(200).await,
+            Err(TrainerError::NotConnected)
         );
     }
 }

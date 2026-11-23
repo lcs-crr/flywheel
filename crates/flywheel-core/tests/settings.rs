@@ -2,11 +2,18 @@
 
 use std::fs;
 
-use flywheel_core::{Ftp, LoadOutcome, Settings, SettingsError, SettingsStore};
+use flywheel_core::{Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore};
 use tempfile::TempDir;
 
 fn ftp(watts: i64) -> Ftp {
     Ftp::new(watts).expect("a valid FTP")
+}
+
+fn remembered() -> RememberedTrainer {
+    RememberedTrainer {
+        id: "fake-trainer-1".to_owned(),
+        name: "Test Trainer A".to_owned(),
+    }
 }
 
 fn store_in(dir: &TempDir) -> SettingsStore {
@@ -147,4 +154,55 @@ fn saving_again_replaces_the_previous_ftp() {
         .save(&Settings::new(ftp(250)))
         .expect("the second save");
     assert!(matches!(store.load(), LoadOutcome::Valid(settings) if settings.ftp == ftp(250)));
+}
+
+#[test]
+fn a_file_from_before_trainers_loads_with_no_remembered_trainer() {
+    let settings = Settings::from_json(r#"{ "version": 1, "ftp": 240 }"#).expect("the file loads");
+    assert_eq!(settings.ftp, ftp(240));
+    assert_eq!(settings.trainer, None);
+}
+
+#[test]
+fn settings_without_a_trainer_are_written_with_only_the_version_and_ftp() {
+    let value: serde_json::Value =
+        serde_json::from_str(&Settings::new(ftp(250)).to_json()).expect("the JSON parses");
+    assert_eq!(value, serde_json::json!({ "version": 1, "ftp": 250 }));
+}
+
+#[test]
+fn a_remembered_trainer_survives_a_json_round_trip() {
+    let mut settings = Settings::new(ftp(250));
+    settings.trainer = Some(remembered());
+
+    let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
+
+    assert_eq!(loaded, settings);
+}
+
+#[test]
+fn debug_output_leaves_the_remembered_trainer_out() {
+    let mut settings = Settings::new(ftp(250));
+    settings.trainer = Some(remembered());
+
+    let text = format!("{settings:?}");
+
+    assert!(!text.contains("fake-trainer-1"));
+    assert!(!text.contains("Test Trainer A"));
+}
+
+#[test]
+fn a_remembered_trainer_is_saved_beside_the_ftp() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = store_in(&dir);
+    let mut settings = Settings::new(ftp(230));
+    settings.trainer = Some(remembered());
+
+    store.save(&settings).expect("the settings are saved");
+
+    let LoadOutcome::Valid(loaded) = store.load() else {
+        panic!("the saved settings do not load");
+    };
+    assert_eq!(loaded.ftp, ftp(230));
+    assert_eq!(loaded.trainer, Some(remembered()));
 }

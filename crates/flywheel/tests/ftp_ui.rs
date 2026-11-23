@@ -4,6 +4,7 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
@@ -11,6 +12,7 @@ use common::ui::{Ui, run};
 use common::widgets::{click, descendants, find_button, find_label};
 use flywheel::{MainWindow, MainWindowInit, application};
 use flywheel_core::Ftp;
+use flywheel_trainer::fake::FakeBackend;
 use gtk::prelude::WidgetExt;
 use relm4::{ComponentController, Controller};
 use serde_json::json;
@@ -38,6 +40,7 @@ fn write_settings(path: &Path, text: &str) {
 fn launch(ui: &Ui, path: &Path) -> Controller<MainWindow> {
     ui.launch::<MainWindow>(MainWindowInit {
         settings_path: path.to_path_buf(),
+        trainer_backend: Arc::new(FakeBackend::new()),
     })
     .detach()
 }

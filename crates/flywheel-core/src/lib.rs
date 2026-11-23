@@ -5,5 +5,5 @@ mod settings;
 mod store;
 
 pub use ftp::{Ftp, FtpError};
-pub use settings::{Settings, SettingsError};
+pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};

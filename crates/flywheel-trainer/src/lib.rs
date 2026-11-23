@@ -1,10 +1,16 @@
-//! Control of a Bluetooth bike trainer. Flywheel talks to a trainer through the Trainer trait, and the FTMS client that implements it arrives with the trainer tickets.
+//! Control of a Bluetooth bike trainer. Flywheel finds trainers through a [`TrainerBackend`] and talks to a connected trainer through the [`Trainer`] trait. The BlueZ backend does both over FTMS, and the fake backend does both for tests.
 
+pub mod backend;
+pub mod bluez;
 pub mod fake;
 pub mod ftms;
 
+use std::fmt;
+
 use async_trait::async_trait;
 use tokio::sync::{broadcast, watch};
+
+pub use backend::{DiscoveredTrainer, Scan, TrainerBackend, TrainerId};
 
 /// What a trainer advertises in its Fitness Machine Feature characteristic (0x2ACC).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -63,6 +69,22 @@ impl Features {
     }
 }
 
+/// The capability in words a rider reads, as in "does not support target power control".
+impl fmt::Display for Feature {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Feature::AverageSpeed => "average speed",
+            Feature::Cadence => "cadence",
+            Feature::TotalDistance => "total distance",
+            Feature::ResistanceLevel => "resistance level",
+            Feature::HeartRate => "heart rate",
+            Feature::PowerMeasurement => "power measurement",
+            Feature::PowerTargetSetting => "target power control",
+            Feature::SimulationParameters => "simulation parameters",
+        })
+    }
+}
+
 /// Where the link to the trainer stands.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ConnectionState {
@@ -93,6 +115,8 @@ pub trait Trainer: Send + Sync {
     async fn start(&self) -> Result<(), TrainerError>;
     async fn pause(&self) -> Result<(), TrainerError>;
     async fn stop(&self) -> Result<(), TrainerError>;
+    /// Drops the link. Control goes with it, so a later connection must ask for control again.
+    async fn disconnect(&self) -> Result<(), TrainerError>;
 }
 
 /// One sample from the Indoor Bike Data characteristic (0x2AD2). A field is `None` when the trainer
@@ -125,8 +149,17 @@ pub enum TrainerError {
         len: usize,
     },
     /// The trainer does not advertise the capability that the request needs.
-    #[error("the trainer does not support {0:?}")]
+    #[error("the trainer does not support {0}")]
     FeatureNotSupported(Feature),
+    /// Bluetooth is switched off, or the computer has no Bluetooth adapter to scan or connect with.
+    #[error("Bluetooth is off, or no Bluetooth adapter was found")]
+    BluetoothUnavailable,
+    /// Another app holds control of the trainer, so this app cannot take it.
+    #[error("another app is already controlling the trainer")]
+    ControlHeldByAnotherApp,
+    /// The link to the trainer could not be made, or the trainer did not answer.
+    #[error("the connection to the trainer failed")]
+    ConnectionFailed,
     /// The request needs a connected trainer, and none is connected.
     #[error("no trainer is connected")]
     NotConnected,

@@ -10,17 +10,35 @@ use crate::Ftp;
 pub struct Settings {
     pub version: u32,
     pub ftp: Ftp,
+    /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trainer: Option<RememberedTrainer>,
+}
+
+/// The trainer the rider picked last. The ID is whatever the Bluetooth backend uses to find the trainer again, and the name is what the rider sees.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RememberedTrainer {
+    pub id: String,
+    pub name: String,
+}
+
+/// The ID is a Bluetooth address on real hardware and the name identifies a rider's equipment, so neither goes into debug output or logs.
+impl std::fmt::Debug for RememberedTrainer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RememberedTrainer(<redacted>)")
+    }
 }
 
 impl Settings {
     /// The schema version this release writes, and the newest it reads.
     pub const VERSION: u32 = 1;
 
-    /// Settings in the current schema version.
+    /// Settings in the current schema version, with no remembered trainer.
     pub fn new(ftp: Ftp) -> Self {
         Self {
             version: Self::VERSION,
             ftp,
+            trainer: None,
         }
     }
 

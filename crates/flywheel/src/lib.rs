@@ -2,34 +2,45 @@
 
 mod preferences;
 mod prompt;
+mod trainer_dialog;
+mod trainer_status;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use adw::prelude::*;
-use flywheel_core::{Ftp, LoadOutcome, Settings, SettingsError, SettingsStore};
+use flywheel_core::{Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore};
+use flywheel_trainer::TrainerBackend;
+use flywheel_trainer::bluez::BluezBackend;
 use gtk::{gdk, gio, glib};
 use relm4::component::ComponentBuilder;
 use relm4::prelude::*;
 
 use preferences::{Preferences, PreferencesOutput};
 use prompt::FtpPrompt;
+use trainer_status::{TrainerStatus, TrainerStatusInit, TrainerStatusOutput};
 
 /// The application ID, used wherever Flywheel needs one. It is a placeholder until the project settles on its reverse-DNS ID. The desktop entry, the metainfo and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
 pub const APP_ID: &str = "io.github.OWNER.Flywheel";
 
 /// What the main window starts from.
 pub struct MainWindowInit {
-    /// The settings file that holds the FTP. The app puts it in the user's config folder.
+    /// The settings file that holds the FTP and the remembered trainer. The app puts it in the user's config folder.
     pub settings_path: PathBuf,
+    /// The Bluetooth backend that finds and connects to trainers. The app passes the BlueZ backend, and tests pass a fake.
+    pub trainer_backend: Arc<dyn TrainerBackend>,
 }
 
-/// The main window. It holds the rider's FTP, asks for one on the first launch, and edits it from Preferences.
+/// The main window. It holds the rider's settings, asks for the FTP on the first launch, edits the FTP from Preferences, and keeps the trainer button in the header bar.
 pub struct MainWindow {
     window: adw::ApplicationWindow,
     store: SettingsStore,
     /// Whether the settings file may be written. A file of a newer version is never overwritten.
     may_write: bool,
-    ftp: Option<Ftp>,
+    /// The settings as they are in memory. They are written whole, so every field that is changed here keeps the others.
+    settings: Option<Settings>,
+    /// The trainer status behind the header button. It is only kept here, because a controller that is dropped shuts its component down.
+    _trainer_status: Controller<TrainerStatus>,
     prompt: Option<Controller<FtpPrompt>>,
     /// The open Preferences dialog. It is None while the dialog is closed.
     preferences: Option<Controller<Preferences>>,
@@ -46,6 +57,8 @@ pub enum MainInput {
     FtpChanged(Ftp),
     /// The rider closed Preferences.
     PreferencesClosed,
+    /// The trainer status picked a trainer to remember, or forgot the remembered one.
+    TrainerRemembered(Option<RememberedTrainer>),
 }
 
 #[relm4::component(pub)]
@@ -59,6 +72,7 @@ impl SimpleComponent for MainWindow {
             set_title: Some("Flywheel"),
             #[wrap(Some)]
             set_content = &adw::ToolbarView {
+                #[name = "header_bar"]
                 add_top_bar = &adw::HeaderBar {
                     pack_end = &gtk::MenuButton {
                         set_icon_name: "open-menu-symbolic",
@@ -76,14 +90,27 @@ impl SimpleComponent for MainWindow {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let store = SettingsStore::new(init.settings_path);
-        let (ftp, may_write, needs_ftp) = match store.load() {
-            LoadOutcome::Valid(settings) => (Some(settings.ftp), true, false),
+        let (settings, may_write, needs_ftp) = match store.load() {
+            LoadOutcome::Valid(settings) => (Some(settings), true, false),
             LoadOutcome::NoValidSettings(cause) => {
                 eprintln!("flywheel: no valid settings, so the FTP is asked for: {cause}");
                 let newer = matches!(cause, SettingsError::NewerVersion { .. });
                 (None, !newer, true)
             }
         };
+
+        let remembered = settings
+            .as_ref()
+            .and_then(|settings| settings.trainer.clone());
+        let trainer_status = TrainerStatus::builder()
+            .launch(TrainerStatusInit {
+                backend: init.trainer_backend,
+                remembered,
+            })
+            .forward(sender.input_sender(), |output| match output {
+                TrainerStatusOutput::Remember(trainer) => MainInput::TrainerRemembered(trainer),
+            });
+        let trainer_button = trainer_status.widget().clone();
 
         let primary_menu = gio::Menu::new();
         primary_menu.append(Some("Preferences"), Some("win.preferences"));
@@ -93,11 +120,13 @@ impl SimpleComponent for MainWindow {
             window: window.clone(),
             store,
             may_write,
-            ftp,
+            settings,
+            _trainer_status: trainer_status,
             prompt: None,
             preferences: None,
         };
         let widgets = view_output!();
+        widgets.header_bar.pack_end(&trainer_button);
 
         let preferences = gio::SimpleAction::new("preferences", None);
         let action_sender = sender.clone();
@@ -117,8 +146,7 @@ impl SimpleComponent for MainWindow {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             MainInput::FtpEntered(ftp) => {
-                self.ftp = Some(ftp);
-                self.save(ftp);
+                self.set_ftp(ftp);
                 if let Some(prompt) = self.prompt.take() {
                     prompt.widget().force_close();
                 }
@@ -127,7 +155,7 @@ impl SimpleComponent for MainWindow {
                 if self.prompt.is_some() {
                     return;
                 }
-                let Some(ftp) = self.ftp else { return };
+                let Some(ftp) = self.ftp() else { return };
                 if self.preferences.is_some() {
                     return;
                 }
@@ -141,11 +169,9 @@ impl SimpleComponent for MainWindow {
                 preferences.widget().present(Some(&self.window));
                 self.preferences = Some(preferences);
             }
-            MainInput::FtpChanged(ftp) => {
-                self.ftp = Some(ftp);
-                self.save(ftp);
-            }
+            MainInput::FtpChanged(ftp) => self.set_ftp(ftp),
             MainInput::PreferencesClosed => self.preferences = None,
+            MainInput::TrainerRemembered(trainer) => self.set_trainer(trainer),
         }
     }
 }
@@ -153,19 +179,39 @@ impl SimpleComponent for MainWindow {
 impl MainWindow {
     /// The rider's FTP, or None while the first-launch prompt is still waiting for one.
     pub fn ftp(&self) -> Option<Ftp> {
-        self.ftp
+        self.settings.as_ref().map(|settings| settings.ftp)
     }
 
-    /// Writes the FTP to the settings file, unless the file belongs to a newer version. A failed write is reported and the FTP stays in memory for this run.
-    fn save(&self, ftp: Ftp) {
+    /// Sets the FTP and writes the settings. The first FTP creates the settings, and after that only the FTP changes, so the remembered trainer is kept.
+    fn set_ftp(&mut self, ftp: Ftp) {
+        let settings = self.settings.get_or_insert_with(|| Settings::new(ftp));
+        settings.ftp = ftp;
+        self.save();
+    }
+
+    /// Sets the remembered trainer, or clears it, and writes the settings. Nothing can be written before the settings exist, which is only while the first-launch prompt is open.
+    fn set_trainer(&mut self, trainer: Option<RememberedTrainer>) {
+        let Some(settings) = self.settings.as_mut() else {
+            eprintln!("flywheel: the trainer is not remembered, because there are no settings yet");
+            return;
+        };
+        settings.trainer = trainer;
+        self.save();
+    }
+
+    /// Writes the settings to the file, unless the file belongs to a newer version. A failed write is reported, and the settings stay in memory for this run.
+    fn save(&self) {
+        let Some(settings) = &self.settings else {
+            return;
+        };
         if !self.may_write {
             eprintln!(
                 "flywheel: the settings file is from a newer version, so it is not overwritten"
             );
             return;
         }
-        if let Err(error) = self.store.save(&Settings::new(ftp)) {
-            eprintln!("flywheel: the FTP could not be saved: {error}");
+        if let Err(error) = self.store.save(settings) {
+            eprintln!("flywheel: the settings could not be saved: {error}");
         }
     }
 }
@@ -213,6 +259,7 @@ pub fn run() {
         let mut window = ComponentBuilder::<MainWindow>::default()
             .launch(MainWindowInit {
                 settings_path: settings_path.clone(),
+                trainer_backend: Arc::new(BluezBackend::new()),
             })
             .detach();
         app.add_window(window.widget().upcast_ref::<gtk::Window>());

@@ -3,11 +3,13 @@
 mod common;
 
 use std::fs;
+use std::sync::Arc;
 use std::time::Duration;
 
 use common::ui::run;
 use common::widgets::find_label;
 use flywheel::{MainWindow, MainWindowInit};
+use flywheel_trainer::fake::FakeBackend;
 use gtk::prelude::*;
 use relm4::ComponentController;
 use tempfile::TempDir;
@@ -29,7 +31,10 @@ fn main_window_shows_flywheel_in_its_header_bar() {
         fs::write(&settings_path, r#"{"version": 1, "ftp": 200}"#)
             .expect("the settings file can be written");
 
-        let connector = ui.launch::<MainWindow>(MainWindowInit { settings_path });
+        let connector = ui.launch::<MainWindow>(MainWindowInit {
+            settings_path,
+            trainer_backend: Arc::new(FakeBackend::new()),
+        });
         let window = connector.widget();
         window.present();
 
