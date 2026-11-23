@@ -77,6 +77,7 @@ fn launch(ui: &Ui, path: &Path, backend: &Arc<FakeBackend>) -> Controller<MainWi
         settings_path: path.to_path_buf(),
         workouts_dir: path.with_file_name("workouts"),
         trainer_backend: backend.clone(),
+        ride_clock: Arc::new(flywheel::MonotonicClock::new()),
     })
     .detach()
 }

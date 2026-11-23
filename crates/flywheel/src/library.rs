@@ -1,11 +1,12 @@
-//! The library: the workouts as a list, each with its name and total time, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
+//! The library: the workouts as a list, each with its name, its total time and a Ride button, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
 
 use adw::prelude::*;
-use flywheel_core::{Workout, format_total};
+use flywheel_core::{Ftp, Workout, format_total};
 use relm4::prelude::*;
 use uuid::Uuid;
 
 use crate::primary_menu_button;
+use crate::ride::blocked_reason;
 
 /// The stack page that shows the empty state.
 const EMPTY_PAGE: &str = "empty";
@@ -17,6 +18,12 @@ pub struct Library {
     list: gtk::ListBox,
     stack: gtk::Stack,
     unreadable: gtk::Label,
+    /// The workouts that the list shows, kept so that the rows can be built again when the trainer or the FTP changes.
+    workouts: Vec<Workout>,
+    /// Whether a trainer is connected.
+    trainer: bool,
+    /// The FTP, or None while it is unknown.
+    ftp: Option<Ftp>,
 }
 
 /// What the workspace tells the library to show.
@@ -27,6 +34,10 @@ pub enum LibraryInput {
         workouts: Vec<Workout>,
         unreadable: usize,
     },
+    /// Whether a trainer is connected, so each Ride button is enabled or says why it is not.
+    TrainerConnected(bool),
+    /// The FTP, or None while it is unknown, so each Ride button is enabled or says why it is not.
+    SetFtp(Option<Ftp>),
 }
 
 /// What the library reports to the workspace.
@@ -38,6 +49,8 @@ pub enum LibraryOutput {
     Open(Uuid),
     /// The rider pressed the delete button of a workout.
     Delete(Uuid),
+    /// The rider pressed the Ride button of a workout.
+    Ride(Uuid),
 }
 
 /// The line that says how many workout files could not be read.
@@ -48,8 +61,12 @@ pub fn unreadable_text(count: usize) -> String {
     }
 }
 
-/// The row of one workout: its name, its total time, and a button that deletes it.
-fn workout_row(workout: &Workout, sender: &ComponentSender<Library>) -> adw::ActionRow {
+/// The row of one workout: its name, its total time, a Ride button, and a button that deletes it. The Ride button is disabled when `reason` says why the workout cannot be ridden, and the reason is its tooltip.
+fn workout_row(
+    workout: &Workout,
+    reason: Option<&str>,
+    sender: &ComponentSender<Library>,
+) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(workout.name.as_str())
         .subtitle(format_total(workout.total_secs()))
@@ -63,6 +80,16 @@ fn workout_row(workout: &Workout, sender: &ComponentSender<Library>) -> adw::Act
         let _ = open.output(LibraryOutput::Open(id));
     });
 
+    let ride = gtk::Button::with_label("Ride");
+    ride.set_valign(gtk::Align::Center);
+    ride.set_sensitive(reason.is_none());
+    ride.set_tooltip_text(reason);
+    let ride_sender = sender.clone();
+    ride.connect_clicked(move |_| {
+        let _ = ride_sender.output(LibraryOutput::Ride(id));
+    });
+    row.add_suffix(&ride);
+
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
     delete.set_tooltip_text(Some("Delete workout"));
     delete.set_valign(gtk::Align::Center);
@@ -73,6 +100,20 @@ fn workout_row(workout: &Workout, sender: &ComponentSender<Library>) -> adw::Act
     });
     row.add_suffix(&delete);
     row
+}
+
+impl Library {
+    /// Rebuilds the rows from the workouts, each with its Ride button as the trainer and the FTP allow.
+    fn rebuild(&self, sender: &ComponentSender<Self>) {
+        while let Some(row) = self.list.first_child() {
+            self.list.remove(&row);
+        }
+        for workout in &self.workouts {
+            let reason = blocked_reason(workout, self.trainer, self.ftp);
+            self.list
+                .append(&workout_row(workout, reason.as_deref(), sender));
+        }
+    }
 }
 
 impl SimpleComponent for Library {
@@ -154,6 +195,9 @@ impl SimpleComponent for Library {
             list,
             stack,
             unreadable,
+            workouts: Vec::new(),
+            trainer: false,
+            ftp: None,
         };
         ComponentParts { model, widgets: () }
     }
@@ -164,20 +208,24 @@ impl SimpleComponent for Library {
                 workouts,
                 unreadable,
             } => {
-                while let Some(row) = self.list.first_child() {
-                    self.list.remove(&row);
-                }
-                for workout in &workouts {
-                    self.list.append(&workout_row(workout, &sender));
-                }
                 let page = if workouts.is_empty() {
                     EMPTY_PAGE
                 } else {
                     LIST_PAGE
                 };
+                self.workouts = workouts;
+                self.rebuild(&sender);
                 self.stack.set_visible_child_name(page);
                 self.unreadable.set_label(&unreadable_text(unreadable));
                 self.unreadable.set_visible(unreadable > 0);
+            }
+            LibraryInput::TrainerConnected(connected) => {
+                self.trainer = connected;
+                self.rebuild(&sender);
+            }
+            LibraryInput::SetFtp(ftp) => {
+                self.ftp = ftp;
+                self.rebuild(&sender);
             }
         }
     }

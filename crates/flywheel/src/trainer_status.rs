@@ -54,11 +54,32 @@ pub struct TrainerStatusInit {
     pub remembered: Option<RememberedTrainer>,
 }
 
+/// A connected trainer, handed to the main window so that a ride can send it commands. Like `Link`, it is not shown in debug output.
+#[derive(Clone)]
+pub struct ConnectedTrainer(Arc<dyn Trainer>);
+
+impl ConnectedTrainer {
+    /// The trainer, for a ride to send its commands to.
+    pub fn trainer(&self) -> Arc<dyn Trainer> {
+        self.0.clone()
+    }
+}
+
+impl fmt::Debug for ConnectedTrainer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ConnectedTrainer(<redacted>)")
+    }
+}
+
 /// What the trainer status tells the main window.
 #[derive(Debug)]
 pub enum TrainerStatusOutput {
     /// The trainer to remember in the settings file, or None to forget it.
     Remember(Option<RememberedTrainer>),
+    /// A trainer is connected, and a ride may send it commands.
+    Connected(ConnectedTrainer),
+    /// The link to the trainer has ended, by the rider's choice or because the trainer was lost.
+    Disconnected,
 }
 
 /// What the trainer status reacts to. The generation numbers let it ignore a message from a link or scan that has since been replaced.
@@ -214,10 +235,10 @@ impl SimpleComponent for TrainerStatus {
                     self.connect(device, true);
                 }
             }
-            TrainerStatusInput::Disconnect => self.drop_link(),
+            TrainerStatusInput::Disconnect => self.drop_link(&sender),
             TrainerStatusInput::Forget => {
                 let _ = sender.output(TrainerStatusOutput::Remember(None));
-                self.drop_link();
+                self.drop_link(&sender);
             }
             TrainerStatusInput::Connected {
                 generation,
@@ -238,10 +259,12 @@ impl SimpleComponent for TrainerStatus {
                                 },
                             )));
                         }
+                        let connected = ConnectedTrainer(link.trainer.clone());
                         self.status = Status::Connected(device);
                         self.error = None;
                         self.stop_scan();
                         self.watch(link, generation);
+                        let _ = sender.output(TrainerStatusOutput::Connected(connected));
                     }
                     Err(error) => {
                         self.status = Status::Disconnected;
@@ -256,7 +279,7 @@ impl SimpleComponent for TrainerStatus {
                     ConnectionState::Disconnected | ConnectionState::Dropped
                 );
                 if generation == self.generation && lost && self.trainer.is_some() {
-                    self.drop_link();
+                    self.drop_link(&sender);
                 }
             }
             TrainerStatusInput::Sample {
@@ -445,8 +468,8 @@ impl TrainerStatus {
         self.trainer = Some(trainer);
     }
 
-    /// Drops the link the rider chose to end, or one that was lost. The trainer is disconnected in the background, and a scan starts if the dialog is open.
-    fn drop_link(&mut self) {
+    /// Drops the link the rider chose to end, or one that was lost. The trainer is disconnected in the background, a `Disconnected` output goes to the main window if there was a trainer, and a scan starts if the dialog is open.
+    fn drop_link(&mut self, sender: &ComponentSender<Self>) {
         self.generation += 1;
         self.tasks.stop_link();
         self.status = Status::Disconnected;
@@ -456,6 +479,7 @@ impl TrainerStatus {
             self.tasks.disconnect = Some(relm4::spawn(async move {
                 let _ = trainer.disconnect().await;
             }));
+            let _ = sender.output(TrainerStatusOutput::Disconnected);
         }
         self.restart_scan_if_open();
     }

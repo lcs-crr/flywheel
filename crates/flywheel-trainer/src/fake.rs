@@ -28,6 +28,7 @@ struct State {
     control_refused: bool,
     control_granted: bool,
     last_target_power: Option<u16>,
+    target_history: Vec<u16>,
     simulation_params: Option<SimulationParams>,
     commands: Vec<Command>,
 }
@@ -84,6 +85,11 @@ impl FakeTrainer {
 
     pub fn last_target_power(&self) -> Option<u16> {
         self.state().last_target_power
+    }
+
+    /// Every target power the trainer accepted, in order.
+    pub fn target_history(&self) -> Vec<u16> {
+        self.state().target_history.clone()
     }
 
     pub fn simulation_params(&self) -> Option<SimulationParams> {
@@ -154,6 +160,7 @@ impl Trainer for FakeTrainer {
     async fn set_target_power(&self, watts: u16) -> Result<(), TrainerError> {
         let mut state = self.require_control(Some(Feature::PowerTargetSetting))?;
         state.last_target_power = Some(watts);
+        state.target_history.push(watts);
         Ok(())
     }
 

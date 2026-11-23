@@ -1,0 +1,551 @@
+// Drives the ride under Broadway: the Ride buttons, the countdown, the blocks, pause and resume, stop, completion, leaving the ride and a lost trainer. The test moves the clock itself, so a ride of minutes takes well under a second, and the trainer it talks to is the fake one, whose commands and targets are checked.
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use adw::prelude::*;
+use common::app::{
+    SHOWN_DEADLINE, save, settings_path, workout, workouts_path, write_valid_settings,
+};
+use common::ui::{Ui, run};
+use common::widgets::{click, descendants, find_action_row, find_button, find_label};
+use flywheel::{MainWindow, MainWindowInit, RideClock};
+use flywheel_core::{Block, Workout};
+use flywheel_trainer::Features;
+use flywheel_trainer::fake::{Command, FakeBackend};
+use relm4::{ComponentController, Controller};
+use tempfile::TempDir;
+
+const TRAINER_A_ID: &str = "fake-trainer-1";
+const TRAINER_A: &str = "Test Trainer A";
+const WORKOUT: &str = "Steady ride";
+
+const NO_TRAINER: &str = "Connect a trainer to ride this workout.";
+const NOT_RIDEABLE: &str = "This workout has a block that cannot be ridden yet.";
+
+/// A clock that moves only when the test moves it, so a ride takes no real time.
+#[derive(Default)]
+struct ManualClock(Mutex<Duration>);
+
+impl ManualClock {
+    fn advance(&self, by: Duration) {
+        *self.0.lock().expect("the clock is not poisoned") += by;
+    }
+}
+
+impl RideClock for ManualClock {
+    fn now(&self) -> Duration {
+        *self.0.lock().expect("the clock is not poisoned")
+    }
+}
+
+fn secs(count: u64) -> Duration {
+    Duration::from_secs(count)
+}
+
+fn ride_features() -> Features {
+    Features {
+        cadence: true,
+        power_measurement: true,
+        power_target_setting: true,
+        ..Features::default()
+    }
+}
+
+/// A backend with trainer A, which can ride.
+fn backend() -> Arc<FakeBackend> {
+    let backend = Arc::new(FakeBackend::new());
+    backend.add_trainer(TRAINER_A_ID, TRAINER_A, ride_features());
+    backend
+}
+
+/// A settings folder with an FTP of 200 and one workout of the given steady blocks.
+fn folder_with(blocks: &[(u32, u32)]) -> TempDir {
+    folder_with_workout(&workout(1, WORKOUT, blocks))
+}
+
+/// A settings folder with an FTP of 200 and `saved` in its workouts folder.
+fn folder_with_workout(saved: &Workout) -> TempDir {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    save(&workouts_path(&folder), saved);
+    folder
+}
+
+fn launch(
+    ui: &Ui,
+    folder: &TempDir,
+    backend: &Arc<FakeBackend>,
+    clock: &Arc<ManualClock>,
+) -> Controller<MainWindow> {
+    let controller = ui
+        .launch::<MainWindow>(MainWindowInit {
+            settings_path: settings_path(folder),
+            workouts_dir: workouts_path(folder),
+            trainer_backend: backend.clone(),
+            ride_clock: clock.clone(),
+        })
+        .detach();
+    controller.widget().present();
+    controller
+}
+
+/// The header bar's trainer button, whose tooltip starts with "Trainer:".
+fn status_button(window: &impl IsA<gtk::Widget>) -> Option<gtk::Button> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Button>().ok())
+        .find(|button| {
+            button.is_mapped()
+                && button
+                    .tooltip_text()
+                    .is_some_and(|text| text.starts_with("Trainer:"))
+        })
+}
+
+fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
+    let dialog = descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::Dialog>().ok())
+        .find(|dialog| dialog.is_mapped() && dialog.title().as_str() == "Trainer")?;
+    descendants(&dialog)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::ActionRow>().ok())
+        .find(|row| row.is_mapped() && row.title().as_str() == TRAINER_A)
+}
+
+/// Connects trainer A from the trainer dialog, as the rider does.
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+    let button = status_button(window).expect("the header bar shows the trainer button");
+    click(&button);
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
+        "the dialog does not start a scan"
+    );
+    backend.show(TRAINER_A_ID);
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
+        "the trainer dialog does not list trainer A"
+    );
+    adw::prelude::ActionRowExt::activate(&trainer_row(window).expect("row A"));
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || status_button(window).is_some_and(
+            |button| button.tooltip_text().as_deref() == Some("Trainer: connected")
+        )),
+        "the trainer does not connect"
+    );
+}
+
+/// The Ride button of the library row called `title`.
+fn library_ride_button(window: &impl IsA<gtk::Widget>, title: &str) -> Option<gtk::Button> {
+    let row = find_action_row(window, title)?;
+    find_button(&row, "Ride")
+}
+
+/// The Ride button in the composer's header, which is not inside a library row.
+fn composer_ride_button(window: &impl IsA<gtk::Widget>) -> Option<gtk::Button> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Button>().ok())
+        .find(|button| {
+            button.is_mapped()
+                && button.label().as_deref() == Some("Ride")
+                && button.ancestor(adw::ActionRow::static_type()).is_none()
+        })
+}
+
+fn shows(window: &impl IsA<gtk::Widget>, text: &str) -> bool {
+    find_label(window, text).is_some()
+}
+
+fn wait_for_label(ui: &Ui, window: &impl IsA<gtk::Widget>, text: &str) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || shows(window, text)),
+        "{text:?} is not shown"
+    );
+}
+
+fn wait_for_commands(ui: &Ui, backend: &FakeBackend, expected: &[Command]) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || {
+            backend
+                .last_connected()
+                .is_some_and(|fake| fake.commands() == expected)
+        }),
+        "the trainer did not receive {expected:?}; it received {:?}",
+        backend.last_connected().map(|fake| fake.commands())
+    );
+}
+
+fn wait_for_targets(ui: &Ui, backend: &FakeBackend, expected: &[u16]) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || {
+            backend
+                .last_connected()
+                .is_some_and(|fake| fake.target_history() == expected)
+        }),
+        "the trainer did not get the targets {expected:?}"
+    );
+}
+
+/// Moves the clock on by `by`, then lets the ride's timer see it.
+fn advance(ui: &Ui, clock: &ManualClock, by: Duration) {
+    clock.advance(by);
+    ui.pump_for(Duration::from_millis(250));
+}
+
+#[test]
+fn the_ride_button_is_disabled_with_a_reason_until_a_trainer_connects() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the library does not list the workout with a Ride button"
+        );
+        let ride = library_ride_button(&window, WORKOUT).expect("the Ride button");
+        assert!(!ride.is_sensitive(), "Ride is enabled without a trainer");
+        assert_eq!(ride.tooltip_text().as_deref(), Some(NO_TRAINER));
+
+        connect_trainer(ui, &window, &backend);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some_and(|button| button.is_sensitive())),
+            "Ride stays disabled after the trainer connects"
+        );
+    });
+}
+
+#[test]
+fn the_composer_ride_button_shows_its_reason_beside_it() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_action_row(&window, WORKOUT).is_some()
+        }));
+        click_row(&window, WORKOUT);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || composer_ride_button(&window).is_some()),
+            "the composer has no Ride button"
+        );
+        let ride = composer_ride_button(&window).expect("the composer Ride button");
+        assert!(!ride.is_sensitive(), "Ride is enabled without a trainer");
+        assert!(shows(&window, NO_TRAINER), "the composer does not say why");
+    });
+}
+
+#[test]
+fn the_composer_ride_follows_the_trainer_connection() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        // The trainer button is in the library header only, so the trainer connects before the composer opens.
+        connect_trainer(ui, &window, &backend);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_action_row(&window, WORKOUT).is_some()
+        }));
+        click_row(&window, WORKOUT);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || composer_ride_button(&window)
+                .is_some_and(|button| button.is_sensitive())),
+            "the composer Ride is not enabled with a trainer"
+        );
+        assert!(
+            !shows(&window, NO_TRAINER),
+            "the composer gives a reason with a trainer connected"
+        );
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || composer_ride_button(&window)
+                .is_some_and(|button| !button.is_sensitive())),
+            "the composer Ride stays enabled after the trainer is lost"
+        );
+        assert!(
+            shows(&window, NO_TRAINER),
+            "the composer does not say why after the trainer is lost"
+        );
+    });
+}
+
+/// Opens the library row called `title`, as the rider taps it.
+fn click_row(window: &impl IsA<gtk::Widget>, title: &str) {
+    let row = find_action_row(window, title).expect("the library row");
+    adw::prelude::ActionRowExt::activate(&row);
+}
+
+/// Starts the ride of the workout from the library, with the trainer connected.
+fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+    connect_trainer(ui, window, backend);
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, WORKOUT)
+            .is_some_and(|button| button.is_sensitive())),
+        "Ride is not enabled"
+    );
+    click(&library_ride_button(window, WORKOUT).expect("the Ride button"));
+    wait_for_label(ui, window, "Starting in 5");
+}
+
+#[test]
+fn the_countdown_counts_down_and_the_trainer_starts_before_the_first_block() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        wait_for_commands(ui, &backend, &[Command::Start]);
+        wait_for_targets(ui, &backend, &[]);
+
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, "Starting in 4");
+
+        advance(ui, &clock, secs(4));
+        wait_for_label(ui, &window, "Block 1 of 1");
+        wait_for_targets(ui, &backend, &[100]);
+    });
+}
+
+#[test]
+fn two_blocks_send_their_targets_in_order_and_the_trainer_stops_at_the_end() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60), (100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        wait_for_label(ui, &window, "Target 50% (100 W)");
+
+        advance(ui, &clock, secs(60));
+        wait_for_targets(ui, &backend, &[100, 200]);
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        wait_for_label(ui, &window, "Block 2 of 2");
+
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_label(ui, &window, "Elapsed 2:00");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert_eq!(
+            backend
+                .last_connected()
+                .expect("the trainer")
+                .target_history(),
+            vec![100, 200],
+            "the targets are not in order"
+        );
+
+        click(&find_button(&window, "Back to library").expect("the complete screen button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the button does not return to the library"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, "Workout complete")),
+            "the complete screen is still shown after Back to library"
+        );
+    });
+}
+
+#[test]
+fn pause_freezes_the_ride_and_resume_sends_the_block_target_again() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        advance(ui, &clock, secs(15));
+        wait_for_label(ui, &window, "Elapsed 0:10");
+
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+        advance(ui, &clock, secs(30));
+        assert!(shows(&window, "Elapsed 0:10"), "the paused ride moved on");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Pause]);
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        wait_for_targets(ui, &backend, &[100, 100]);
+        wait_for_commands(
+            ui,
+            &backend,
+            &[Command::Start, Command::Pause, Command::Start],
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Elapsed 0:15");
+    });
+}
+
+#[test]
+fn stop_stops_the_trainer_and_returns_to_the_library_without_the_complete_screen() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        advance(ui, &clock, secs(10));
+        wait_for_targets(ui, &backend, &[100]);
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "Stop does not return to the library"
+        );
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert!(
+            !shows(&window, "Workout complete"),
+            "Stop showed the complete screen"
+        );
+    });
+}
+
+#[test]
+fn popping_the_ride_page_by_the_back_button_sends_stop() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        let navigation = descendants(&window)
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<adw::NavigationView>().ok())
+            .find(|view| view.is_mapped())
+            .expect("the window has a navigation view");
+        assert!(navigation.pop(), "the ride page cannot be popped");
+
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the library does not show again"
+        );
+    });
+}
+
+#[test]
+fn closing_the_window_during_a_ride_stops_the_trainer() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        advance(ui, &clock, secs(10));
+        wait_for_targets(ui, &backend, &[100]);
+
+        close_open_dialogs(ui, &window);
+        window.close();
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+/// Closes the dialogs that are still open, such as the trainer dialog that connecting a trainer leaves shown, and waits until they are gone. The rider closes them before closing the window.
+fn close_open_dialogs(ui: &Ui, window: &impl IsA<gtk::Widget>) {
+    let open_dialogs = || {
+        descendants(window)
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<adw::Dialog>().ok())
+            .filter(|dialog| dialog.is_mapped())
+            .collect::<Vec<_>>()
+    };
+    for dialog in open_dialogs() {
+        dialog.close();
+    }
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || open_dialogs().is_empty()),
+        "a dialog stays open"
+    );
+}
+
+#[test]
+fn a_lost_trainer_pauses_the_ride_and_says_so() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend);
+        advance(ui, &clock, secs(15));
+        wait_for_label(ui, &window, "Elapsed 0:10");
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, "The trainer disconnected.");
+        wait_for_label(ui, &window, "Resume");
+
+        advance(ui, &clock, secs(30));
+        assert!(
+            shows(&window, "Elapsed 0:10"),
+            "the ride moved on after the trainer was lost"
+        );
+    });
+}
+
+#[test]
+fn a_ramp_block_gives_the_not_rideable_reason_on_the_ride_button() {
+    run(|ui| {
+        let mut ramped = workout(2, "Ramp ride", &[(50, 60)]);
+        ramped
+            .add_block(Block::ramp(50, 100, 60).expect("a valid ramp"))
+            .expect("room for the block");
+        let folder = folder_with_workout(&ramped);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        connect_trainer(ui, &window, &backend);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, "Ramp ride")
+                .is_some()),
+            "the library does not list the ramp workout with a Ride button"
+        );
+        let ride = library_ride_button(&window, "Ramp ride").expect("the Ride button");
+        assert!(
+            !ride.is_sensitive(),
+            "Ride is enabled for a workout with a ramp"
+        );
+        assert_eq!(ride.tooltip_text().as_deref(), Some(NOT_RIDEABLE));
+    });
+}

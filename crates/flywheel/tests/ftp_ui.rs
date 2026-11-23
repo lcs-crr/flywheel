@@ -42,6 +42,7 @@ fn launch(ui: &Ui, path: &Path) -> Controller<MainWindow> {
         settings_path: path.to_path_buf(),
         workouts_dir: path.with_file_name("workouts"),
         trainer_backend: Arc::new(FakeBackend::new()),
+        ride_clock: Arc::new(flywheel::MonotonicClock::new()),
     })
     .detach()
 }

@@ -50,6 +50,7 @@ pub fn launch(ui: &Ui, folder: &TempDir) -> Controller<MainWindow> {
         settings_path: settings_path(folder),
         workouts_dir: workouts_path(folder),
         trainer_backend: Arc::new(FakeBackend::new()),
+        ride_clock: Arc::new(flywheel::MonotonicClock::new()),
     })
     .detach()
 }

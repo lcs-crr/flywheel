@@ -9,6 +9,7 @@ use flywheel_core::{
 use relm4::prelude::*;
 
 use crate::primary_menu_button;
+use crate::ride::blocked_reason;
 
 /// The target of a steady block that Add steady block makes: 100 percent of the FTP.
 const NEW_BLOCK_TARGET_PERCENT: u32 = 100;
@@ -82,6 +83,17 @@ pub enum ComposerInput {
     Delete(usize),
     /// The FTP changed, so the targets show in new watts.
     SetFtp(Ftp),
+    /// The rider pressed Ride.
+    Ride,
+    /// A trainer was connected or lost, so the Ride button is enabled or says why not.
+    TrainerConnected(bool),
+}
+
+/// What the composer reports to the workspace.
+#[derive(Debug)]
+pub enum ComposerOutput {
+    /// The rider pressed Ride, with the workout as it is now.
+    Ride(Workout),
 }
 
 /// The composer's page. It keeps the workout the rider edits, and the widgets that show what needs to change in place.
@@ -97,6 +109,11 @@ pub struct Composer {
     save_error: gtk::Label,
     /// The widgets of each block, in the order of the workout's blocks.
     rows: Vec<BlockRows>,
+    ride_button: gtk::Button,
+    /// The reason the workout cannot be ridden yet, shown beside the Ride button while there is one.
+    ride_reason: gtk::Label,
+    /// Whether a trainer is connected.
+    trainer: bool,
 }
 
 /// The widgets of one block that change after it is built: its target fields, the message under its duration, and for an intervals block its own messages and length.
@@ -514,6 +531,19 @@ impl Composer {
         self.autosave();
     }
 
+    /// Enables the Ride button, or disables it with the reason beside it, as the trainer and the workout allow.
+    fn refresh_ride(&self) {
+        let reason = blocked_reason(&self.workout, self.trainer, self.ftp);
+        self.ride_button.set_sensitive(reason.is_none());
+        match reason {
+            Some(text) => {
+                self.ride_reason.set_label(&text);
+                self.ride_reason.set_visible(true);
+            }
+            None => self.ride_reason.set_visible(false),
+        }
+    }
+
     /// Writes the workout to its file. A failed write shows a message and keeps the workout in memory.
     fn autosave(&self) {
         match self.store.save(&self.workout) {
@@ -529,7 +559,7 @@ impl Composer {
 impl SimpleComponent for Composer {
     type Init = ComposerInit;
     type Input = ComposerInput;
-    type Output = ();
+    type Output = ComposerOutput;
     type Root = adw::NavigationPage;
     type Widgets = ();
 
@@ -595,7 +625,18 @@ impl SimpleComponent for Composer {
         add_blocks.append(&add_intervals);
         let save_error = message_label();
 
+        let ride_button = gtk::Button::with_label("Ride");
+        ride_button.add_css_class("suggested-action");
+        let ride_sender = sender.clone();
+        ride_button.connect_clicked(move |_| ride_sender.input(ComposerInput::Ride));
+        let ride_reason = gtk::Label::new(None);
+        ride_reason.add_css_class("dim-label");
+        ride_reason.set_wrap(true);
+        ride_reason.set_xalign(0.0);
+        ride_reason.set_visible(false);
+
         let column = gtk::Box::new(gtk::Orientation::Vertical, 18);
+        column.append(&ride_reason);
         column.append(&details);
         column.append(&name_message);
         column.append(&blocks_box);
@@ -619,6 +660,7 @@ impl SimpleComponent for Composer {
             .build();
         let header = adw::HeaderBar::new();
         header.pack_end(&primary_menu_button());
+        header.pack_end(&ride_button);
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&scrolled));
@@ -635,8 +677,12 @@ impl SimpleComponent for Composer {
             total,
             save_error,
             rows: Vec::new(),
+            ride_button,
+            ride_reason,
+            trainer: false,
         };
         model.rebuild_blocks(&sender);
+        model.refresh_ride();
         ComponentParts { model, widgets: () }
     }
 
@@ -776,6 +822,11 @@ impl SimpleComponent for Composer {
                 self.ftp = Some(ftp);
                 self.update_watts();
             }
+            ComposerInput::Ride => {
+                let _ = sender.output(ComposerOutput::Ride(self.workout.clone()));
+            }
+            ComposerInput::TrainerConnected(connected) => self.trainer = connected,
         }
+        self.refresh_ride();
     }
 }

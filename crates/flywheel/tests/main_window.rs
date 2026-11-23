@@ -36,6 +36,7 @@ fn main_window_shows_flywheel_in_its_header_bar() {
             settings_path,
             workouts_dir,
             trainer_backend: Arc::new(FakeBackend::new()),
+            ride_clock: Arc::new(flywheel::MonotonicClock::new()),
         });
         let window = connector.widget();
         window.present();
