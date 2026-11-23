@@ -139,12 +139,12 @@ pub fn ftp_row(root: &impl IsA<gtk::Widget>) -> Option<adw::EntryRow> {
         .find(|row| row.is_mapped() && row.title().as_str() == "FTP")
 }
 
-/// Chooses Preferences from the primary menu as the rider does: the first item of the first shown menu button must be Preferences, and choosing it runs its action.
+/// Chooses Preferences from the primary menu as the rider does: the first item of the shown main menu button must be Preferences, and choosing it runs its action. The row export menus of the library are not the main menu, so they are skipped.
 pub fn choose_preferences(window: &adw::ApplicationWindow) {
     let menu_button = descendants(window)
         .into_iter()
         .filter_map(|widget| widget.downcast::<gtk::MenuButton>().ok())
-        .find(|button| button.is_mapped())
+        .find(|button| button.is_mapped() && button.tooltip_text().as_deref() == Some("Main menu"))
         .expect("the header bar shows the primary menu");
     let menu = menu_button
         .menu_model()

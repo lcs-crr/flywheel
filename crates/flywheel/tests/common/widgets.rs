@@ -46,6 +46,18 @@ pub fn find_buttons_by_tooltip(root: &impl IsA<gtk::Widget>, tooltip: &str) -> V
         .collect()
 }
 
+/// Every menu button under `root` that is shown and has the tooltip `tooltip`, in tree order.
+pub fn find_menu_buttons_by_tooltip(
+    root: &impl IsA<gtk::Widget>,
+    tooltip: &str,
+) -> Vec<gtk::MenuButton> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::MenuButton>().ok())
+        .filter(|button| button.is_mapped() && button.tooltip_text().as_deref() == Some(tooltip))
+        .collect()
+}
+
 /// Every entry row under `root` that is shown and titled `title`, in tree order.
 pub fn find_entry_rows(root: &impl IsA<gtk::Widget>, title: &str) -> Vec<adw::EntryRow> {
     descendants(root)

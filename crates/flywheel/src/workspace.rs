@@ -1,9 +1,15 @@
 //! The workspace: the library, the composer and the ride page on one navigation stack, the toasts, and the workout files that the library and the composer show. It loads the files, saves and deletes them, keeps the library up to date, and pushes and drops the ride page.
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use flywheel_core::{Ftp, Ride, Workout, WorkoutStore, plan, sort_workouts};
+use adw::prelude::*;
+use flywheel_core::{
+    Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan, sort_workouts,
+    unique_name,
+};
+use gtk::gio;
 use relm4::prelude::*;
 use relm4::tokio::sync::oneshot;
 use uuid::Uuid;
@@ -13,6 +19,7 @@ use crate::library::{Library, LibraryInput, LibraryOutput};
 use crate::ride::{RideClock, blocked_reason};
 use crate::ride_screen::{RideOutput, RideScreen, RideScreenInit, RideScreenInput};
 use crate::trainer_status::ConnectedTrainer;
+use crate::transfer::{self, FileResult, Imported};
 
 /// The name that a new workout starts with.
 const UNTITLED_WORKOUT: &str = "Untitled workout";
@@ -56,6 +63,16 @@ pub enum WorkspaceInput {
     TrainerDisconnected,
     /// The window is closing. `done` is sent once the trainer has been told to stop, which is at once when no ride is running.
     Close(oneshot::Sender<()>),
+    /// The rider chose workout files to import. Each one is read and saved, and a summary says what became of it.
+    Import(Vec<PathBuf>),
+    /// The rider chose Export in a workout's row in the library, so they are asked where to save it.
+    Export(Uuid, Format),
+    /// The rider chose the file to export a workout to, so the workout is written there.
+    ExportTo {
+        id: Uuid,
+        format: Format,
+        path: PathBuf,
+    },
 }
 
 /// The workspace. It holds the navigation stack, the composer while one is open, and the workouts the library shows.
@@ -170,6 +187,83 @@ impl Workspace {
         });
         self.toasts.add_toast(toast);
     }
+
+    /// Reads and saves each file in `paths`, then shows the summary of what became of each one. A workout whose name is taken gets a number after it, and the names that the files before it were saved under count as taken too.
+    fn import(&mut self, paths: &[PathBuf]) {
+        if paths.is_empty() {
+            return;
+        }
+        let mut taken: Vec<String> = self
+            .workouts
+            .iter()
+            .map(|workout| workout.name.clone())
+            .collect();
+        let mut results = Vec::new();
+        for path in paths {
+            let file = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            let outcome = self.import_file(path, &mut taken);
+            results.push(FileResult { file, outcome });
+        }
+        self.reload();
+        transfer::summary_dialog(&results).present(Some(&self.toasts));
+    }
+
+    /// Reads one workout file, gives its workout a name that no other workout has, and saves it. The file name without its extension names the workout when the file gives none.
+    fn import_file(&self, path: &Path, taken: &mut Vec<String>) -> Result<Imported, String> {
+        let text = transfer::read_workout_file(path)?;
+        let fallback = path.file_stem().unwrap_or_default().to_string_lossy();
+        let imported =
+            import_workout(Format::Zwo, &text, &fallback).map_err(|error| error.to_string())?;
+        let mut workout = imported.workout;
+        let name = unique_name(&workout.name, taken.iter().map(String::as_str));
+        workout.set_name(&name).map_err(|error| error.to_string())?;
+        self.store
+            .save(&workout)
+            .map_err(|error| format!("The workout could not be saved: {error}"))?;
+        taken.push(name.clone());
+        Ok(Imported {
+            name,
+            notes: imported.notes,
+        })
+    }
+
+    /// Asks where to save a workout, with its name as the file name, and sends the path the rider chooses back to the workspace.
+    fn choose_export(&self, id: Uuid, format: Format, sender: &ComponentSender<Self>) {
+        let Some(workout) = self.workouts.iter().find(|workout| workout.id == id) else {
+            return;
+        };
+        let dialog = gtk::FileDialog::builder().title("Export workout").build();
+        let file_name = format!("{}.{}", workout.name.replace('/', "-"), format.extension());
+        dialog.set_initial_name(Some(&file_name));
+        let parent = self
+            .toasts
+            .root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        let sender = sender.clone();
+        dialog.save(parent.as_ref(), gio::Cancellable::NONE, move |chosen| {
+            if let Some(path) = chosen.ok().and_then(|file| file.path()) {
+                sender.input(WorkspaceInput::ExportTo { id, format, path });
+            }
+        });
+    }
+
+    /// Writes the workout as a file of `format` at `path`, and says so in a toast. A file that cannot be written says so in a toast too, and no folder is made for it.
+    fn export(&self, id: Uuid, format: Format, path: &Path) {
+        let Some(workout) = self.workouts.iter().find(|workout| workout.id == id) else {
+            return;
+        };
+        match fs::write(path, export_workout(format, workout)) {
+            Ok(()) => self.toast(&format!("Exported \"{}\".", workout.name)),
+            Err(error) => {
+                eprintln!("flywheel: the export could not be written: {error}");
+                self.toast("Could not write the file.");
+            }
+        }
+    }
 }
 
 impl SimpleComponent for Workspace {
@@ -195,6 +289,7 @@ impl SimpleComponent for Workspace {
                 LibraryOutput::Open(id) => WorkspaceInput::Open(id),
                 LibraryOutput::Delete(id) => WorkspaceInput::Delete(id),
                 LibraryOutput::Ride(id) => WorkspaceInput::RideFromLibrary(id),
+                LibraryOutput::Export(id, format) => WorkspaceInput::Export(id, format),
             },
         );
         library.emit(LibraryInput::SetFtp(init.ftp));
@@ -319,6 +414,9 @@ impl SimpleComponent for Workspace {
                     let _ = done.send(());
                 }
             },
+            WorkspaceInput::Import(paths) => self.import(&paths),
+            WorkspaceInput::Export(id, format) => self.choose_export(id, format, &sender),
+            WorkspaceInput::ExportTo { id, format, path } => self.export(id, format, &path),
         }
     }
 }

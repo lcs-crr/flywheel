@@ -9,6 +9,7 @@ mod ride;
 mod ride_screen;
 mod trainer_dialog;
 mod trainer_status;
+mod transfer;
 mod workspace;
 
 pub use ride::{MonotonicClock, RideClock};
@@ -19,12 +20,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use adw::prelude::*;
-use flywheel_core::{Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore};
+use flywheel_core::{
+    Format, Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore,
+};
 use flywheel_trainer::TrainerBackend;
 use flywheel_trainer::bluez::BluezBackend;
 use gtk::{gdk, gio, glib};
 use relm4::component::ComponentBuilder;
 use relm4::prelude::*;
+use uuid::Uuid;
 
 use preferences::{Preferences, PreferencesOutput};
 use prompt::FtpPrompt;
@@ -82,6 +86,14 @@ pub enum MainInput {
     TrainerConnected(ConnectedTrainer),
     /// The trainer link ended, so a running ride pauses and says so.
     TrainerDisconnected,
+    /// The rider chose workout files in the import dialog, which the workspace reads and saves. The tests send this in place of the dialog, which they cannot open.
+    ImportFiles(Vec<PathBuf>),
+    /// The rider chose where to save a workout, which the workspace writes there. The tests send this in place of the dialog, which they cannot open.
+    ExportWorkout {
+        id: Uuid,
+        format: Format,
+        path: PathBuf,
+    },
     /// The window asked to close. A running ride stops the trainer first, and then the window closes.
     CloseRequested,
 }
@@ -166,6 +178,12 @@ impl SimpleComponent for MainWindow {
         preferences.connect_activate(move |_, _| action_sender.input(MainInput::OpenPreferences));
         window.add_action(&preferences);
 
+        let import = gio::SimpleAction::new("import", None);
+        let import_sender = sender.clone();
+        let import_window = window.clone();
+        import.connect_activate(move |_, _| choose_import_files(&import_window, &import_sender));
+        window.add_action(&import);
+
         if needs_ftp {
             let prompt = FtpPrompt::builder()
                 .launch(())
@@ -211,6 +229,11 @@ impl SimpleComponent for MainWindow {
             }
             MainInput::TrainerDisconnected => {
                 self.workspace.emit(WorkspaceInput::TrainerDisconnected);
+            }
+            MainInput::ImportFiles(paths) => self.workspace.emit(WorkspaceInput::Import(paths)),
+            MainInput::ExportWorkout { id, format, path } => {
+                self.workspace
+                    .emit(WorkspaceInput::ExportTo { id, format, path });
             }
             MainInput::CloseRequested => {
                 let (done, stopped) = relm4::tokio::sync::oneshot::channel();
@@ -275,13 +298,53 @@ pub(crate) fn primary_menu() -> gio::Menu {
     menu
 }
 
-/// The menu button that opens the primary menu, for the end of a page's header bar.
-pub(crate) fn primary_menu_button() -> gtk::MenuButton {
+/// Asks the rider which workout files to import, and sends the ones they choose to the window. Only .zwo files are offered.
+fn choose_import_files(window: &adw::ApplicationWindow, sender: &ComponentSender<MainWindow>) {
+    let zwo = gtk::FileFilter::new();
+    zwo.set_name(Some("Zwift workout files"));
+    zwo.add_suffix(Format::Zwo.extension());
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&zwo);
+    let dialog = gtk::FileDialog::builder()
+        .title("Import workouts")
+        .filters(&filters)
+        .build();
+    let sender = sender.clone();
+    dialog.open_multiple(Some(window), gio::Cancellable::NONE, move |chosen| {
+        let Ok(files) = chosen else { return };
+        let paths: Vec<PathBuf> = files
+            .iter::<gio::File>()
+            .flatten()
+            .filter_map(|file| file.path())
+            .collect();
+        sender.input(MainInput::ImportFiles(paths));
+    });
+}
+
+/// The menu of the library's header bar: the primary menu with Import after Preferences, which stays first. Import runs the window's import action.
+pub(crate) fn library_menu() -> gio::Menu {
+    let menu = primary_menu();
+    menu.append(Some("Import…"), Some("win.import"));
+    menu
+}
+
+/// The menu button that opens `menu`, for the end of a page's header bar.
+fn menu_button(menu: &gio::Menu) -> gtk::MenuButton {
     let button = gtk::MenuButton::new();
     button.set_icon_name("open-menu-symbolic");
     button.set_tooltip_text(Some("Main menu"));
-    button.set_menu_model(Some(&primary_menu()));
+    button.set_menu_model(Some(menu));
     button
+}
+
+/// The menu button that opens the primary menu, for the end of a page's header bar.
+pub(crate) fn primary_menu_button() -> gtk::MenuButton {
+    menu_button(&primary_menu())
+}
+
+/// The menu button that opens the library's menu, for the end of the library's header bar.
+pub(crate) fn library_menu_button() -> gtk::MenuButton {
+    menu_button(&library_menu())
 }
 
 /// Where the icons compiled into the binary are, as a GResource path. It follows the application ID, as the prefix in `data/flywheel.gresource.xml` does.

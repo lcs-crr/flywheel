@@ -1,11 +1,12 @@
 //! The library: the workouts as a list, each with its name, its total time and a Ride button, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
 
 use adw::prelude::*;
-use flywheel_core::{Ftp, Workout, format_total};
+use flywheel_core::{Format, Ftp, Workout, format_total};
+use gtk::gio;
 use relm4::prelude::*;
 use uuid::Uuid;
 
-use crate::primary_menu_button;
+use crate::library_menu_button;
 use crate::ride::blocked_reason;
 
 /// The stack page that shows the empty state.
@@ -51,6 +52,8 @@ pub enum LibraryOutput {
     Delete(Uuid),
     /// The rider pressed the Ride button of a workout.
     Ride(Uuid),
+    /// The rider chose a format in the export menu of a workout's row.
+    Export(Uuid, Format),
 }
 
 /// The line that says how many workout files could not be read.
@@ -89,6 +92,24 @@ fn workout_row(
         let _ = ride_sender.output(LibraryOutput::Ride(id));
     });
     row.add_suffix(&ride);
+
+    let export_formats = gio::SimpleActionGroup::new();
+    let export_zwo = gio::SimpleAction::new("export-zwo", None);
+    let export_sender = sender.clone();
+    export_zwo.connect_activate(move |_, _| {
+        let _ = export_sender.output(LibraryOutput::Export(id, Format::Zwo));
+    });
+    export_formats.add_action(&export_zwo);
+    row.insert_action_group("row", Some(&export_formats));
+    let export_menu = gio::Menu::new();
+    export_menu.append(Some("Zwift workout (.zwo)"), Some("row.export-zwo"));
+    let export = gtk::MenuButton::new();
+    export.set_icon_name("document-save-symbolic");
+    export.set_tooltip_text(Some("Export workout"));
+    export.set_valign(gtk::Align::Center);
+    export.add_css_class("flat");
+    export.set_menu_model(Some(&export_menu));
+    row.add_suffix(&export);
 
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
     delete.set_tooltip_text(Some("Delete workout"));
@@ -142,7 +163,7 @@ impl SimpleComponent for Library {
 
         let header = adw::HeaderBar::new();
         header.pack_start(&new_button);
-        header.pack_end(&primary_menu_button());
+        header.pack_end(&library_menu_button());
         header.pack_end(&trainer_button);
 
         let status = adw::StatusPage::builder()
