@@ -1,14 +1,16 @@
-// Builds the real main window under Broadway and reads what the rider sees: the title in the header bar and the window's title.
+// Builds the real main window under Broadway and reads what the rider sees: the title in the header bar and the window's title. The window starts from a valid settings file, so the first-launch prompt does not cover it.
 
 mod common;
 
+use std::fs;
 use std::time::Duration;
 
 use common::ui::run;
 use common::widgets::find_label;
-use flywheel::MainWindow;
+use flywheel::{MainWindow, MainWindowInit};
 use gtk::prelude::*;
 use relm4::ComponentController;
+use tempfile::TempDir;
 
 /// How long the window may take to appear on the Broadway display.
 const SHOWN_DEADLINE: Duration = Duration::from_secs(10);
@@ -16,7 +18,18 @@ const SHOWN_DEADLINE: Duration = Duration::from_secs(10);
 #[test]
 fn main_window_shows_flywheel_in_its_header_bar() {
     run(|ui| {
-        let connector = ui.launch::<MainWindow>(());
+        let folder = TempDir::new().expect("a temporary folder");
+        let settings_path = folder.path().join("flywheel").join("settings.json");
+        fs::create_dir_all(
+            settings_path
+                .parent()
+                .expect("a settings file has a folder"),
+        )
+        .expect("the settings folder can be created");
+        fs::write(&settings_path, r#"{"version": 1, "ftp": 200}"#)
+            .expect("the settings file can be written");
+
+        let connector = ui.launch::<MainWindow>(MainWindowInit { settings_path });
         let window = connector.widget();
         window.present();
 

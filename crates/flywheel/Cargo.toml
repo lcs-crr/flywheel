@@ -11,7 +11,10 @@ publish = false
 adw.workspace = true
 gtk.workspace = true
 relm4.workspace = true
+flywheel-core = { path = "../flywheel-core" }
 
 [dev-dependencies]
 flywheel-trainer = { path = "../flywheel-trainer" }
+serde_json.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

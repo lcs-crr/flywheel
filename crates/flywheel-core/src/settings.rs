@@ -1,0 +1,67 @@
+//! The content of the settings file and its JSON format.
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::Ftp;
+
+/// The settings the app keeps between runs. The file carries a schema version so that a later release can add fields. A field that an older release does not know is ignored when that release reads the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    pub version: u32,
+    pub ftp: Ftp,
+}
+
+impl Settings {
+    /// The schema version this release writes, and the newest it reads.
+    pub const VERSION: u32 = 1;
+
+    /// Settings in the current schema version.
+    pub fn new(ftp: Ftp) -> Self {
+        Self {
+            version: Self::VERSION,
+            ftp,
+        }
+    }
+
+    /// Reads settings from JSON. The version is checked before the rest of the file, so a newer file is reported as newer even if its other fields have changed shape.
+    pub fn from_json(text: &str) -> Result<Self, SettingsError> {
+        #[derive(Deserialize)]
+        struct VersionOnly {
+            version: u32,
+        }
+
+        let found = serde_json::from_str::<VersionOnly>(text)
+            .map_err(SettingsError::Malformed)?
+            .version;
+        if found > Self::VERSION {
+            return Err(SettingsError::NewerVersion {
+                found,
+                supported: Self::VERSION,
+            });
+        }
+        serde_json::from_str(text).map_err(SettingsError::Malformed)
+    }
+
+    /// The settings as pretty-printed JSON, with a final newline.
+    pub fn to_json(&self) -> String {
+        let mut json = serde_json::to_string_pretty(self).expect("settings serialize to JSON");
+        json.push('\n');
+        json
+    }
+}
+
+/// Why a settings file holds no valid settings. The variant names the cause, for a log message.
+#[derive(Debug, Error)]
+pub enum SettingsError {
+    #[error("there is no settings file")]
+    Missing,
+    #[error("the settings file cannot be read: {0}")]
+    Unreadable(#[source] std::io::Error),
+    #[error("the settings file is not valid settings: {0}")]
+    Malformed(#[source] serde_json::Error),
+    #[error(
+        "the settings file has schema version {found}, but this release reads up to version {supported}"
+    )]
+    NewerVersion { found: u32, supported: u32 },
+}
