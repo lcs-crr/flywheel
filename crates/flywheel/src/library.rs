@@ -94,15 +94,20 @@ fn workout_row(
     row.add_suffix(&ride);
 
     let export_formats = gio::SimpleActionGroup::new();
-    let export_zwo = gio::SimpleAction::new("export-zwo", None);
-    let export_sender = sender.clone();
-    export_zwo.connect_activate(move |_, _| {
-        let _ = export_sender.output(LibraryOutput::Export(id, Format::Zwo));
-    });
-    export_formats.add_action(&export_zwo);
-    row.insert_action_group("row", Some(&export_formats));
     let export_menu = gio::Menu::new();
-    export_menu.append(Some("Zwift workout (.zwo)"), Some("row.export-zwo"));
+    for format in [Format::Zwo, Format::Mrc, Format::Erg] {
+        let action = gio::SimpleAction::new(&format!("export-{}", format.extension()), None);
+        let export_sender = sender.clone();
+        action.connect_activate(move |_, _| {
+            let _ = export_sender.output(LibraryOutput::Export(id, format));
+        });
+        export_formats.add_action(&action);
+        export_menu.append(
+            Some(format.label()),
+            Some(&format!("row.export-{}", format.extension())),
+        );
+    }
+    row.insert_action_group("row", Some(&export_formats));
     let export = gtk::MenuButton::new();
     export.set_icon_name("document-save-symbolic");
     export.set_tooltip_text(Some("Export workout"));

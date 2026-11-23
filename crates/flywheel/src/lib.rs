@@ -298,13 +298,19 @@ pub(crate) fn primary_menu() -> gio::Menu {
     menu
 }
 
-/// Asks the rider which workout files to import, and sends the ones they choose to the window. Only .zwo files are offered.
+/// Asks the rider which workout files to import, and sends the ones they choose to the window. The workout formats are offered first, then every file, because a file with another extension is reported rather than hidden.
 fn choose_import_files(window: &adw::ApplicationWindow, sender: &ComponentSender<MainWindow>) {
-    let zwo = gtk::FileFilter::new();
-    zwo.set_name(Some("Zwift workout files"));
-    zwo.add_suffix(Format::Zwo.extension());
+    let workouts = gtk::FileFilter::new();
+    workouts.set_name(Some("Workout files"));
+    for format in [Format::Zwo, Format::Mrc, Format::Erg] {
+        workouts.add_suffix(format.extension());
+    }
+    let everything = gtk::FileFilter::new();
+    everything.set_name(Some("All files"));
+    everything.add_pattern("*");
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    filters.append(&zwo);
+    filters.append(&workouts);
+    filters.append(&everything);
     let dialog = gtk::FileDialog::builder()
         .title("Import workouts")
         .filters(&filters)

@@ -16,7 +16,7 @@ mod workout_store;
 pub use block::{Block, target_watts};
 pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use formats::{
-    Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, export_workout,
+    ExportError, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, export_workout,
     import_workout, unique_name,
 };
 pub use ftp::{Ftp, FtpError};

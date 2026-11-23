@@ -10,7 +10,7 @@ fn a_steady_block_is_written_as_a_steady_state_element_with_its_fraction_of_ftp(
     let mut workout = Workout::new("Test Workout A").unwrap();
     workout.add_block(Block::steady(55, 300).unwrap()).unwrap();
     assert_eq!(
-        export_workout(Format::Zwo, &workout),
+        export_workout(Format::Zwo, &workout, None).expect("ZWO export"),
         concat!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
             "<workout_file>\n",
@@ -35,7 +35,7 @@ fn workout_with(blocks: &[Block]) -> Workout {
 
 /// The `<workout>` element lines of a file written for `blocks`, between its tags.
 fn written_blocks(blocks: &[Block]) -> String {
-    let text = export_workout(Format::Zwo, &workout_with(blocks));
+    let text = export_workout(Format::Zwo, &workout_with(blocks), None).expect("ZWO export");
     let start = text.find("  <workout>\n").unwrap() + "  <workout>\n".len();
     let end = text.find("  </workout>\n").unwrap();
     text[start..end].to_string()
@@ -92,7 +92,9 @@ fn a_four_kind_workout_is_written_in_block_order() {
             Block::intervals(3, 110, 60, 50, 0).unwrap(),
             Block::free_ride(300).unwrap(),
         ]),
-    );
+        None,
+    )
+    .expect("ZWO export");
     assert_eq!(
         text,
         concat!(
@@ -136,7 +138,7 @@ fn a_percent_is_written_as_a_fraction_with_at_most_two_decimals() {
 fn a_name_and_a_description_are_written_with_their_markup_characters_escaped() {
     let mut workout = Workout::new("A & B <C>").unwrap();
     workout.set_description("Easy & \"fun\"");
-    let text = export_workout(Format::Zwo, &workout);
+    let text = export_workout(Format::Zwo, &workout, None).expect("ZWO export");
     assert!(
         text.contains("  <name>A &amp; B &lt;C&gt;</name>\n"),
         "{text}"
@@ -153,7 +155,7 @@ fn zwo_file(name: &str, body: &str) -> String {
 
 /// Reads `text` as a ZWO file, with "File Name" as the name of the file.
 fn read(text: &str) -> ImportedWorkout {
-    import_workout(Format::Zwo, text, "File Name").unwrap()
+    import_workout(Format::Zwo, text, "File Name", None).unwrap()
 }
 
 #[test]
@@ -166,7 +168,7 @@ fn a_four_kind_workout_survives_a_round_trip_with_no_notes() {
         Block::free_ride(300).unwrap(),
     ]);
     original.set_description("Four kinds");
-    let imported = read(&export_workout(Format::Zwo, &original));
+    let imported = read(&export_workout(Format::Zwo, &original, None).expect("ZWO export"));
     assert_eq!(imported.workout.name, original.name);
     assert_eq!(imported.workout.description, "Four kinds");
     assert_eq!(imported.workout.blocks, original.blocks);
@@ -455,7 +457,12 @@ fn blocks_past_six_hours_are_left_out_with_one_count_for_the_rest() {
 #[test]
 fn a_file_with_no_readable_block_is_refused() {
     assert_eq!(
-        import_workout(Format::Zwo, &zwo_file("Test Workout A", ""), "File Name"),
+        import_workout(
+            Format::Zwo,
+            &zwo_file("Test Workout A", ""),
+            "File Name",
+            None
+        ),
         Err(ImportError::NoBlocks)
     );
     assert_eq!(
@@ -463,6 +470,7 @@ fn a_file_with_no_readable_block_is_refused() {
             Format::Zwo,
             &zwo_file("Test Workout A", "    <Surprise Duration=\"60\"/>\n"),
             "File Name",
+            None
         ),
         Err(ImportError::NoBlocks)
     );
@@ -501,7 +509,7 @@ fn a_name_of_exactly_100_characters_is_kept_with_no_note() {
 #[test]
 fn a_missing_name_with_no_file_name_is_called_imported_workout() {
     let text = "<workout_file><workout><FreeRide Duration=\"60\"/></workout></workout_file>";
-    let imported = import_workout(Format::Zwo, text, "").unwrap();
+    let imported = import_workout(Format::Zwo, text, "", None).unwrap();
     assert_eq!(imported.workout.name, "Imported workout");
     assert_eq!(imported.notes, vec![ImportNote::NameMissing]);
 }
@@ -510,7 +518,7 @@ fn a_missing_name_with_no_file_name_is_called_imported_workout() {
 fn names_with_markup_characters_survive_a_round_trip() {
     let mut original = Workout::new("A & B <C> \"D\" 'E'").unwrap();
     original.add_block(Block::free_ride(60).unwrap()).unwrap();
-    let imported = read(&export_workout(Format::Zwo, &original));
+    let imported = read(&export_workout(Format::Zwo, &original, None).expect("ZWO export"));
     assert_eq!(imported.workout.name, "A & B <C> \"D\" 'E'");
 }
 
@@ -539,7 +547,7 @@ fn text_or_references_outside_the_root_element_are_not_xml() {
         format!("<![CDATA[junk]]>{body}"),
     ] {
         assert_eq!(
-            import_workout(Format::Zwo, &text, "File Name"),
+            import_workout(Format::Zwo, &text, "File Name", None),
             Err(ImportError::NotXml),
             "accepted: {text}"
         );
@@ -558,7 +566,7 @@ fn malformed_truncated_and_mismatched_xml_is_not_xml() {
     let unknown_entity = zwo_file("Fish &nbsp; Chips", "    <FreeRide Duration=\"60\"/>\n");
     for text in [truncated, mismatched, &duplicate_attribute, &unknown_entity] {
         assert_eq!(
-            import_workout(Format::Zwo, text, "File Name"),
+            import_workout(Format::Zwo, text, "File Name", None),
             Err(ImportError::NotXml),
             "{text}"
         );
@@ -569,7 +577,7 @@ fn malformed_truncated_and_mismatched_xml_is_not_xml() {
 fn a_file_whose_root_is_not_workout_file_is_refused() {
     let text = "<plan><workout><FreeRide Duration=\"60\"/></workout></plan>";
     assert_eq!(
-        import_workout(Format::Zwo, text, "File Name"),
+        import_workout(Format::Zwo, text, "File Name", None),
         Err(ImportError::WrongRoot)
     );
 }
@@ -578,7 +586,7 @@ fn a_file_whose_root_is_not_workout_file_is_refused() {
 fn a_file_over_two_mebibytes_is_refused_before_it_is_read() {
     let text = " ".repeat(MAX_FILE_BYTES + 1);
     assert_eq!(
-        import_workout(Format::Zwo, &text, "File Name"),
+        import_workout(Format::Zwo, &text, "File Name", None),
         Err(ImportError::TooLarge)
     );
 }
@@ -605,9 +613,9 @@ fn the_deepest_allowed_nesting_is_read_and_one_level_more_is_refused() {
         )
     };
     // The workout_file, workout and SteadyState elements take three of the 32 allowed levels.
-    assert!(import_workout(Format::Zwo, &nested(29), "File Name").is_ok());
+    assert!(import_workout(Format::Zwo, &nested(29), "File Name", None).is_ok());
     assert_eq!(
-        import_workout(Format::Zwo, &nested(30), "File Name"),
+        import_workout(Format::Zwo, &nested(30), "File Name", None),
         Err(ImportError::TooDeep)
     );
 }
@@ -616,7 +624,7 @@ fn the_deepest_allowed_nesting_is_read_and_one_level_more_is_refused() {
 fn elements_nested_too_deeply_are_refused() {
     let text = format!("{}{}", "<a>".repeat(40), "</a>".repeat(40));
     assert_eq!(
-        import_workout(Format::Zwo, &text, "File Name"),
+        import_workout(Format::Zwo, &text, "File Name", None),
         Err(ImportError::TooDeep)
     );
 }
@@ -625,7 +633,7 @@ fn elements_nested_too_deeply_are_refused() {
 fn a_document_with_a_doctype_is_refused_so_its_entities_are_never_read() {
     let text = "<!DOCTYPE workout_file [<!ENTITY boom \"boom\">]>\n<workout_file><name>&boom;</name><workout><FreeRide Duration=\"60\"/></workout></workout_file>";
     assert_eq!(
-        import_workout(Format::Zwo, text, "File Name"),
+        import_workout(Format::Zwo, text, "File Name", None),
         Err(ImportError::DocType)
     );
 }

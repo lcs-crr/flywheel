@@ -1,4 +1,4 @@
-// Runs the import and export of Zwift workout files under Broadway: the Import item in the main menu, the summary of an import, the names that are taken, and the export of a workout to a file or to a path that cannot be written.
+// Runs the import and export of workout files under Broadway: the Import item in the main menu, the summary of an import, the names that are taken, the export of a workout to ZWO, MRC or ERG, the refusal of a free-ride workout by the formats that cannot hold it, and the export to a path that cannot be written.
 
 mod common;
 
@@ -11,7 +11,7 @@ use common::app::{
 use common::ui::run;
 use common::widgets::{find_action_row, find_label, find_menu_buttons_by_tooltip};
 use flywheel::MainInput;
-use flywheel_core::Format;
+use flywheel_core::{Block, Format};
 use relm4::ComponentController;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -21,6 +21,21 @@ const STEADY_ZWO: &str = "<workout_file>\n  <name>Test Workout A</name>\n  <work
 
 /// The text that exporting the steady workout of the tests writes, as Zwift reads it.
 const EXPORTED_STEADY_ZWO: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workout_file>\n  <name>Test Workout A</name>\n  <sportType>bike</sportType>\n  <workout>\n    <SteadyState Duration=\"300\" Power=\"0.55\"/>\n  </workout>\n</workout_file>\n";
+
+/// An MRC file with one steady block of 300 seconds at 55 percent, named Test Workout M. It is made up for the tests.
+const STEADY_MRC: &str = "[COURSE HEADER]\nVERSION = 2\nDESCRIPTION = Test Workout M\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t55.00\n5.00\t55.00\n[END COURSE DATA]\n";
+
+/// An ERG file at an FTP of 200 W with one steady block of 300 seconds at 110 W, named Test Workout E. It is made up for the tests.
+const STEADY_ERG: &str = "[COURSE HEADER]\nVERSION = 2\nDESCRIPTION = Test Workout E\nFTP = 200\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t110\n5.00\t110\n[END COURSE DATA]\n";
+
+/// The text that exporting the steady workout of the tests writes as MRC.
+const EXPORTED_STEADY_MRC: &str = "[COURSE HEADER]\nVERSION = 2\nUNITS = ENGLISH\nDESCRIPTION = Test Workout A\nFILE NAME = Test Workout A.mrc\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t55.00\n5.00\t55.00\n[END COURSE DATA]\n";
+
+/// The text that exporting the steady workout of the tests writes as ERG, at the FTP of 200 W that the settings give.
+const EXPORTED_STEADY_ERG: &str = "[COURSE HEADER]\nVERSION = 2\nUNITS = ENGLISH\nDESCRIPTION = Test Workout A\nFILE NAME = Test Workout A.erg\nFTP = 200\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t110\n5.00\t110\n[END COURSE DATA]\n";
+
+/// The message that refuses to export a workout with a free-ride block to MRC or ERG.
+const FREE_RIDE_MESSAGE: &str = "This workout has a free-ride block, which MRC and ERG files cannot hold. Use ZWO to export it.";
 
 /// The label and action of each item of the menu of `button`, in order.
 fn menu_items(button: &gtk::MenuButton) -> Vec<(String, String)> {
@@ -161,7 +176,7 @@ fn a_name_that_is_taken_gets_the_first_free_number_in_brackets() {
 }
 
 #[test]
-fn each_workout_row_offers_an_export_menu_with_the_zwo_format() {
+fn each_workout_row_offers_an_export_menu_with_the_zwo_mrc_and_erg_formats() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     save(
@@ -183,16 +198,23 @@ fn each_workout_row_offers_an_export_menu_with_the_zwo_format() {
         );
         let export = find_menu_buttons_by_tooltip(window, "Export workout");
         assert_eq!(export.len(), 1, "one row has one export menu");
-        let menu = export[0].menu_model().expect("the export menu has items");
-        assert_eq!(menu.n_items(), 1);
-        let label = menu
-            .item_attribute_value(0, "label", None)
-            .and_then(|value| value.str().map(str::to_owned));
-        let action = menu
-            .item_attribute_value(0, "action", None)
-            .and_then(|value| value.str().map(str::to_owned));
-        assert_eq!(label.as_deref(), Some("Zwift workout (.zwo)"));
-        assert_eq!(action.as_deref(), Some("row.export-zwo"));
+        assert_eq!(
+            menu_items(&export[0]),
+            vec![
+                (
+                    "Zwift workout (.zwo)".to_owned(),
+                    "row.export-zwo".to_owned()
+                ),
+                (
+                    "Mac/PC MRC workout (.mrc)".to_owned(),
+                    "row.export-mrc".to_owned()
+                ),
+                (
+                    "ERG workout, watts (.erg)".to_owned(),
+                    "row.export-erg".to_owned()
+                ),
+            ]
+        );
     });
 }
 
@@ -272,5 +294,184 @@ fn an_export_to_a_folder_that_does_not_exist_says_so_and_creates_nothing() {
         );
         assert!(!missing.exists(), "the export made the folder");
         assert!(!target.exists(), "the export wrote a file");
+    });
+}
+
+#[test]
+fn importing_an_mrc_and_an_erg_file_saves_both_and_the_erg_summary_names_the_conversion() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let chosen = folder.path().join("chosen");
+    fs::create_dir_all(&chosen).expect("the chosen folder can be created");
+    let mrc = chosen.join("steady.mrc");
+    fs::write(&mrc, STEADY_MRC).expect("the MRC file can be written");
+    let erg = chosen.join("steady.erg");
+    fs::write(&erg, STEADY_ERG).expect("the ERG file can be written");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        controller.emit(MainInput::ImportFiles(vec![mrc, erg]));
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "steady.erg")
+                .is_some()),
+            "the import shows no summary row for the ERG file"
+        );
+        let mrc_row = find_action_row(window, "steady.mrc").expect("the MRC file has a row");
+        assert_eq!(
+            mrc_row.subtitle().as_deref(),
+            Some("Imported as \"Test Workout M\".")
+        );
+        let erg_row = find_action_row(window, "steady.erg").expect("the ERG file has a row");
+        assert_eq!(
+            erg_row.subtitle().as_deref(),
+            Some(
+                "Imported as \"Test Workout E\". Converted watts to percent of your FTP of 200 W."
+            )
+        );
+        let mut names: Vec<String> = saved_workouts(&workouts_path(&folder))
+            .into_iter()
+            .map(|workout| workout.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Test Workout E", "Test Workout M"]);
+    });
+}
+
+#[test]
+fn an_uppercase_extension_is_read_and_an_unknown_extension_is_reported_while_the_others_import() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let chosen = folder.path().join("chosen");
+    fs::create_dir_all(&chosen).expect("the chosen folder can be created");
+    let upper = chosen.join("UPPER.MRC");
+    fs::write(&upper, STEADY_MRC).expect("the MRC file can be written");
+    let notes = chosen.join("notes.txt");
+    fs::write(&notes, "Not a workout.").expect("the text file can be written");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        controller.emit(MainInput::ImportFiles(vec![upper, notes]));
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "notes.txt")
+                .is_some()),
+            "the import shows no summary row for the text file"
+        );
+        let upper_row = find_action_row(window, "UPPER.MRC").expect("the MRC file has a row");
+        assert_eq!(
+            upper_row.subtitle().as_deref(),
+            Some("Imported as \"Test Workout M\".")
+        );
+        let notes_row = find_action_row(window, "notes.txt").expect("the text file has a row");
+        assert_eq!(notes_row.subtitle().as_deref(), Some("Unknown file type."));
+        let saved: Vec<String> = saved_workouts(&workouts_path(&folder))
+            .into_iter()
+            .map(|workout| workout.name)
+            .collect();
+        assert_eq!(saved, ["Test Workout M"]);
+    });
+}
+
+#[test]
+fn exporting_writes_mrc_and_erg_text_with_the_erg_watts_at_the_current_ftp() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    save(
+        &workouts_path(&folder),
+        &workout(1, "Test Workout A", &[(55, 300)]),
+    );
+    let exports = folder.path().join("exports");
+    fs::create_dir_all(&exports).expect("the exports folder can be created");
+    let mrc = exports.join("steady.mrc");
+    let erg = exports.join("steady.erg");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout A")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Mrc,
+            path: mrc.clone(),
+        });
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || fs::read_to_string(&mrc)
+                .is_ok_and(|text| text == EXPORTED_STEADY_MRC)),
+            "the MRC export is not written as expected"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Erg,
+            path: erg.clone(),
+        });
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || fs::read_to_string(&erg)
+                .is_ok_and(|text| text == EXPORTED_STEADY_ERG)),
+            "the ERG export is not written as expected"
+        );
+    });
+}
+
+#[test]
+fn a_free_ride_workout_is_refused_by_mrc_and_erg_with_a_message_and_no_file() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let mut free = workout(1, "Test Workout F", &[]);
+    free.blocks
+        .push(Block::free_ride(300).expect("the block is valid"));
+    save(&workouts_path(&folder), &free);
+    let exports = folder.path().join("exports");
+    fs::create_dir_all(&exports).expect("the exports folder can be created");
+    let mrc = exports.join("free.mrc");
+    let erg = exports.join("free.erg");
+    let zwo = exports.join("free.zwo");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout F")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Mrc,
+            path: mrc.clone(),
+        });
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, FREE_RIDE_MESSAGE)
+                .is_some()),
+            "the MRC export shows no message about the free-ride block"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Erg,
+            path: erg.clone(),
+        });
+        // The ZWO export runs after the two refusals, so its toast shows that they were handled.
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Zwo,
+            path: zwo.clone(),
+        });
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                "Exported \"Test Workout F\"."
+            )
+            .is_some()),
+            "the ZWO export of the free-ride workout shows no toast"
+        );
+        assert!(!mrc.exists(), "the refused MRC export wrote a file");
+        assert!(!erg.exists(), "the refused ERG export wrote a file");
+        assert!(zwo.exists(), "the ZWO export wrote no file");
     });
 }

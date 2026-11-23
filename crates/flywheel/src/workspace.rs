@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan, sort_workouts,
-    unique_name,
+    ExportError, Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan,
+    sort_workouts, unique_name,
 };
 use gtk::gio;
 use relm4::prelude::*;
@@ -212,12 +212,17 @@ impl Workspace {
         transfer::summary_dialog(&results).present(Some(&self.toasts));
     }
 
-    /// Reads one workout file, gives its workout a name that no other workout has, and saves it. The file name without its extension names the workout when the file gives none.
+    /// Reads one workout file, gives its workout a name that no other workout has, and saves it. The file's extension, without case, says which format it is, and an extension that no format has is refused. The file name without its extension names the workout when the file gives none.
     fn import_file(&self, path: &Path, taken: &mut Vec<String>) -> Result<Imported, String> {
-        let text = transfer::read_workout_file(path)?;
+        let format = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .and_then(Format::from_extension)
+            .ok_or_else(|| "Unknown file type.".to_owned())?;
+        let text = transfer::read_workout_file(path, format)?;
         let fallback = path.file_stem().unwrap_or_default().to_string_lossy();
-        let imported =
-            import_workout(Format::Zwo, &text, &fallback).map_err(|error| error.to_string())?;
+        let imported = import_workout(format, &text, &fallback, self.ftp)
+            .map_err(|error| error.to_string())?;
         let mut workout = imported.workout;
         let name = unique_name(&workout.name, taken.iter().map(String::as_str));
         workout.set_name(&name).map_err(|error| error.to_string())?;
@@ -231,11 +236,15 @@ impl Workspace {
         })
     }
 
-    /// Asks where to save a workout, with its name as the file name, and sends the path the rider chooses back to the workspace.
+    /// Asks where to save a workout, with its name as the file name, and sends the path the rider chooses back to the workspace. A workout that the format cannot hold is refused before the rider is asked for a file.
     fn choose_export(&self, id: Uuid, format: Format, sender: &ComponentSender<Self>) {
         let Some(workout) = self.workouts.iter().find(|workout| workout.id == id) else {
             return;
         };
+        if let Err(error) = export_workout(format, workout, self.ftp) {
+            self.refuse_export(error);
+            return;
+        }
         let dialog = gtk::FileDialog::builder().title("Export workout").build();
         let file_name = format!("{}.{}", workout.name.replace('/', "-"), format.extension());
         dialog.set_initial_name(Some(&file_name));
@@ -251,12 +260,36 @@ impl Workspace {
         });
     }
 
-    /// Writes the workout as a file of `format` at `path`, and says so in a toast. A file that cannot be written says so in a toast too, and no folder is made for it.
+    /// Says why a workout cannot be exported in a format. A free-ride block gets a dialog, because its message is a sentence the rider should read, and a missing FTP gets a toast.
+    fn refuse_export(&self, error: ExportError) {
+        match error {
+            ExportError::FreeRideBlock => {
+                let dialog = adw::AlertDialog::new(
+                    Some("This workout cannot be exported"),
+                    Some(&error.to_string()),
+                );
+                dialog.add_response("close", "Close");
+                dialog.set_close_response("close");
+                dialog.set_default_response(Some("close"));
+                dialog.present(Some(&self.toasts));
+            }
+            ExportError::FtpNeeded => self.toast(&error.to_string()),
+        }
+    }
+
+    /// Writes the workout as a file of `format` at `path`, and says so in a toast. A workout that the format cannot hold is refused without a file being written. A file that cannot be written says so in a toast too, and no folder is made for it.
     fn export(&self, id: Uuid, format: Format, path: &Path) {
         let Some(workout) = self.workouts.iter().find(|workout| workout.id == id) else {
             return;
         };
-        match fs::write(path, export_workout(format, workout)) {
+        let text = match export_workout(format, workout, self.ftp) {
+            Ok(text) => text,
+            Err(error) => {
+                self.refuse_export(error);
+                return;
+            }
+        };
+        match fs::write(path, text) {
             Ok(()) => self.toast(&format!("Exported \"{}\".", workout.name)),
             Err(error) => {
                 eprintln!("flywheel: the export could not be written: {error}");

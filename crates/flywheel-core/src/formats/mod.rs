@@ -1,5 +1,6 @@
 //! The workout files that Flywheel reads and writes besides its own JSON store. A format turns a workout into text and text into a workout; the types here are the same for every format, so the app shows one summary whatever the file was.
 
+mod points;
 mod zwo;
 
 use std::collections::HashSet;
@@ -7,7 +8,7 @@ use std::fmt;
 
 use thiserror::Error;
 
-use crate::{LimitError, NAME_CHARS_MAX, Workout};
+use crate::{Ftp, LimitError, NAME_CHARS_MAX, Workout};
 
 /// The most bytes a workout file may have. A larger file is refused before its text is read.
 pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
@@ -42,6 +43,18 @@ pub enum ImportNote {
     ElementsDropped(usize),
     /// Blocks that would take the workout past six hours, and the blocks after them, were left out.
     TooLongDropped(usize),
+    /// Unknown sections, which Flywheel does not read, were left out with the lines in them.
+    SectionsDropped(usize),
+    /// Lines that Flywheel cannot read were left out.
+    LinesDropped(usize),
+    /// Points that go back in time were left out.
+    PointsDropped(usize),
+    /// Segments that round to no whole second were left out.
+    ShortSegmentsDropped(usize),
+    /// Watts were converted to percent of the rider's FTP, which is the number given.
+    WattsConverted(u32),
+    /// The file was written for an FTP that is not the rider's, which is the number given.
+    FtpDiffers(u32),
 }
 
 impl fmt::Display for ImportNote {
@@ -77,6 +90,34 @@ impl fmt::Display for ImportNote {
                 "{} left out, as the workout would pass six hours.",
                 counted(count, "block", "blocks")
             ),
+            Self::SectionsDropped(count) => format!(
+                "{} left out.",
+                counted(count, "unknown section", "unknown sections")
+            ),
+            Self::LinesDropped(count) => format!(
+                "{} left out.",
+                counted(count, "unreadable line", "unreadable lines")
+            ),
+            Self::PointsDropped(count) => format!(
+                "{} left out.",
+                counted(
+                    count,
+                    "point that goes back in time",
+                    "points that go back in time"
+                )
+            ),
+            Self::ShortSegmentsDropped(count) => format!(
+                "{} left out.",
+                counted(
+                    count,
+                    "segment shorter than half a second",
+                    "segments shorter than half a second"
+                )
+            ),
+            Self::WattsConverted(ftp) => {
+                format!("Converted watts to percent of your FTP of {ftp} W.")
+            }
+            Self::FtpDiffers(ftp) => format!("The file was written for an FTP of {ftp} W."),
         };
         f.write_str(&text)
     }
@@ -117,6 +158,8 @@ pub enum ImportError {
     TooLarge,
     #[error("The file is not well-formed XML.")]
     NotXml,
+    #[error("The file is not plain text in UTF-8.")]
+    NotText,
     #[error("The file nests its elements too deeply.")]
     TooDeep,
     #[error("The file has a DOCTYPE declaration, which is not read.")]
@@ -125,18 +168,27 @@ pub enum ImportError {
     WrongRoot,
     #[error("The file has no blocks that Flywheel can read.")]
     NoBlocks,
+    #[error("The file has fewer than two points that Flywheel can read.")]
+    TooFewPoints,
+    #[error("Line {line} has a decimal comma. Use a decimal point, such as 0.50.")]
+    DecimalComma { line: usize },
+    #[error("Set your FTP in Preferences to import an ERG file, because its targets are in watts.")]
+    FtpNeeded,
     #[error(transparent)]
     Limit(#[from] LimitError),
 }
 
-/// Reads `text` as a workout in `format`. `fallback_name` names the workout when the file gives none.
+/// Reads `text` as a workout in `format`. `fallback_name` names the workout when the file gives none. `ftp` is the rider's current FTP, which the formats that give power in watts need to convert it to percent of FTP.
 pub fn import_workout(
     format: Format,
     text: &str,
     fallback_name: &str,
+    ftp: Option<Ftp>,
 ) -> Result<ImportedWorkout, ImportError> {
     match format {
         Format::Zwo => zwo::read(text, fallback_name),
+        Format::Mrc => points::read(text, fallback_name, points::Power::Percent),
+        Format::Erg => points::read(text, fallback_name, points::Power::Watts(ftp)),
     }
 }
 
@@ -162,11 +214,26 @@ fn imported_name(given: &str, fallback: &str, notes: &mut Vec<ImportNote>) -> St
     name
 }
 
+/// Why a workout cannot be written in a format. Each message is the line the app shows the rider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum ExportError {
+    #[error(
+        "This workout has a free-ride block, which MRC and ERG files cannot hold. Use ZWO to export it."
+    )]
+    FreeRideBlock,
+    #[error("Set your FTP in Preferences to export an ERG file.")]
+    FtpNeeded,
+}
+
 /// A file format that a workout can be exported to and imported from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     /// Zwift's workout files, with the `.zwo` extension.
     Zwo,
+    /// MRC files, which give power as percent of FTP, with the `.mrc` extension.
+    Mrc,
+    /// ERG files, which give power in watts, with the `.erg` extension.
+    Erg,
 }
 
 impl Format {
@@ -174,13 +241,37 @@ impl Format {
     pub fn extension(self) -> &'static str {
         match self {
             Self::Zwo => "zwo",
+            Self::Mrc => "mrc",
+            Self::Erg => "erg",
         }
+    }
+
+    /// The name of the format that the rider sees, with its extension.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Zwo => "Zwift workout (.zwo)",
+            Self::Mrc => "Mac/PC MRC workout (.mrc)",
+            Self::Erg => "ERG workout, watts (.erg)",
+        }
+    }
+
+    /// The format of a file with the extension `extension`, without the dot. The extension is compared without case, so `MRC` and `mrc` are the same format. An extension that no format has gives None.
+    pub fn from_extension(extension: &str) -> Option<Self> {
+        [Self::Zwo, Self::Mrc, Self::Erg]
+            .into_iter()
+            .find(|format| format.extension().eq_ignore_ascii_case(extension))
     }
 }
 
-/// Writes `workout` as text in `format`.
-pub fn export_workout(format: Format, workout: &Workout) -> String {
+/// Writes `workout` as text in `format`. `ftp` is the rider's current FTP, which the formats that give power in watts need to convert percent of FTP to watts. A workout that a format cannot hold is refused.
+pub fn export_workout(
+    format: Format,
+    workout: &Workout,
+    ftp: Option<Ftp>,
+) -> Result<String, ExportError> {
     match format {
-        Format::Zwo => zwo::write(workout),
+        Format::Zwo => Ok(zwo::write(workout)),
+        Format::Mrc => points::write(workout, Format::Mrc, points::Power::Percent),
+        Format::Erg => points::write(workout, Format::Erg, points::Power::Watts(ftp)),
     }
 }

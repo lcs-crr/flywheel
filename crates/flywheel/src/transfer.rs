@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::Path;
 
 use adw::prelude::*;
-use flywheel_core::{ImportError, ImportNote, MAX_FILE_BYTES};
+use flywheel_core::{Format, ImportError, ImportNote, MAX_FILE_BYTES};
 
 /// A workout that was imported: the name it was saved under, and the notes on what was changed or left out to read it.
 pub(crate) struct Imported {
@@ -21,8 +21,8 @@ pub(crate) struct FileResult {
     pub outcome: Result<Imported, String>,
 }
 
-/// Reads a workout file as text. A file over the size limit is refused once it is read past the limit, and a file that is not UTF-8 is refused as not XML.
-pub(crate) fn read_workout_file(path: &Path) -> Result<String, String> {
+/// Reads a workout file of `format` as text. A file over the size limit is refused once it is read past the limit, and a file that is not UTF-8 is refused as not XML for a ZWO file and as not plain text for the others.
+pub(crate) fn read_workout_file(path: &Path, format: Format) -> Result<String, String> {
     let file = File::open(path).map_err(|_| "The file could not be opened.".to_owned())?;
     let mut bytes = Vec::new();
     file.take(MAX_FILE_BYTES as u64 + 1)
@@ -31,7 +31,13 @@ pub(crate) fn read_workout_file(path: &Path) -> Result<String, String> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(ImportError::TooLarge.to_string());
     }
-    String::from_utf8(bytes).map_err(|_| ImportError::NotXml.to_string())
+    String::from_utf8(bytes).map_err(|_| {
+        match format {
+            Format::Zwo => ImportError::NotXml,
+            Format::Mrc | Format::Erg => ImportError::NotText,
+        }
+        .to_string()
+    })
 }
 
 /// The line the summary shows under a file's name: the name the workout was saved under, then its notes, or the reason the file was not imported.
