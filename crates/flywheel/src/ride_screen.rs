@@ -4,10 +4,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
-use flywheel_core::{Ride, RideState, format_total};
-use flywheel_trainer::Trainer;
+use flywheel_core::{LiveReadings, Ride, RideState, format_total};
+use flywheel_trainer::{Reading, Trainer};
 use gtk::glib;
 use relm4::prelude::*;
+use relm4::tokio::sync::broadcast::error::RecvError;
 use relm4::tokio::sync::oneshot;
 
 use crate::ride::{CommandQueue, RideClock, Session};
@@ -42,6 +43,14 @@ pub enum RideScreenInput {
     Stop,
     /// The trainer disconnected, so the ride pauses and says so.
     TrainerLost,
+    /// The trainer sent a reading, which arrived at `at` on the ride clock.
+    Reading { at: Duration, reading: Reading },
+    /// The rider pressed Skip block.
+    SkipBlock,
+    /// The rider pressed Intensity −5%.
+    Easier,
+    /// The rider pressed Intensity +5%.
+    Harder,
     /// The window is closing. The trainer is told to stop, and `done` is sent once it has taken every command so far.
     Flush(oneshot::Sender<()>),
 }
@@ -69,6 +78,45 @@ pub struct RideScreen {
     time_left: gtk::Label,
     elapsed: gtk::Label,
     complete_elapsed: gtk::Label,
+    /// The readings of this ride, so far, and the clock that stamps them.
+    readings: LiveReadings,
+    clock: Arc<dyn RideClock>,
+    readings_task: ReadingsTask,
+    intensity: gtk::Label,
+    workout_left: gtk::Label,
+    next: gtk::Label,
+    power: gtk::Label,
+    cadence: gtk::Label,
+    heart_rate: gtk::Label,
+    tuning: gtk::Box,
+    easier: gtk::Button,
+    harder: gtk::Button,
+    skip: gtk::Button,
+}
+
+/// The task that forwards the trainer's readings to the page. It stops when the page is dropped.
+struct ReadingsTask(Option<relm4::JoinHandle<()>>);
+
+impl ReadingsTask {
+    /// Stops the task, once. No reading reaches the page after this.
+    fn stop(&mut self) {
+        if let Some(task) = self.0.take() {
+            task.abort();
+        }
+    }
+}
+
+impl Drop for ReadingsTask {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// A small line of text, for a label that is secondary to the page's main text.
+fn small(text: &str) -> gtk::Label {
+    let label = gtk::Label::new(Some(text));
+    label.add_css_class("caption");
+    label
 }
 
 /// A large line of text, for the main thing on a page.
@@ -122,13 +170,29 @@ impl SimpleComponent for RideScreen {
         let part = detail("");
         let target = detail("");
         let time_left = detail("");
+        let workout_left = detail("");
+        let next = detail("");
+        let power = detail("— W");
+        let cadence = detail("— rpm");
+        let heart_rate = detail("— bpm");
+        heart_rate.set_visible(false);
+        let live = gtk::Box::new(gtk::Orientation::Horizontal, 24);
+        live.set_halign(gtk::Align::Center);
+        live.append(&power);
+        live.append(&cadence);
+        live.append(&heart_rate);
         let elapsed = detail("");
+        let intensity = small("Intensity 100%");
         let riding_page = column(&[
             block.upcast_ref(),
             part.upcast_ref(),
             target.upcast_ref(),
             time_left.upcast_ref(),
+            workout_left.upcast_ref(),
+            next.upcast_ref(),
+            live.upcast_ref(),
             elapsed.upcast_ref(),
+            intensity.upcast_ref(),
         ]);
 
         let complete_title = heading("Workout complete");
@@ -168,6 +232,21 @@ impl SimpleComponent for RideScreen {
         controls.append(&pause);
         controls.append(&stop);
 
+        let easier = gtk::Button::with_label("Intensity −5%");
+        let easier_sender = sender.clone();
+        easier.connect_clicked(move |_| easier_sender.input(RideScreenInput::Easier));
+        let harder = gtk::Button::with_label("Intensity +5%");
+        let harder_sender = sender.clone();
+        harder.connect_clicked(move |_| harder_sender.input(RideScreenInput::Harder));
+        let skip = gtk::Button::with_label("Skip block");
+        let skip_sender = sender.clone();
+        skip.connect_clicked(move |_| skip_sender.input(RideScreenInput::SkipBlock));
+        let tuning = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        tuning.set_halign(gtk::Align::Center);
+        tuning.append(&easier);
+        tuning.append(&harder);
+        tuning.append(&skip);
+
         let content = gtk::Box::new(gtk::Orientation::Vertical, 24);
         content.set_margin_top(24);
         content.set_margin_bottom(24);
@@ -175,12 +254,35 @@ impl SimpleComponent for RideScreen {
         content.set_margin_end(12);
         content.append(&stack);
         content.append(&lost_message);
+        content.append(&tuning);
         content.append(&controls);
 
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&adw::HeaderBar::new());
         toolbar.set_content(Some(&content));
         root.set_child(Some(&toolbar));
+
+        let clock = init.clock.clone();
+        let mut trainer_readings = init.trainer.readings();
+        let input = sender.input_sender().clone();
+        let forward_clock = clock.clone();
+        let readings_task = relm4::spawn(async move {
+            loop {
+                match trainer_readings.recv().await {
+                    Ok(reading) => {
+                        let at = forward_clock.now();
+                        if input
+                            .send(RideScreenInput::Reading { at, reading })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
 
         let mut session = Session::new(init.ride, init.clock, CommandQueue::new(init.trainer));
         session.start();
@@ -206,6 +308,19 @@ impl SimpleComponent for RideScreen {
             time_left,
             elapsed,
             complete_elapsed,
+            readings: LiveReadings::default(),
+            clock,
+            readings_task: ReadingsTask(Some(readings_task)),
+            intensity,
+            workout_left,
+            next,
+            power,
+            cadence,
+            heart_rate,
+            tuning,
+            easier,
+            harder,
+            skip,
         };
         model.refresh();
         ComponentParts { model, widgets: () }
@@ -232,6 +347,10 @@ impl SimpleComponent for RideScreen {
                     self.lost = true;
                 }
             }
+            RideScreenInput::Reading { at, reading } => self.record(at, reading),
+            RideScreenInput::SkipBlock => self.session.skip_block(),
+            RideScreenInput::Easier => self.session.nudge_down(),
+            RideScreenInput::Harder => self.session.nudge_up(),
             RideScreenInput::Flush(done) => {
                 self.session.stop();
                 let flushed = self.session.flushed();
@@ -248,6 +367,7 @@ impl SimpleComponent for RideScreen {
         if let Some(timer) = self.timer.take() {
             timer.remove();
         }
+        self.readings_task.stop();
         self.session.stop();
     }
 }
@@ -287,6 +407,7 @@ impl RideScreen {
                     self.time_left
                         .set_label(&format!("{} left in block", format_total(left.as_secs())));
                     self.elapsed.set_label(&format!("Elapsed {elapsed}"));
+                    self.refresh_live(ride);
                     self.stack.set_visible_child_name(RIDING_PAGE);
                 }
                 None => {
@@ -305,5 +426,69 @@ impl RideScreen {
             .set_label(if paused { "Resume" } else { "Pause" });
         self.pause.set_sensitive(!self.lost);
         self.lost_message.set_visible(self.lost);
+        self.refresh_tuning(ride, over);
+    }
+}
+
+/// The readings and the controls of the ride, which the page keeps in step with the ride.
+impl RideScreen {
+    /// Keeps the trainer's reading with the time it arrived at, for the power, cadence and heart rate that the page shows.
+    fn record(&mut self, at: Duration, reading: Reading) {
+        if let Some(watts) = reading.power_watts {
+            self.readings.record_power(at, watts);
+        }
+        if let Some(rpm) = reading.cadence_rpm {
+            let rpm = rpm.round().clamp(0.0, f32::from(u16::MAX)) as u16;
+            self.readings.record_cadence(at, rpm);
+        }
+        if let Some(bpm) = reading.heart_rate_bpm {
+            self.readings.record_heart_rate(at, bpm);
+        }
+    }
+
+    /// The labels of a riding page that change while the ride runs: the intensity, the time left in the workout, the next block, and the live readings. A dash stands for a reading that is missing or stale, and the heart rate is shown only once the trainer has reported one.
+    fn refresh_live(&self, ride: &Ride) {
+        let workout_left = ride.time_left_in_workout().unwrap_or_default();
+        self.workout_left.set_label(&format!(
+            "{} left in workout",
+            format_total(workout_left.as_secs())
+        ));
+        match ride.next_text() {
+            Some(text) => {
+                self.next.set_label(&text);
+                self.next.set_visible(true);
+            }
+            None => self.next.set_visible(false),
+        }
+        self.intensity
+            .set_label(&format!("Intensity {}%", ride.nudge_percent()));
+
+        let now = self.clock.now();
+        let power = match self.readings.power_average(now) {
+            Some(watts) => format!("{watts} W"),
+            None => "— W".to_owned(),
+        };
+        self.power.set_label(&power);
+        let cadence = match self.readings.cadence(now) {
+            Some(rpm) => format!("{rpm} rpm"),
+            None => "— rpm".to_owned(),
+        };
+        self.cadence.set_label(&cadence);
+        let heart_rate = match self.readings.heart_rate(now) {
+            Some(bpm) => format!("{bpm} bpm"),
+            None => "— bpm".to_owned(),
+        };
+        self.heart_rate.set_label(&heart_rate);
+        self.heart_rate
+            .set_visible(self.readings.heart_rate_reported());
+    }
+
+    /// Shows the intensity and skip buttons while the ride is on. Skip is allowed only while a block is being ridden, so not in the countdown, and the intensity buttons stop at their limits.
+    fn refresh_tuning(&self, ride: &Ride, over: bool) {
+        self.tuning.set_visible(!over);
+        self.skip
+            .set_sensitive(ride.block_index().is_some() && !over);
+        self.easier.set_sensitive(ride.can_nudge_down());
+        self.harder.set_sensitive(ride.can_nudge_up());
     }
 }

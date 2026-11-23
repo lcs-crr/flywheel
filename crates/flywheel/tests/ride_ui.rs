@@ -13,8 +13,8 @@ use common::ui::{Ui, run};
 use common::widgets::{click, descendants, find_action_row, find_button, find_label};
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{Block, Workout};
-use flywheel_trainer::Features;
 use flywheel_trainer::fake::{Command, FakeBackend};
+use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -296,6 +296,8 @@ fn click_row(window: &impl IsA<gtk::Widget>, title: &str) {
 /// Starts the ride of the workout called `name` from the library, with the trainer connected.
 fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend, name: &str) {
     connect_trainer(ui, window, backend);
+    // The trainer dialog stays shown after connecting and shows the same readings, so it is closed here. Otherwise a label that the test waits for could come from the dialog instead of the ride page.
+    close_open_dialogs(ui, window);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, name)
             .is_some_and(|button| button.is_sensitive())),
@@ -694,4 +696,291 @@ fn shows_a_part_label(window: &impl IsA<gtk::Widget>) -> bool {
             label.is_mapped()
                 && (label.text().starts_with("Work ") || label.text().starts_with("Rest "))
         })
+}
+
+/// A reading with only power in it.
+fn power(watts: i16) -> Reading {
+    Reading {
+        power_watts: Some(watts),
+        ..Reading::default()
+    }
+}
+
+/// Whether a heart rate, "n bpm" or a dash for a stale one, is shown.
+fn shows_heart_rate(window: &impl IsA<gtk::Widget>) -> bool {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .any(|label| label.is_mapped() && label.text().ends_with(" bpm"))
+}
+
+fn skip_button(window: &impl IsA<gtk::Widget>) -> gtk::Button {
+    find_button(window, "Skip block").expect("the Skip block button")
+}
+
+/// Presses the intensity button `label`, then waits until the intensity shows `percent`.
+fn press_intensity(ui: &Ui, window: &impl IsA<gtk::Widget>, label: &str, percent: u32) {
+    click(&find_button(window, label).expect("the intensity button"));
+    wait_for_label(ui, window, &format!("Intensity {percent}%"));
+}
+
+/// Starts the ride of `name` from the library, which the trainer is already connected for, and waits for the countdown.
+fn click_ride(ui: &Ui, window: &adw::ApplicationWindow, name: &str) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, name)
+            .is_some_and(|button| button.is_sensitive())),
+        "Ride is not enabled"
+    );
+    click(&library_ride_button(window, name).expect("the Ride button"));
+    wait_for_label(ui, window, "Starting in 5");
+}
+
+#[test]
+fn live_power_cadence_and_heart_rate_show_once_the_trainer_reports_them() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "— W");
+        wait_for_label(ui, &window, "— rpm");
+        assert!(
+            !shows_heart_rate(&window),
+            "a heart rate is shown before the trainer reports one"
+        );
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .inject_reading(Reading {
+                power_watts: Some(210),
+                cadence_rpm: Some(90.0),
+                heart_rate_bpm: Some(140),
+                ..Reading::default()
+            });
+        wait_for_label(ui, &window, "210 W");
+        wait_for_label(ui, &window, "90 rpm");
+        wait_for_label(ui, &window, "140 bpm");
+    });
+}
+
+#[test]
+fn power_is_the_average_of_the_last_three_seconds_and_drops_out_after_them() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        let fake = backend.last_connected().expect("the trainer");
+        // The watts here are not 100 or 200, which the target label shows for this ride's blocks, so a match is the power label.
+        // The first sample arrives at 5 s into the ride.
+        fake.inject_reading(power(180));
+        wait_for_label(ui, &window, "180 W");
+
+        // The second arrives at 6 s, so the mean of 180 and 240 is 210.
+        advance(ui, &clock, secs(1));
+        fake.inject_reading(power(240));
+        wait_for_label(ui, &window, "210 W");
+
+        // At 8 s the first sample is exactly 3 s old, which is still in the window.
+        advance(ui, &clock, secs(2));
+        wait_for_label(ui, &window, "210 W");
+
+        // At 9 s the first sample is 4 s old and has left, so only 240 is averaged.
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, "240 W");
+
+        // At 10 s the second sample is 4 s old too, and nothing is left.
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, "— W");
+    });
+}
+
+#[test]
+fn the_next_line_follows_the_ride_through_each_block_and_says_finish_on_the_last() {
+    run(|ui| {
+        let mut saved = workout(7, "Mixed ride", &[(50, 60)]);
+        saved
+            .add_block(Block::ramp(50, 100, 600).expect("a valid ramp"))
+            .expect("room for the ramp");
+        saved
+            .add_block(Block::intervals(4, 100, 180, 50, 180).expect("valid intervals"))
+            .expect("room for the intervals");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Mixed ride");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Next: Ramp 50% to 100%, 10:00");
+
+        click(&skip_button(&window));
+        wait_for_label(ui, &window, "Block 2 of 3");
+        wait_for_label(ui, &window, "Next: Intervals 4 × 3:00 / 3:00, 24:00");
+
+        click(&skip_button(&window));
+        wait_for_label(ui, &window, "Block 3 of 3");
+        wait_for_label(ui, &window, "Next: Finish");
+    });
+}
+
+#[test]
+fn skip_block_jumps_to_the_next_block_and_sends_its_target() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60), (100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        wait_for_label(ui, &window, "2:00 left in workout");
+        wait_for_label(ui, &window, "1:00 left in block");
+
+        click(&skip_button(&window));
+        wait_for_label(ui, &window, "Block 2 of 2");
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        wait_for_label(ui, &window, "1:00 left in workout");
+        wait_for_targets(ui, &backend, &[100, 200]);
+    });
+}
+
+#[test]
+fn skipping_the_last_block_completes_the_ride_and_stops_the_trainer() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 1");
+
+        click(&skip_button(&window));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn skip_block_is_insensitive_in_the_countdown_and_enabled_once_riding() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        assert!(
+            !skip_button(&window).is_sensitive(),
+            "Skip block is enabled in the countdown"
+        );
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 1");
+        assert!(
+            skip_button(&window).is_sensitive(),
+            "Skip block is disabled while riding"
+        );
+    });
+}
+
+#[test]
+fn harder_and_easier_change_the_intensity_and_the_target_by_five_percent() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Intensity 100%");
+        wait_for_targets(ui, &backend, &[200]);
+
+        press_intensity(ui, &window, "Intensity +5%", 105);
+        wait_for_label(ui, &window, "Target 100% (210 W)");
+        wait_for_targets(ui, &backend, &[200, 210]);
+
+        press_intensity(ui, &window, "Intensity −5%", 100);
+        wait_for_targets(ui, &backend, &[200, 210, 200]);
+    });
+}
+
+#[test]
+fn the_intensity_stops_at_50_and_150_percent_and_its_button_is_insensitive_there() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Intensity 100%");
+
+        for percent in (105..=150).step_by(5) {
+            press_intensity(ui, &window, "Intensity +5%", percent);
+        }
+        assert!(
+            !find_button(&window, "Intensity +5%")
+                .expect("the Harder button")
+                .is_sensitive(),
+            "Harder is enabled at 150%"
+        );
+
+        for percent in (50..=145).rev().step_by(5) {
+            press_intensity(ui, &window, "Intensity −5%", percent);
+        }
+        assert!(
+            !find_button(&window, "Intensity −5%")
+                .expect("the Easier button")
+                .is_sensitive(),
+            "Easier is enabled at 50%"
+        );
+    });
+}
+
+#[test]
+fn a_nudge_lasts_for_one_ride_and_a_new_ride_starts_at_100_percent() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Intensity 100%");
+        press_intensity(ui, &window, "Intensity +5%", 105);
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some_and(|button| button.is_sensitive())),
+            "the library does not offer Ride again"
+        );
+
+        click_ride(ui, &window, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Intensity 100%");
+    });
 }

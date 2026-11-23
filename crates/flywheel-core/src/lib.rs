@@ -6,6 +6,7 @@ mod formats;
 mod ftp;
 mod limits;
 mod profile;
+mod readings;
 mod ride;
 mod settings;
 mod store;
@@ -28,6 +29,7 @@ pub use profile::{
     Profile, Segment, Shape, axis_max_percent, format_axis_time, level_ticks, profile, summary,
     time_ticks,
 };
+pub use readings::LiveReadings;
 pub use ride::{
     IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock, PlannedPart, Ride,
     RideCommand, RideState, plan,

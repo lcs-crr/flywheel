@@ -170,6 +170,30 @@ impl Session {
     }
 }
 
+/// The rider's changes to a ride in progress. Each counts the time up to now first, so the time before the change keeps the old block and intensity.
+impl Session {
+    /// Skips the rest of the block being ridden, and starts the next one.
+    pub fn skip_block(&mut self) {
+        self.tick();
+        let commands = self.ride.skip_block();
+        self.queue.send(commands);
+    }
+
+    /// Raises the intensity of this ride by 5%.
+    pub fn nudge_up(&mut self) {
+        self.tick();
+        let commands = self.ride.nudge_up();
+        self.queue.send(commands);
+    }
+
+    /// Lowers the intensity of this ride by 5%.
+    pub fn nudge_down(&mut self) {
+        self.tick();
+        let commands = self.ride.nudge_down();
+        self.queue.send(commands);
+    }
+}
+
 /// Why a workout cannot be ridden, or None when it can. The trainer is checked first, then the plan of the workout, then the FTP.
 pub fn blocked_reason(
     workout: &Workout,

@@ -3,10 +3,22 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, Workout};
+use crate::{Block, Ftp, Workout, format_total};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
+
+/// The intensity a ride starts at, in whole percent of its plan's targets.
+const NUDGE_START: u32 = 100;
+
+/// How far one intensity step moves, in percent.
+const NUDGE_STEP: u32 = 5;
+
+/// The lowest intensity a ride can be nudged to, in percent.
+const NUDGE_MIN: u32 = 50;
+
+/// The highest intensity a ride can be nudged to, in percent.
+const NUDGE_MAX: u32 = 150;
 
 /// Which part of an intervals block a part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,13 +67,23 @@ pub struct PlannedPart {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedBlock {
     pub duration: Duration,
+    block: Block,
     parts: Vec<PlannedPart>,
 }
 
 impl PlannedBlock {
-    fn new(parts: Vec<PlannedPart>) -> Self {
+    fn new(block: Block, parts: Vec<PlannedPart>) -> Self {
         let duration = parts.iter().map(|part| part.duration).sum();
-        Self { duration, parts }
+        Self {
+            duration,
+            block,
+            parts,
+        }
+    }
+
+    /// The block of the workout that this one is planned from.
+    pub fn block(&self) -> Block {
+        self.block
     }
 
     /// The parts of the block, in the order they are ridden.
@@ -124,23 +146,29 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
             Block::Steady {
                 target_percent,
                 duration_secs,
-            } => Ok(PlannedBlock::new(vec![PlannedPart {
-                target: PartTarget::Hold(target_percent),
-                duration: secs(duration_secs),
-                label: None,
-            }])),
+            } => Ok(PlannedBlock::new(
+                *block,
+                vec![PlannedPart {
+                    target: PartTarget::Hold(target_percent),
+                    duration: secs(duration_secs),
+                    label: None,
+                }],
+            )),
             Block::Ramp {
                 start_percent,
                 end_percent,
                 duration_secs,
-            } => Ok(PlannedBlock::new(vec![PlannedPart {
-                target: PartTarget::Ramp {
-                    start: start_percent,
-                    end: end_percent,
-                },
-                duration: secs(duration_secs),
-                label: None,
-            }])),
+            } => Ok(PlannedBlock::new(
+                *block,
+                vec![PlannedPart {
+                    target: PartTarget::Ramp {
+                        start: start_percent,
+                        end: end_percent,
+                    },
+                    duration: secs(duration_secs),
+                    label: None,
+                }],
+            )),
             Block::Intervals {
                 repetitions,
                 work_percent,
@@ -148,6 +176,7 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 rest_percent,
                 rest_secs,
             } => Ok(intervals_block(
+                *block,
                 repetitions,
                 work_percent,
                 work_secs,
@@ -166,6 +195,7 @@ fn secs(count: u32) -> Duration {
 
 /// The parts of an intervals block: each repetition is a work part and then a rest part, so the last repetition ends with its rest too. A rest of 0 s is left out.
 fn intervals_block(
+    source: Block,
     repetitions: u32,
     work_percent: u32,
     work_secs: u32,
@@ -192,7 +222,7 @@ fn intervals_block(
             });
         }
     }
-    PlannedBlock::new(parts)
+    PlannedBlock::new(source, parts)
 }
 
 /// What the trainer must be told. `Start` and `Resume` both start the trainer; `Pause` pauses it, and `Stop` ends the ride.
@@ -252,6 +282,7 @@ pub struct Ride {
     ftp: Ftp,
     phase: Phase,
     elapsed: Duration,
+    nudge: u32,
 }
 
 impl Ride {
@@ -262,6 +293,7 @@ impl Ride {
             ftp,
             phase: Phase::Ready,
             elapsed: Duration::ZERO,
+            nudge: NUDGE_START,
         }
     }
 
@@ -433,6 +465,61 @@ impl Ride {
         }
     }
 
+    /// The time left in the workout: the time left in the block being ridden and the time of every block after it. None outside the riding.
+    pub fn time_left_in_workout(&self) -> Option<Duration> {
+        let Some(Stage::Riding { block, .. }) = self.stage() else {
+            return None;
+        };
+        let after: Duration = self.plan.blocks[block + 1..]
+            .iter()
+            .map(|later| later.duration)
+            .sum();
+        Some(self.time_left_in_block()? + after)
+    }
+
+    /// The block after the one being ridden, or None on the last block and outside the riding.
+    pub fn next_block(&self) -> Option<&PlannedBlock> {
+        let block = self.block_index()?;
+        self.plan.blocks.get(block + 1)
+    }
+
+    /// The line the rider reads for the block after the one being ridden, such as "Next: Steady 60% (120 W), 5:00", or "Next: Finish" on the last block. None unless a block is being ridden or is paused.
+    pub fn next_text(&self) -> Option<String> {
+        self.block_index()?;
+        let text = match self.next_block() {
+            Some(next) => self.describe(next),
+            None => "Finish".to_owned(),
+        };
+        Some(format!("Next: {text}"))
+    }
+
+    /// The text of a block in the "Next:" line. A steady block shows the watts its target has at this ride's intensity, which is what the trainer is sent.
+    fn describe(&self, next: &PlannedBlock) -> String {
+        let duration = format_total(next.duration.as_secs());
+        match next.block {
+            Block::Steady { target_percent, .. } => {
+                let watts = self.resolve(&next.parts[0], Duration::ZERO).watts;
+                format!("Steady {target_percent}% ({watts} W), {duration}")
+            }
+            Block::Ramp {
+                start_percent,
+                end_percent,
+                ..
+            } => format!("Ramp {start_percent}% to {end_percent}%, {duration}"),
+            Block::Intervals {
+                repetitions,
+                work_secs,
+                rest_secs,
+                ..
+            } => format!(
+                "Intervals {repetitions} × {} / {}, {duration}",
+                format_total(u64::from(work_secs)),
+                format_total(u64::from(rest_secs)),
+            ),
+            Block::FreeRide { .. } => format!("Free ride, {duration}"),
+        }
+    }
+
     /// The label of the part being ridden: which part of an intervals block it is. None while the countdown runs, and for a steady or ramp part.
     pub fn part_label(&self) -> Option<PartLabel> {
         self.riding()?.0.label
@@ -453,6 +540,81 @@ impl Ride {
     /// The riding time so far. The countdown and the paused time do not count.
     pub fn elapsed(&self) -> Duration {
         self.elapsed
+    }
+
+    /// The ride-wide intensity, in whole percent of every target. It starts at 100 and moves in steps of 5 within 50 to 150.
+    pub fn nudge_percent(&self) -> u32 {
+        self.nudge
+    }
+
+    /// Whether the intensity can go up by a step. It is fixed once the ride is over.
+    pub fn can_nudge_up(&self) -> bool {
+        !self.is_over() && self.nudge < NUDGE_MAX
+    }
+
+    /// Whether the intensity can go down by a step. It is fixed once the ride is over.
+    pub fn can_nudge_down(&self) -> bool {
+        !self.is_over() && self.nudge > NUDGE_MIN
+    }
+
+    fn is_over(&self) -> bool {
+        matches!(self.phase, Phase::Complete | Phase::Stopped)
+    }
+
+    /// Raises the intensity by a step and sends the active target again at the new level. At the limit nothing changes and nothing is sent.
+    pub fn nudge_up(&mut self) -> Vec<RideCommand> {
+        if !self.can_nudge_up() {
+            return Vec::new();
+        }
+        self.nudge += NUDGE_STEP;
+        self.resend_target()
+    }
+
+    /// Lowers the intensity by a step and sends the active target again at the new level. At the limit nothing changes and nothing is sent.
+    pub fn nudge_down(&mut self) -> Vec<RideCommand> {
+        if !self.can_nudge_down() {
+            return Vec::new();
+        }
+        self.nudge -= NUDGE_STEP;
+        self.resend_target()
+    }
+
+    /// The active part's target, as the trainer should now have it. Nothing is sent in the countdown, after the end, or while paused, because the next resume sends it.
+    fn resend_target(&self) -> Vec<RideCommand> {
+        match self.phase {
+            Phase::Running(Stage::Riding {
+                block,
+                part,
+                into_part,
+            }) => vec![self.command(block, part, into_part)],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Jumps to the start of the next block of the workout, past any intervals parts still to come. While running, the next block's first target is sent at once. While paused, nothing is sent and the next resume sends it. Skipping the last block ends the ride with the usual stop. It does nothing in the countdown or after the end.
+    pub fn skip_block(&mut self) -> Vec<RideCommand> {
+        let (running, block) = match self.phase {
+            Phase::Running(Stage::Riding { block, .. }) => (true, block),
+            Phase::Paused(Stage::Riding { block, .. }) => (false, block),
+            _ => return Vec::new(),
+        };
+        let next = block + 1;
+        if next == self.plan.blocks.len() {
+            self.phase = Phase::Complete;
+            return vec![RideCommand::Stop];
+        }
+        let stage = Stage::Riding {
+            block: next,
+            part: 0,
+            into_part: Duration::ZERO,
+        };
+        if running {
+            self.phase = Phase::Running(stage);
+            vec![self.command(next, 0, Duration::ZERO)]
+        } else {
+            self.phase = Phase::Paused(stage);
+            Vec::new()
+        }
     }
 
     fn stage(&self) -> Option<Stage> {
@@ -480,7 +642,7 @@ impl Ride {
         RideCommand::SetTargetWatts(self.resolve(part, into_part).watts)
     }
 
-    /// Works out the target of a part at `into` it. Every target the ride sends or shows goes through here, so a ride-wide intensity multiplier belongs here and nowhere else.
+    /// Works out the target of a part at `into` it. Every target the ride sends or shows goes through here, so the ride-wide intensity belongs here and nowhere else. The percent is the plan's, and the watts include the intensity.
     fn resolve(&self, part: &PlannedPart, into: Duration) -> Resolved {
         let (numerator, denominator) = match part.target {
             PartTarget::Hold(percent) => (u128::from(percent), 1),
@@ -492,7 +654,8 @@ impl Ride {
             }
         };
         let ftp = u128::from(self.ftp.watts());
-        let watts = (ftp * numerator + 50 * denominator) / (100 * denominator);
+        let nudge = u128::from(self.nudge);
+        let watts = (ftp * numerator * nudge + 5_000 * denominator) / (10_000 * denominator);
         let percent = (2 * numerator + denominator) / (2 * denominator);
         Resolved {
             watts: u32::try_from(watts).unwrap_or(u32::MAX),
