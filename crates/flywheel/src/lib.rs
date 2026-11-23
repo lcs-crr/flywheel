@@ -1,5 +1,6 @@
 //! The Flywheel interface: the relm4 components, and the entry point that the binary starts.
 
+mod chart;
 mod composer;
 mod library;
 mod preferences;

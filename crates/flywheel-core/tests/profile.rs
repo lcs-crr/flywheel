@@ -1,0 +1,237 @@
+//! The drawable profile of a workout: its segments in time order, the axis and ticks the chart labels, and the text summary that screen readers read. Everything here is whole seconds and whole percents, so it is tested without GTK.
+
+use flywheel_core::{
+    Block, Ftp, Segment, Shape, Workout, axis_max_percent, format_axis_time, level_ticks, profile,
+    summary, time_ticks,
+};
+use uuid::Uuid;
+
+const ID: &str = "00000000-0000-4000-8000-000000000008";
+
+fn workout(blocks: &[Block]) -> Workout {
+    let mut workout = Workout::with_id(Uuid::parse_str(ID).expect("a valid id"), "Test workout")
+        .expect("a valid name");
+    for &block in blocks {
+        workout.add_block(block).expect("the block fits");
+    }
+    workout
+}
+
+fn ftp(watts: i64) -> Ftp {
+    Ftp::new(watts).expect("a valid FTP")
+}
+
+fn steady(percent: u32, secs: u32) -> Block {
+    Block::steady(percent, secs).expect("a valid steady block")
+}
+
+fn ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::ramp(start, end, secs).expect("a valid ramp block")
+}
+
+fn intervals(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> Block {
+    Block::intervals(
+        repetitions,
+        work_percent,
+        work_secs,
+        rest_percent,
+        rest_secs,
+    )
+    .expect("a valid intervals block")
+}
+
+fn free_ride(secs: u32) -> Block {
+    Block::free_ride(secs).expect("a valid free-ride block")
+}
+
+fn level(start_secs: u64, end_secs: u64, start_percent: u32, end_percent: u32) -> Segment {
+    Segment {
+        start_secs,
+        end_secs,
+        shape: Shape::Level {
+            start_percent,
+            end_percent,
+        },
+    }
+}
+
+fn free(start_secs: u64, end_secs: u64) -> Segment {
+    Segment {
+        start_secs,
+        end_secs,
+        shape: Shape::Free,
+    }
+}
+
+#[test]
+fn a_steady_block_is_a_flat_level_for_its_duration() {
+    let profile = profile(&workout(&[steady(90, 300)]));
+    assert_eq!(profile.segments(), &[level(0, 300, 90, 90)]);
+    assert_eq!(profile.total_secs(), 300);
+}
+
+#[test]
+fn a_ramp_block_is_a_slope_from_its_start_to_its_end_in_either_direction() {
+    let rising = profile(&workout(&[ramp(50, 100, 600)]));
+    assert_eq!(rising.segments(), &[level(0, 600, 50, 100)]);
+
+    let falling = profile(&workout(&[ramp(150, 40, 60)]));
+    assert_eq!(falling.segments(), &[level(0, 60, 150, 40)]);
+}
+
+#[test]
+fn a_free_ride_block_is_a_band_with_no_level() {
+    let profile = profile(&workout(&[free_ride(600)]));
+    assert_eq!(profile.segments(), &[free(0, 600)]);
+    assert_eq!(profile.total_secs(), 600);
+}
+
+#[test]
+fn intervals_alternate_work_and_rest_and_the_last_repetition_keeps_its_rest() {
+    let profile = profile(&workout(&[intervals(3, 150, 60, 50, 120)]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 60, 150, 150),
+            level(60, 180, 50, 50),
+            level(180, 240, 150, 150),
+            level(240, 360, 50, 50),
+            level(360, 420, 150, 150),
+            level(420, 540, 50, 50),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 540);
+}
+
+#[test]
+fn intervals_with_zero_seconds_of_rest_have_no_rest_segments() {
+    let profile = profile(&workout(&[intervals(3, 100, 180, 40, 0)]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 180, 100, 100),
+            level(180, 360, 100, 100),
+            level(360, 540, 100, 100),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 540);
+}
+
+fn axis_for(blocks: &[Block]) -> u32 {
+    axis_max_percent(&profile(&workout(blocks)))
+}
+
+#[test]
+fn the_peak_is_the_highest_level_of_any_segment_and_a_free_ride_has_none() {
+    let mixed = profile(&workout(&[
+        steady(90, 60),
+        ramp(50, 130, 60),
+        free_ride(60),
+    ]));
+    assert_eq!(mixed.peak_percent(), 130);
+    assert_eq!(mixed.total_secs(), 180);
+    assert_eq!(profile(&workout(&[free_ride(60)])).peak_percent(), 0);
+}
+
+#[test]
+fn the_axis_top_rounds_the_peak_up_to_a_multiple_of_25_and_is_at_least_100() {
+    assert_eq!(axis_for(&[steady(90, 60)]), 100);
+    assert_eq!(axis_for(&[steady(101, 60)]), 125);
+    assert_eq!(axis_for(&[steady(125, 60)]), 125);
+    assert_eq!(axis_for(&[steady(130, 60)]), 150);
+    assert_eq!(axis_for(&[steady(300, 60)]), 300);
+    assert_eq!(axis_for(&[free_ride(60)]), 100);
+    assert_eq!(axis_for(&[]), 100);
+}
+
+#[test]
+fn time_ticks_are_round_marks_from_zero_within_the_total() {
+    assert!(time_ticks(0).is_empty());
+    assert_eq!(time_ticks(60), [0, 10, 20, 30, 40, 50, 60]);
+    assert_eq!(
+        time_ticks(21_600),
+        [0, 3_600, 7_200, 10_800, 14_400, 18_000, 21_600]
+    );
+    for total in [1, 60, 600, 2_700, 21_600] {
+        let ticks = time_ticks(total);
+        assert!((2..=9).contains(&ticks.len()), "{total} s gives {ticks:?}");
+        assert_eq!(ticks[0], 0);
+        assert!(ticks.windows(2).all(|pair| pair[0] < pair[1]));
+        let last = ticks.last().expect("there is a last mark");
+        assert!(u64::from(*last) <= total, "{total} s gives {ticks:?}");
+    }
+}
+
+#[test]
+fn level_ticks_mark_every_25_up_to_200_and_every_50_above_it() {
+    assert_eq!(level_ticks(100), [0, 25, 50, 75, 100]);
+    assert_eq!(level_ticks(200), [0, 25, 50, 75, 100, 125, 150, 175, 200]);
+    assert_eq!(level_ticks(225), [0, 25, 50, 75, 100, 125, 150, 175, 200]);
+    assert_eq!(
+        level_ticks(300),
+        [0, 25, 50, 75, 100, 125, 150, 175, 200, 250, 300]
+    );
+}
+
+#[test]
+fn axis_times_read_as_minutes_and_hours_with_zero_as_a_bare_0() {
+    assert_eq!(format_axis_time(0), "0");
+    assert_eq!(format_axis_time(60), "1:00");
+    assert_eq!(format_axis_time(600), "10:00");
+    assert_eq!(format_axis_time(5_400), "1:30:00");
+}
+
+const EXAMPLE_WITH_FTP: &str = "Workout of 44:00 in 3 blocks. Block 1: steady, 10:00 at 55% (110 W). Block 2: intervals, 4 times 3:00 at 100% (200 W) then 3:00 at 50% (100 W). Block 3: ramp, 10:00 from 50% (100 W) to 100% (200 W).";
+
+#[test]
+fn the_summary_describes_each_block_with_watts_when_the_ftp_is_known() {
+    let session = workout(&[
+        steady(55, 600),
+        intervals(4, 100, 180, 50, 180),
+        ramp(50, 100, 600),
+    ]);
+    assert_eq!(summary(&session, Some(ftp(200))), EXAMPLE_WITH_FTP);
+}
+
+#[test]
+fn the_summary_omits_watts_without_an_ftp() {
+    let session = workout(&[
+        steady(55, 600),
+        intervals(4, 100, 180, 50, 180),
+        ramp(50, 100, 600),
+    ]);
+    assert_eq!(
+        summary(&session, None),
+        "Workout of 44:00 in 3 blocks. Block 1: steady, 10:00 at 55%. Block 2: intervals, 4 times 3:00 at 100% then 3:00 at 50%. Block 3: ramp, 10:00 from 50% to 100%."
+    );
+}
+
+#[test]
+fn a_free_ride_block_reads_as_no_target_with_or_without_an_ftp() {
+    let session = workout(&[free_ride(600)]);
+    let expected = "Workout of 10:00 in 1 block. Block 1: free ride, 10:00, no target.";
+    assert_eq!(summary(&session, Some(ftp(200))), expected);
+    assert_eq!(summary(&session, None), expected);
+}
+
+#[test]
+fn one_repetition_and_zero_rest_drop_the_plural_and_the_rest_clause() {
+    let session = workout(&[intervals(1, 100, 60, 50, 0)]);
+    assert_eq!(
+        summary(&session, Some(ftp(200))),
+        "Workout of 1:00 in 1 block. Block 1: intervals, 1 time 1:00 at 100% (200 W)."
+    );
+}
+
+#[test]
+fn an_empty_workout_asks_for_a_block() {
+    let expected = "Empty workout. Add a block to see its profile.";
+    assert_eq!(summary(&workout(&[]), Some(ftp(200))), expected);
+    assert_eq!(summary(&workout(&[]), None), expected);
+}

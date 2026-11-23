@@ -8,6 +8,7 @@ use flywheel_core::{
 };
 use relm4::prelude::*;
 
+use crate::chart::Chart;
 use crate::primary_menu_button;
 use crate::ride::blocked_reason;
 
@@ -107,6 +108,7 @@ pub struct Composer {
     workout: Workout,
     ftp: Option<Ftp>,
     name_message: gtk::Label,
+    chart: Chart,
     blocks_box: gtk::Box,
     blocks_message: gtk::Label,
     total: gtk::Label,
@@ -617,6 +619,7 @@ impl SimpleComponent for Composer {
         details.add(&name_row);
         details.add(&description_row);
         let name_message = message_label();
+        let chart = Chart::new();
 
         let blocks_box = gtk::Box::new(gtk::Orientation::Vertical, 18);
         let blocks_message = message_label();
@@ -662,6 +665,7 @@ impl SimpleComponent for Composer {
         column.append(&ride_reason);
         column.append(&details);
         column.append(&name_message);
+        column.append(&chart);
         column.append(&blocks_box);
         column.append(&blocks_message);
         column.append(&total);
@@ -695,6 +699,7 @@ impl SimpleComponent for Composer {
             workout,
             ftp,
             name_message,
+            chart,
             blocks_box,
             blocks_message,
             total,
@@ -705,6 +710,7 @@ impl SimpleComponent for Composer {
             trainer: false,
         };
         model.rebuild_blocks(&sender);
+        model.chart.show(&model.workout, model.ftp);
         model.refresh_ride();
         ComponentParts { model, widgets: () }
     }
@@ -855,6 +861,7 @@ impl SimpleComponent for Composer {
             }
             ComposerInput::TrainerConnected(connected) => self.trainer = connected,
         }
+        self.chart.show(&self.workout, self.ftp);
         self.refresh_ride();
     }
 }

@@ -4,6 +4,7 @@ mod block;
 mod duration;
 mod ftp;
 mod limits;
+mod profile;
 mod ride;
 mod settings;
 mod store;
@@ -17,6 +18,10 @@ pub use limits::{
     BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, REPETITIONS_MAX, REPETITIONS_MIN,
     TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration,
     parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
+};
+pub use profile::{
+    Profile, Segment, Shape, axis_max_percent, format_axis_time, level_ticks, profile, summary,
+    time_ticks,
 };
 pub use ride::{
     IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock, PlannedPart, Ride,
