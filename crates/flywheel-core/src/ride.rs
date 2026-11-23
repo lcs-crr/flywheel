@@ -304,11 +304,22 @@ pub struct Ride {
     elapsed: Duration,
     nudge: u32,
     grade: i32,
+    /// Whether this is an FTP test, which refuses the intensity and skipping so that the rider rides the plan as written.
+    locked: bool,
 }
 
 impl Ride {
     /// A ride that has not started. Nothing moves until `start`.
     pub fn new(plan: Plan, ftp: Ftp) -> Self {
+        Self::build(plan, ftp, false)
+    }
+
+    /// A ride of an FTP test that has not started. It is like `new`, except that the intensity and skipping are refused, so the test is ridden exactly as its plan is written.
+    pub fn test(plan: Plan, ftp: Ftp) -> Self {
+        Self::build(plan, ftp, true)
+    }
+
+    fn build(plan: Plan, ftp: Ftp, locked: bool) -> Self {
         Self {
             plan,
             ftp,
@@ -316,12 +327,18 @@ impl Ride {
             elapsed: Duration::ZERO,
             nudge: NUDGE_START,
             grade: 0,
+            locked,
         }
     }
 
     /// The plan this ride runs.
     pub fn plan(&self) -> &Plan {
         &self.plan
+    }
+
+    /// The FTP this ride is at, which sets the watts of every target.
+    pub fn ftp(&self) -> Ftp {
+        self.ftp
     }
 
     /// Starts the countdown. The trainer is started now, and the first part sets its target when the countdown ends.
@@ -616,14 +633,19 @@ impl Ride {
         self.nudge
     }
 
-    /// Whether the intensity can go up by a step. It is fixed once the ride is over, and during a free ride, which has no target to scale.
+    /// Whether the intensity can go up by a step. It is fixed once the ride is over, during a free ride, which has no target to scale, and throughout an FTP test.
     pub fn can_nudge_up(&self) -> bool {
-        !self.is_over() && !self.in_free_ride() && self.nudge < NUDGE_MAX
+        !self.locked && !self.is_over() && !self.in_free_ride() && self.nudge < NUDGE_MAX
     }
 
-    /// Whether the intensity can go down by a step. It is fixed once the ride is over, and during a free ride, which has no target to scale.
+    /// Whether the intensity can go down by a step. It is fixed once the ride is over, during a free ride, which has no target to scale, and throughout an FTP test.
     pub fn can_nudge_down(&self) -> bool {
-        !self.is_over() && !self.in_free_ride() && self.nudge > NUDGE_MIN
+        !self.locked && !self.is_over() && !self.in_free_ride() && self.nudge > NUDGE_MIN
+    }
+
+    /// Whether the rider can skip to the next block now. That is only while a block is being ridden, paused or running, and never in an FTP test.
+    pub fn can_skip(&self) -> bool {
+        !self.locked && !self.is_over() && self.block_index().is_some()
     }
 
     fn is_over(&self) -> bool {
@@ -662,6 +684,9 @@ impl Ride {
 
     /// Jumps to the start of the next block of the workout, past any intervals parts still to come. While running, the next block's first target is sent at once. While paused, nothing is sent and the next resume sends it. Skipping the last block ends the ride with the usual stop. It does nothing in the countdown or after the end.
     pub fn skip_block(&mut self) -> Vec<RideCommand> {
+        if !self.can_skip() {
+            return Vec::new();
+        }
         let (running, block) = match self.phase {
             Phase::Running(Stage::Riding { block, .. }) => (true, block),
             Phase::Paused(Stage::Riding { block, .. }) => (false, block),

@@ -1,11 +1,13 @@
-//! The ride page: the countdown, the block that the ride is in, the pause and stop buttons, the complete page, the message when the trainer is lost, and the question that a ride in progress asks before it is left. The page owns the ride's session, and it reads the clock on a timer while it is open.
+//! The ride page: the countdown, the block that the ride is in, the pause and stop buttons, the complete page, the message when the trainer is lost, and the question that a ride in progress asks before it is left. An FTP test is ridden here too, with its intensity and skipping refused, and it ends with a dialog that offers the FTP it scored. The page owns the ride's session, and it reads the clock on a timer while it is open.
 
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
-use flywheel_core::{LiveReadings, Ride, RideState, format_total, retry_delay};
+use flywheel_core::{
+    Ftp, FtpTest, LiveReadings, PowerLog, Ride, RideState, Shortfall, format_total, retry_delay,
+};
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
 use relm4::prelude::*;
@@ -33,12 +35,16 @@ const STOP_BODY: &str = "The trainer will be told to stop and the ride cannot be
 const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
 const LOST: &str = "The trainer disconnected.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
+/// The tooltip of the intensity and skip buttons while an FTP test runs, which says why they are off.
+const LOCKED_TOOLTIP: &str = "Not available during an FTP test";
+/// The line that the complete page shows when the test ended because the power stayed below the target.
+const SHORTFALL_NOTE: &str = "Power stayed below the target, so the test ended.";
 
 /// What the ride page starts from.
 pub struct RideScreenInit {
     /// The workout's name, which the page's title shows.
     pub workout_name: String,
-    /// The ride, planned and at the FTP.
+    /// The ride, planned and at the FTP. An FTP test is made with `Ride::test`.
     pub ride: Ride,
     /// The trainer that the ride sends its commands to.
     pub trainer: Arc<dyn Trainer>,
@@ -46,6 +52,8 @@ pub struct RideScreenInit {
     pub clock: Arc<dyn RideClock>,
     /// The keeper that holds the screen awake from the first countdown tick until the page closes.
     pub screen_keeper: Rc<dyn ScreenKeeper>,
+    /// The FTP test that this ride is, or None for an ordinary ride. A test ends with its score.
+    pub test: Option<FtpTest>,
 }
 
 /// What the ride page reacts to.
@@ -90,6 +98,8 @@ pub enum RideOutput {
     Leave,
     /// The trainer is lost, so the workspace asks the trainer status to reconnect to it.
     Reconnect(DiscoveredTrainer),
+    /// The rider chose to set the FTP to the score of the FTP test they finished.
+    FtpChosen(Ftp),
 }
 
 /// A trainer the ride lost. `device` is the trainer a reconnect is made to, and None when the rider ended the link. `failures` counts the reconnects that failed, and `next_attempt` is the clock reading at which the next one is due. `in_flight` is set while a reconnect that was asked for has not been answered.
@@ -105,6 +115,24 @@ struct Asking {
     close: Option<oneshot::Sender<()>>,
 }
 
+/// An FTP test in progress: its kind, the power that it has scored so far, and the shortfall that would end it.
+struct TestRun {
+    kind: FtpTest,
+    log: PowerLog,
+    shortfall: Shortfall,
+}
+
+/// How a ride ended, which says what the complete page shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ending {
+    /// The last block was completed.
+    Completed,
+    /// The rider pressed Stop.
+    Stopped,
+    /// The power stayed below the target for too long.
+    Shortfall,
+}
+
 /// The ride page. It keeps the session, and the labels and buttons that change while the ride runs.
 pub struct RideScreen {
     session: Session,
@@ -118,6 +146,8 @@ pub struct RideScreen {
     keeper: Rc<dyn ScreenKeeper>,
     /// The hold on the screen. It is taken on the first tick and dropped when the page shuts down.
     awake: Option<Box<dyn ScreenHold>>,
+    /// The FTP test that is running, or None for an ordinary ride and once a test has ended.
+    test: Option<TestRun>,
     stack: gtk::Stack,
     controls: gtk::Box,
     pause: gtk::Button,
@@ -129,6 +159,7 @@ pub struct RideScreen {
     time_left: gtk::Label,
     elapsed: gtk::Label,
     complete_elapsed: gtk::Label,
+    test_note: gtk::Label,
     /// The readings of this ride, so far, and the clock that stamps them.
     readings: LiveReadings,
     clock: Arc<dyn RideClock>,
@@ -293,6 +324,8 @@ impl SimpleComponent for RideScreen {
 
         let complete_title = heading("Workout complete");
         let complete_elapsed = detail("");
+        let test_note = detail(SHORTFALL_NOTE);
+        test_note.set_visible(false);
         let back = gtk::Button::with_label("Back to library");
         back.add_css_class("pill");
         back.set_halign(gtk::Align::Center);
@@ -301,6 +334,7 @@ impl SimpleComponent for RideScreen {
         let complete_page = column(&[
             complete_title.upcast_ref(),
             complete_elapsed.upcast_ref(),
+            test_note.upcast_ref(),
             back.upcast_ref(),
         ]);
 
@@ -392,6 +426,11 @@ impl SimpleComponent for RideScreen {
         });
         root.add_controller(keys);
 
+        let test = init.test.map(|kind| TestRun {
+            kind,
+            log: PowerLog::new(),
+            shortfall: Shortfall::new(),
+        });
         let mut session = Session::new(init.ride, init.clock, CommandQueue::new(init.trainer));
         session.start();
 
@@ -410,6 +449,7 @@ impl SimpleComponent for RideScreen {
             asking: None,
             keeper: init.screen_keeper,
             awake: None,
+            test,
             stack,
             controls,
             pause,
@@ -421,6 +461,7 @@ impl SimpleComponent for RideScreen {
             time_left,
             elapsed,
             complete_elapsed,
+            test_note,
             readings: LiveReadings::default(),
             clock,
             readings_task,
@@ -446,7 +487,7 @@ impl SimpleComponent for RideScreen {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             RideScreenInput::Tick => {
-                self.session.tick();
+                self.sync(&sender);
                 if self.awake.is_none() {
                     self.awake = Some(self.keeper.keep_awake());
                 }
@@ -455,12 +496,12 @@ impl SimpleComponent for RideScreen {
             RideScreenInput::TogglePause => match self.session.ride().state() {
                 RideState::Paused => {
                     self.reconnected = false;
-                    self.session.resume();
+                    self.resume_ride();
                 }
-                RideState::Countdown | RideState::Riding => self.session.pause(),
+                RideState::Countdown | RideState::Riding => self.pause_ride(),
                 RideState::Ready | RideState::Complete | RideState::Stopped => {}
             },
-            RideScreenInput::Stop => self.leave(&sender),
+            RideScreenInput::Stop => self.stop(&sender),
             RideScreenInput::RequestLeave => {
                 if self.asking.is_none() {
                     if self.in_progress() {
@@ -470,7 +511,15 @@ impl SimpleComponent for RideScreen {
                     }
                 }
             }
-            RideScreenInput::Reading { at, reading } => self.record(at, reading),
+            RideScreenInput::Reading { at, reading } => {
+                // The reading is kept first, so the test's check of the power sees it.
+                let power = reading.power_watts;
+                self.record(at, reading);
+                if self.test.is_some() {
+                    self.sync(&sender);
+                    self.record_power_sample(power);
+                }
+            }
             RideScreenInput::SkipBlock => self.session.skip_block(),
             RideScreenInput::Easier => self.session.nudge_down(),
             RideScreenInput::Harder => self.session.nudge_up(),
@@ -490,6 +539,8 @@ impl SimpleComponent for RideScreen {
                 if let Some(asking) = self.asking.take()
                     && response == STOP
                 {
+                    // A test that is left is not scored, so the complete page and its dialog never come.
+                    self.test = None;
                     self.end_ride();
                     match asking.close {
                         Some(done) => self.flush(done),
@@ -501,7 +552,7 @@ impl SimpleComponent for RideScreen {
             }
             RideScreenInput::TrainerLost(device) => {
                 if self.in_progress() {
-                    self.session.pause();
+                    self.pause_ride();
                     self.reconnected = false;
                     self.lost = Some(Lost {
                         device,
@@ -693,6 +744,151 @@ impl RideScreen {
     }
 }
 
+/// The FTP test of the ride: its power log, its shortfall, and how it ends.
+impl RideScreen {
+    /// Pauses the ride and the trainer, and then starts the test's power log and shortfall again on resume.
+    fn pause_ride(&mut self) {
+        self.session.pause();
+        self.break_test_window();
+    }
+
+    /// Resumes the ride and the trainer, and starts the test's power log and shortfall again from here.
+    fn resume_ride(&mut self) {
+        self.session.resume();
+        self.break_test_window();
+    }
+
+    /// Ends the stretch of riding that the power log keeps, and the shortfall in progress, so that no minute spans a pause and no shortfall is carried over it.
+    fn break_test_window(&mut self) {
+        if let Some(test) = self.test.as_mut() {
+            test.log.break_window();
+            test.shortfall.reset();
+        }
+    }
+
+    /// Stops the ride. A running FTP test ends and shows its score, and an ordinary ride, or a test that has ended already, leaves the page.
+    fn stop(&mut self, sender: &ComponentSender<Self>) {
+        if self.test.is_some() {
+            self.end_ride();
+            self.finish(Ending::Stopped, sender);
+        } else {
+            self.leave(sender);
+        }
+    }
+
+    /// Gives the ride the time that has passed. While an FTP test runs, this also ends the test when its last block is complete, and when the power has fallen short for too long, which stops the trainer once.
+    fn sync(&mut self, sender: &ComponentSender<Self>) {
+        self.session.tick();
+        let Some(test) = self.test.as_mut() else {
+            return;
+        };
+        let ride = self.session.ride();
+        let ending = match ride.state() {
+            RideState::Complete => Some(Ending::Completed),
+            RideState::Riding => {
+                let step = ride
+                    .block_index()
+                    .filter(|&index| test.kind.scores_block(index));
+                let target = ride.target_watts().unwrap_or(0);
+                let power = self
+                    .readings
+                    .power_average(self.clock.now())
+                    .map_or(0, |watts| u32::try_from(watts).unwrap_or(0));
+                test.shortfall
+                    .observe(ride.elapsed(), step, target, power)
+                    .then_some(Ending::Shortfall)
+            }
+            RideState::Ready | RideState::Countdown | RideState::Paused | RideState::Stopped => {
+                None
+            }
+        };
+        match ending {
+            Some(Ending::Completed) => self.finish(Ending::Completed, sender),
+            Some(Ending::Shortfall) => {
+                self.session.stop();
+                self.finish(Ending::Shortfall, sender);
+            }
+            Some(Ending::Stopped) | None => {}
+        }
+    }
+
+    /// Keeps a power reading of the test in its log, at the ride time it was taken, while the ride is riding a block that the test scores. The warm-up and the free parts of a ride are not kept.
+    fn record_power_sample(&mut self, power: Option<i16>) {
+        let Some(power) = power else {
+            return;
+        };
+        let ride = self.session.ride();
+        let Some(test) = self.test.as_mut() else {
+            return;
+        };
+        if ride.state() != RideState::Riding {
+            return;
+        }
+        if !ride
+            .block_index()
+            .is_some_and(|index| test.kind.scores_block(index))
+        {
+            return;
+        }
+        test.log
+            .record(ride.elapsed(), u32::try_from(power).unwrap_or(0));
+    }
+
+    /// Ends the FTP test that is running, if one is. The complete page shows the ride's time, and a dialog offers the FTP that the test scored, or says that there is no result.
+    fn finish(&mut self, ending: Ending, sender: &ComponentSender<Self>) {
+        let Some(test) = self.test.take() else {
+            return;
+        };
+        let ride = self.session.ride();
+        self.complete_elapsed.set_label(&format!(
+            "Elapsed {}",
+            format_total(ride.elapsed().as_secs())
+        ));
+        self.test_note.set_visible(ending == Ending::Shortfall);
+        self.stack.set_visible_child_name(COMPLETE_PAGE);
+        match (test.kind.score(&test.log), test.log.best_minute()) {
+            (Some(ftp), Some(best)) => self.present_score(ftp, best, ride.ftp(), sender),
+            _ => self.present_no_result(),
+        }
+    }
+
+    /// Asks whether to set the FTP to `ftp`, the score that the best minute of `best` watts gives, when the current FTP is `current`. Only the set response sends it, so keeping the FTP, or closing the dialog, changes nothing.
+    fn present_score(&self, ftp: Ftp, best: u32, current: Ftp, sender: &ComponentSender<Self>) {
+        let watts = ftp.watts();
+        let dialog = adw::AlertDialog::new(
+            Some(&format!("Set your FTP to {watts} W?")),
+            Some(&format!(
+                "Your best minute averaged {best} W, and 75% of that is {watts} W. Your current FTP is {} W.",
+                current.watts()
+            )),
+        );
+        dialog.add_response("keep", &format!("Keep {} W", current.watts()));
+        dialog.add_response("set", &format!("Set FTP to {watts} W"));
+        dialog.set_response_appearance("set", adw::ResponseAppearance::Suggested);
+        dialog.set_close_response("keep");
+        dialog.set_default_response(Some("keep"));
+        let sender = sender.clone();
+        dialog.connect_response(None, move |_, response| {
+            if response == "set" {
+                let _ = sender.output(RideOutput::FtpChosen(ftp));
+            }
+        });
+        dialog.present(Some(&self.stack));
+    }
+
+    /// Says that the test has no result, because the ride did not hold a full minute above the warm-up.
+    fn present_no_result(&self) {
+        let dialog = adw::AlertDialog::new(
+            Some("No FTP result"),
+            Some("The test needs at least one full minute of power above the warm-up."),
+        );
+        dialog.add_response("close", "Close");
+        dialog.set_close_response("close");
+        dialog.set_default_response(Some("close"));
+        dialog.present(Some(&self.stack));
+    }
+}
+
 /// The readings and the controls of the ride, which the page keeps in step with the ride.
 impl RideScreen {
     /// Keeps the trainer's reading with the time it arrived at, for the power, cadence and heart rate that the page shows.
@@ -746,11 +942,14 @@ impl RideScreen {
             .set_visible(self.readings.heart_rate_reported());
     }
 
-    /// Shows the intensity and skip buttons while the ride is on. Skip is allowed only while a block is being ridden, so not in the countdown, and the intensity buttons stop at their limits and are off during a free ride. The grade buttons show only during a free ride, and stop at their limits.
+    /// Shows the intensity and skip buttons while the ride is on. Skip is allowed only while a block is being ridden, so not in the countdown. The intensity buttons stop at their limits, and both they and skip are off during an FTP test, which says so in their tooltips. The grade buttons show only during a free ride, and stop at their limits.
     fn refresh_tuning(&self, ride: &Ride, over: bool) {
         self.tuning.set_visible(!over);
-        self.skip
-            .set_sensitive(ride.block_index().is_some() && !over);
+        let locked = (self.test.is_some() && !over).then_some(LOCKED_TOOLTIP);
+        for button in [&self.easier, &self.harder, &self.skip] {
+            button.set_tooltip_text(locked);
+        }
+        self.skip.set_sensitive(ride.can_skip());
         self.easier.set_sensitive(ride.can_nudge_down());
         self.harder.set_sensitive(ride.can_nudge_up());
         self.grades

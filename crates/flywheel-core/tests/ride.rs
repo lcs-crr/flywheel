@@ -1165,3 +1165,70 @@ fn a_steady_block_before_intervals_numbers_the_blocks_and_labels_only_the_interv
     assert_eq!(label_text(&ride).as_deref(), Some("Rest 2 of 2"));
     assert_eq!(ride.advance(s(5)), vec![Stop]);
 }
+
+/// A test ride that has not started yet, for the given steady blocks at FTP 200.
+fn test_ride(blocks: &[(u32, u32)]) -> Ride {
+    let plan = plan(&workout(blocks)).expect("a rideable workout");
+    Ride::test(plan, ftp200())
+}
+
+#[test]
+fn a_ride_reports_the_ftp_it_is_at() {
+    assert_eq!(ride(&[(100, 60)]).ftp(), ftp200());
+}
+
+#[test]
+fn a_test_ride_refuses_the_intensity_and_sends_nothing_for_it() {
+    let mut ride = test_ride(&[(100, 60)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+
+    assert!(!ride.can_nudge_up());
+    assert!(!ride.can_nudge_down());
+    assert_eq!(ride.nudge_up(), Vec::new());
+    assert_eq!(ride.nudge_down(), Vec::new());
+    assert_eq!(ride.nudge_percent(), 100);
+    assert_eq!(ride.target_watts(), Some(200));
+}
+
+#[test]
+fn a_test_ride_refuses_skip_and_stays_in_its_block() {
+    let mut ride = test_ride(&[(100, 60), (50, 60)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+
+    assert!(!ride.can_skip());
+    assert_eq!(ride.skip_block(), Vec::new());
+    assert_eq!(ride.block_index(), Some(0));
+    assert_eq!(ride.target_watts(), Some(200));
+}
+
+#[test]
+fn a_test_ride_pauses_and_resumes_like_any_ride() {
+    let mut ride = test_ride(&[(100, 60)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+
+    assert_eq!(ride.pause(), vec![Pause]);
+    assert_eq!(ride.resume(), vec![Resume, SetTargetWatts(200)]);
+}
+
+#[test]
+fn a_normal_ride_can_skip_while_riding_and_not_in_the_countdown() {
+    let mut ride = ride(&[(100, 60), (50, 60)]);
+    assert!(!ride.can_skip(), "no skip before the ride starts");
+    ride.start();
+    assert!(!ride.can_skip(), "no skip in the countdown");
+    ride.advance(s(5));
+    assert!(ride.can_skip());
+    assert!(ride.can_nudge_up());
+    assert!(ride.can_nudge_down());
+}
+
+#[test]
+fn a_normal_ride_can_skip_its_last_block() {
+    let mut ride = ride(&[(100, 60)]);
+    ride.start();
+    ride.advance(s(5));
+    assert!(ride.can_skip());
+}

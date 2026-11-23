@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use flywheel_core::{
-    ExportError, Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan,
-    sort_workouts, unique_name,
+    ExportError, Format, Ftp, FtpTest, Ride, Workout, WorkoutStore, built_in_workouts,
+    export_workout, import_workout, plan, sort_workouts, unique_name,
 };
 use flywheel_trainer::DiscoveredTrainer;
 use flywheel_trainer::Features;
@@ -57,6 +57,12 @@ pub enum WorkspaceInput {
     RideFromLibrary(Uuid),
     /// The rider pressed Ride in the composer, with the workout as it is now.
     RideFromComposer(Workout),
+    /// The rider pressed Ride on a built-in FTP test in the library, by its stable id.
+    RideBuiltIn(&'static str),
+    /// The rider pressed Duplicate on a built-in FTP test in the library, by its stable id. A plain, editable copy is saved, and nothing opens.
+    DuplicateBuiltIn(&'static str),
+    /// The rider chose to set the FTP to the score of a finished FTP test.
+    FtpChosen(Ftp),
     /// The rider pressed Stop on the ride page, or Back to library on its complete page.
     LeaveRide,
     /// A page was popped off the navigation stack. The ride or the composer that the page belongs to is dropped.
@@ -92,6 +98,8 @@ pub enum WorkspaceInput {
 pub enum WorkspaceOutput {
     /// A running ride lost its trainer and asks for a reconnect to the same trainer.
     Reconnect(DiscoveredTrainer),
+    /// The rider chose to set the FTP to the score of a finished FTP test, so the main window saves it and tells the rest of the app.
+    FtpChanged(Ftp),
 }
 
 /// The workspace. It holds the navigation stack, the composer while one is open, and the workouts the library shows.
@@ -162,8 +170,13 @@ impl Workspace {
         self.composer = Some(composer);
     }
 
-    /// Pushes the ride page for `workout` onto the navigation stack, which starts its countdown. A workout that cannot be ridden now says why in a toast instead.
-    fn start_ride(&mut self, workout: &Workout, sender: &ComponentSender<Self>) {
+    /// Pushes the ride page for `workout` onto the navigation stack, which starts its countdown. A workout that cannot be ridden now says why in a toast instead. A workout that is an FTP test is ridden as that test, with its intensity and skipping refused.
+    fn start_ride(
+        &mut self,
+        workout: &Workout,
+        test: Option<FtpTest>,
+        sender: &ComponentSender<Self>,
+    ) {
         if self.ride.is_some() {
             return;
         }
@@ -176,20 +189,49 @@ impl Workspace {
         else {
             return;
         };
+        let ride = match test {
+            Some(_) => Ride::test(steps, ftp),
+            None => Ride::new(steps, ftp),
+        };
         let controller = RideScreen::builder()
             .launch(RideScreenInit {
                 workout_name: workout.name.clone(),
-                ride: Ride::new(steps, ftp),
+                ride,
                 trainer: trainer.trainer(),
                 clock: self.clock.clone(),
                 screen_keeper: self.screen_keeper.clone(),
+                test,
             })
             .forward(sender.input_sender(), |output| match output {
                 RideOutput::Leave => WorkspaceInput::LeaveRide,
                 RideOutput::Reconnect(device) => WorkspaceInput::RideReconnect(device),
+                RideOutput::FtpChosen(ftp) => WorkspaceInput::FtpChosen(ftp),
             });
         self.navigation.push(controller.widget());
         self.ride = Some(controller);
+    }
+
+    /// Saves an editable copy of the built-in FTP test with `id`, named like the test and numbered if a saved workout already has that name. The copy is not opened, and the library lists it.
+    fn duplicate_built_in(&mut self, id: &str) {
+        let Some(built_in) = built_in_workouts()
+            .into_iter()
+            .find(|built_in| built_in.id == id)
+        else {
+            return;
+        };
+        let taken: Vec<&str> = self
+            .workouts
+            .iter()
+            .map(|workout| workout.name.as_str())
+            .collect();
+        let name = unique_name(built_in.name, taken);
+        match built_in.copy(&name) {
+            Ok(workout) => match self.store.save(&workout) {
+                Ok(()) => self.reload(),
+                Err(error) => self.toast(&format!("The workout could not be saved: {error}")),
+            },
+            Err(error) => self.toast(&error.to_string()),
+        }
     }
 
     /// The features of the connected trainer, or None when none is connected.
@@ -353,6 +395,8 @@ impl SimpleComponent for Workspace {
                 LibraryOutput::Delete(id) => WorkspaceInput::Delete(id),
                 LibraryOutput::Ride(id) => WorkspaceInput::RideFromLibrary(id),
                 LibraryOutput::Export(id, format) => WorkspaceInput::Export(id, format),
+                LibraryOutput::RideBuiltIn(id) => WorkspaceInput::RideBuiltIn(id),
+                LibraryOutput::DuplicateBuiltIn(id) => WorkspaceInput::DuplicateBuiltIn(id),
             },
         );
         library.emit(LibraryInput::SetFtp(init.ftp));
@@ -430,10 +474,24 @@ impl SimpleComponent for Workspace {
                     .find(|workout| workout.id == id)
                     .cloned();
                 if let Some(workout) = found {
-                    self.start_ride(&workout, &sender);
+                    self.start_ride(&workout, None, &sender);
                 }
             }
-            WorkspaceInput::RideFromComposer(workout) => self.start_ride(&workout, &sender),
+            WorkspaceInput::RideFromComposer(workout) => {
+                self.start_ride(&workout, None, &sender);
+            }
+            WorkspaceInput::RideBuiltIn(id) => {
+                let found = built_in_workouts()
+                    .into_iter()
+                    .find(|built_in| built_in.id == id);
+                if let Some(built_in) = found {
+                    self.start_ride(&built_in.workout, built_in.test, &sender);
+                }
+            }
+            WorkspaceInput::DuplicateBuiltIn(id) => self.duplicate_built_in(id),
+            WorkspaceInput::FtpChosen(ftp) => {
+                let _ = sender.output(WorkspaceOutput::FtpChanged(ftp));
+            }
             WorkspaceInput::LeaveRide => {
                 self.navigation.pop_to_page(&self.library_page);
             }

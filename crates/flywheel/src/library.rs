@@ -1,7 +1,7 @@
 //! The library: the workouts as a list, each with its name, its total time and a Ride button, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
 
 use adw::prelude::*;
-use flywheel_core::{Format, Ftp, Workout, format_total};
+use flywheel_core::{BuiltIn, Format, Ftp, Workout, built_in_workouts, format_total};
 use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
@@ -15,9 +15,11 @@ const EMPTY_PAGE: &str = "empty";
 /// The stack page that shows the list of workouts.
 const LIST_PAGE: &str = "list";
 
-/// The library page. It shows the workouts it is given, and the count of workout files that could not be read.
+/// The library page. It shows the built-in FTP tests above the workouts it is given, and the count of workout files that could not be read.
 pub struct Library {
     list: gtk::ListBox,
+    /// The rows of the FTP tests section, which are built again when the trainer or the FTP changes.
+    ftp_list: gtk::ListBox,
     stack: gtk::Stack,
     unreadable: gtk::Label,
     /// The workouts that the list shows, kept so that the rows can be built again when the trainer or the FTP changes.
@@ -55,6 +57,10 @@ pub enum LibraryOutput {
     Ride(Uuid),
     /// The rider chose a format in the export menu of a workout's row.
     Export(Uuid, Format),
+    /// The rider pressed the Ride button of a built-in FTP test, by its stable id.
+    RideBuiltIn(&'static str),
+    /// The rider pressed Duplicate on a built-in FTP test, by its stable id, which saves an editable copy.
+    DuplicateBuiltIn(&'static str),
 }
 
 /// The line that says how many workout files could not be read.
@@ -129,6 +135,40 @@ fn workout_row(
     row
 }
 
+/// The row of a built-in FTP test. It is read-only: it has a Ride button, which is disabled when `reason` says why the test cannot be ridden, and a Duplicate button that saves an editable copy. It is not activatable, and it has no edit, rename, export or delete.
+fn built_in_row(
+    built_in: &BuiltIn,
+    reason: Option<&str>,
+    sender: &ComponentSender<Library>,
+) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(built_in.name)
+        .subtitle(format_total(built_in.workout.total_secs()))
+        .activatable(false)
+        .build();
+    row.set_use_markup(false);
+
+    let id = built_in.id;
+    let ride = gtk::Button::with_label("Ride");
+    ride.set_valign(gtk::Align::Center);
+    ride.set_sensitive(reason.is_none());
+    ride.set_tooltip_text(reason);
+    let ride_sender = sender.clone();
+    ride.connect_clicked(move |_| {
+        let _ = ride_sender.output(LibraryOutput::RideBuiltIn(id));
+    });
+    row.add_suffix(&ride);
+
+    let duplicate = gtk::Button::with_label("Duplicate");
+    duplicate.set_valign(gtk::Align::Center);
+    let duplicate_sender = sender.clone();
+    duplicate.connect_clicked(move |_| {
+        let _ = duplicate_sender.output(LibraryOutput::DuplicateBuiltIn(id));
+    });
+    row.add_suffix(&duplicate);
+    row
+}
+
 impl Library {
     /// Rebuilds the rows from the workouts, each with its Ride button as the trainer and the FTP allow.
     fn rebuild(&self, sender: &ComponentSender<Self>) {
@@ -139,6 +179,18 @@ impl Library {
             let reason = blocked_reason(workout, self.trainer, self.ftp);
             self.list
                 .append(&workout_row(workout, reason.as_deref(), sender));
+        }
+    }
+
+    /// Rebuilds the FTP tests section, so each Ride button is enabled or says why it is not, as the trainer and the FTP allow.
+    fn rebuild_built_ins(&self, sender: &ComponentSender<Self>) {
+        while let Some(row) = self.ftp_list.first_child() {
+            self.ftp_list.remove(&row);
+        }
+        for built_in in built_in_workouts() {
+            let reason = blocked_reason(&built_in.workout, self.trainer, self.ftp);
+            self.ftp_list
+                .append(&built_in_row(&built_in, reason.as_deref(), sender));
         }
     }
 }
@@ -209,8 +261,26 @@ impl SimpleComponent for Library {
         unreadable.set_margin_end(12);
         unreadable.set_visible(false);
 
+        let ftp_title = gtk::Label::new(Some("FTP tests"));
+        ftp_title.add_css_class("heading");
+        ftp_title.set_xalign(0.0);
+        let ftp_list = gtk::ListBox::new();
+        ftp_list.add_css_class("boxed-list");
+        ftp_list.set_selection_mode(gtk::SelectionMode::None);
+        let ftp_section = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        ftp_section.append(&ftp_title);
+        ftp_section.append(&ftp_list);
+        let ftp_clamp = adw::Clamp::builder()
+            .maximum_size(600)
+            .child(&ftp_section)
+            .margin_top(12)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
         content.append(&unreadable);
+        content.append(&ftp_clamp);
         content.append(&stack);
 
         let toolbar = adw::ToolbarView::new();
@@ -220,12 +290,14 @@ impl SimpleComponent for Library {
 
         let model = Library {
             list,
+            ftp_list,
             stack,
             unreadable,
             workouts: Vec::new(),
             trainer: None,
             ftp: None,
         };
+        model.rebuild_built_ins(&sender);
         ComponentParts { model, widgets: () }
     }
 
@@ -249,10 +321,12 @@ impl SimpleComponent for Library {
             LibraryInput::TrainerConnected(features) => {
                 self.trainer = features;
                 self.rebuild(&sender);
+                self.rebuild_built_ins(&sender);
             }
             LibraryInput::SetFtp(ftp) => {
                 self.ftp = ftp;
                 self.rebuild(&sender);
+                self.rebuild_built_ins(&sender);
             }
         }
     }

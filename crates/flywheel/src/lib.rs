@@ -163,6 +163,7 @@ impl SimpleComponent for MainWindow {
             })
             .forward(sender.input_sender(), |output| match output {
                 WorkspaceOutput::Reconnect(device) => MainInput::Reconnect(device),
+                WorkspaceOutput::FtpChanged(ftp) => MainInput::FtpChanged(ftp),
             });
 
         let window = root.clone();

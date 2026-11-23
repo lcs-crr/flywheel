@@ -1,0 +1,78 @@
+//! The built-in workouts: the workouts the app ships, which the library lists in its FTP tests section. A built-in is never saved to disk and cannot be edited. Duplicating one gives an ordinary workout with the same blocks and no test.
+//!
+//! The ramp test is made of steady blocks in percent of FTP, so riding it already scales it from the rider's FTP. Its warm-up is 5 minutes at 50%, then 1-minute steps from 55% rising 5 points each step to 200%, which is 30 steps. The best minute of a ramp test is about 133% of FTP for a rider whose FTP is right, because the FTP is 75% of that minute, and the range up to 200% leaves headroom for an FTP that was set far too low.
+
+use uuid::Uuid;
+
+use crate::{Block, FtpTest, LimitError, Workout};
+
+/// How long the warm-up of the ramp test lasts, in seconds.
+pub const RAMP_WARM_UP_SECS: u32 = 300;
+/// The warm-up's target, in percent of FTP.
+pub const RAMP_WARM_UP_PERCENT: u32 = 50;
+/// The target of the first step, in percent of FTP.
+pub const RAMP_START_PERCENT: u32 = 55;
+/// How far each step rises above the one before it, in percentage points of FTP.
+pub const RAMP_STEP_PERCENT: u32 = 5;
+/// The target of the last step, in percent of FTP.
+pub const RAMP_END_PERCENT: u32 = 200;
+/// How long each step of the ramp test lasts, in seconds.
+pub const RAMP_STEP_SECS: u32 = 60;
+
+/// The id of the ramp test's workout. Built-ins are never saved, so this only has to be stable within the app.
+const RAMP_TEST_ID: Uuid = Uuid::from_u128(0x6f1b_7c2e_0a4d_4e8b_9c3f_5d2a_1e7b_0019);
+
+/// A workout that the app ships. Its id is a name that does not change, and its test, if any, decides how the ride is scored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuiltIn {
+    /// The stable id of the built-in, such as `ramp-test`.
+    pub id: &'static str,
+    /// The name the library shows.
+    pub name: &'static str,
+    /// The workout that is ridden.
+    pub workout: Workout,
+    /// The FTP test the workout is ridden as, or None for a plain built-in.
+    pub test: Option<FtpTest>,
+}
+
+impl BuiltIn {
+    /// A plain, editable copy of this built-in under `name`, with a new id, the same blocks and no test.
+    pub fn copy(&self, name: &str) -> Result<Workout, LimitError> {
+        let mut workout = Workout::new(name)?;
+        for &block in &self.workout.blocks {
+            workout.add_block(block)?;
+        }
+        Ok(workout)
+    }
+}
+
+/// The built-in workouts, in the order the library shows them.
+pub fn built_in_workouts() -> Vec<BuiltIn> {
+    vec![ramp_test()]
+}
+
+/// The ramp test: the warm-up, then one block per step.
+fn ramp_test() -> BuiltIn {
+    let mut workout = Workout::with_id(RAMP_TEST_ID, "Ramp test")
+        .expect("the ramp test name is a valid workout name");
+    workout
+        .add_block(
+            Block::steady(RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS)
+                .expect("the ramp test warm-up is a valid block"),
+        )
+        .expect("the ramp test fits in a workout");
+    for percent in (RAMP_START_PERCENT..=RAMP_END_PERCENT).step_by(RAMP_STEP_PERCENT as usize) {
+        workout
+            .add_block(
+                Block::steady(percent, RAMP_STEP_SECS)
+                    .expect("each ramp test step is a valid block"),
+            )
+            .expect("the ramp test fits in a workout");
+    }
+    BuiltIn {
+        id: "ramp-test",
+        name: "Ramp test",
+        workout,
+        test: Some(FtpTest::Ramp),
+    }
+}
