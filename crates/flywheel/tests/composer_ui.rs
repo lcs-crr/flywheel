@@ -105,6 +105,29 @@ fn intervals(
     .expect("a valid intervals block")
 }
 
+fn free_ride(secs: u32) -> Block {
+    Block::free_ride(secs).expect("a valid free-ride block")
+}
+
+/// The watts labels the rider can see, such as "200 W" beside a target.
+fn shown_watts(window: &adw::ApplicationWindow) -> Vec<String> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .filter(|label| label.is_mapped() && label.text().ends_with(" W"))
+        .map(|label| label.text().to_string())
+        .collect()
+}
+
+/// How many labels the rider can see with the text `text`.
+fn shown_label_count(window: &adw::ApplicationWindow, text: &str) -> usize {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .filter(|label| label.is_mapped() && label.text() == text)
+        .count()
+}
+
 fn repetitions_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
     find_entry_rows(window, "Repetitions")
 }
@@ -1548,6 +1571,289 @@ fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
             )
             .is_some()),
             "the reopened composer does not show the saved intervals block's total time"
+        );
+    });
+}
+
+#[test]
+fn adding_a_free_ride_block_shows_its_duration_and_no_target_or_watts() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add free-ride block")
+                .expect("the composer has an Add free-ride block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || duration_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "10:00")),
+            "a new free-ride block is not 10:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Free ride").is_some()),
+            "the free-ride block is not titled Free ride"
+        );
+        assert!(
+            find_label(window, "You choose the effort.").is_some(),
+            "the free-ride block does not say that the rider chooses the effort"
+        );
+        assert!(
+            target_rows(window).is_empty()
+                && start_rows(window).is_empty()
+                && end_rows(window).is_empty(),
+            "a free-ride block shows a target field"
+        );
+        assert!(
+            shown_watts(window).is_empty(),
+            "a free-ride block shows watts: {:?}",
+            shown_watts(window)
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+                .is_some()),
+            "the composer does not show the free-ride block's 10:00 as the total time"
+        );
+    });
+}
+
+#[test]
+fn editing_the_duration_of_a_free_ride_changes_its_file_and_the_total_time() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add free-ride block")
+                .expect("the composer has an Add free-ride block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
+
+        first_row(duration_rows(window), "Duration").set_text("05:00");
+        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 5:00")
+                .is_some()),
+            "shortening the free-ride block does not shorten the total time"
+        );
+
+        let file = only_workout_file(&workouts);
+        let duration = first_row(duration_rows(window), "Duration");
+        refused(
+            ui,
+            window,
+            &duration,
+            &file,
+            "00:00",
+            "05:00",
+            DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &duration,
+            &file,
+            "361:00",
+            "05:00",
+            DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &duration,
+            &file,
+            "abc",
+            "05:00",
+            DURATION_MESSAGE,
+        );
+        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+
+        // A free-ride block of six hours is the whole workout, so one more is refused.
+        duration.set_text("360:00");
+        wait_for_block_list(ui, window, &workouts, &[free_ride(21600)]);
+        let before = fs::read(&file).expect("the workout file is readable");
+        click(
+            &find_button(window, "Add free-ride block")
+                .expect("the composer has an Add free-ride block button"),
+        );
+        ui.pump_for(SETTLE);
+        assert!(
+            find_label(window, SIX_HOURS_MESSAGE).is_some(),
+            "adding a free-ride block past six hours shows no message"
+        );
+        assert_eq!(
+            fs::read(&file).expect("the workout file is readable"),
+            before,
+            "adding a free-ride block past six hours changed the workout file"
+        );
+        assert_eq!(
+            duration_rows(window).len(),
+            1,
+            "adding a free-ride block past six hours added a block"
+        );
+    });
+}
+
+#[test]
+fn a_free_ride_among_other_blocks_can_be_moved_duplicated_and_deleted() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        target_rows(window)[0].set_text("90");
+        wait_for_block_list(ui, window, &workouts, &[steady(90, 300)]);
+
+        click(
+            &find_button(window, "Add free-ride block")
+                .expect("the composer has an Add free-ride block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[steady(90, 300), free_ride(600)]);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(90, 300), free_ride(600), steady(100, 300)],
+        );
+        target_rows(window)[1].set_text("70");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(90, 300), free_ride(600), steady(70, 300)],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block up")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[free_ride(600), steady(90, 300), steady(70, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Free ride"),
+            1,
+            "the free-ride block did not move to the top"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                free_ride(600),
+                free_ride(600),
+                steady(90, 300),
+                steady(70, 300),
+            ],
+        );
+        assert_eq!(
+            shown_label_count(window, "Free ride"),
+            2,
+            "the free-ride block was not duplicated"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[free_ride(600), steady(90, 300), steady(70, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Free ride"),
+            1,
+            "the free-ride block was not deleted"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 20:00")
+                .is_some()),
+            "the total time does not count the free-ride block with the steady blocks"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_free_ride_block_with_its_duration_and_total_time() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add free-ride block")
+                .expect("the composer has an Add free-ride block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
+        first_row(duration_rows(window), "Duration").set_text("05:00");
+        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("5:00"))),
+            "the library does not list the saved free-ride block's 5:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || duration_rows(relaunched)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "05:00")),
+            "the reopened composer does not show the saved duration 05:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(relaunched, "Free ride")
+                .is_some()),
+            "the reopened composer does not show the saved block as a free ride"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(relaunched, "Total time 5:00")
+                .is_some()),
+            "the reopened composer does not show the saved free-ride block's total time"
+        );
+        assert!(
+            shown_watts(relaunched).is_empty(),
+            "the reopened free-ride block shows watts"
         );
     });
 }

@@ -37,6 +37,15 @@ fn workout_with_intervals(id: &str, name: &str) -> Workout {
     workout
 }
 
+fn workout_with_free_ride(id: &str, name: &str) -> Workout {
+    let mut workout =
+        Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
+    workout
+        .add_block(Block::free_ride(600).expect("a valid free-ride block"))
+        .expect("the block fits");
+    workout
+}
+
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .expect("the folder exists")
@@ -102,6 +111,47 @@ fn a_ramp_with_a_target_out_of_limits_is_skipped_and_reported_and_left_alone() {
         fs::read_to_string(&file).expect("the file is still there"),
         bad,
         "the skipped ramp file was changed"
+    );
+}
+
+#[test]
+fn a_saved_free_ride_is_listed_again_with_the_same_content() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = WorkoutStore::new(dir.path().join("workouts"));
+    let saved = workout_with_free_ride(FIRST, "Free");
+    store.save(&saved).expect("the workout is saved");
+
+    let loaded = store.load_all().expect("the folder is read");
+    assert_eq!(loaded.workouts, vec![saved]);
+    assert!(loaded.skipped.is_empty());
+}
+
+#[test]
+fn a_free_ride_with_a_duration_out_of_limits_is_skipped_and_reported_and_left_alone() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let folder = dir.path().join("workouts");
+    let store = WorkoutStore::new(&folder);
+    store.save(&workout(FIRST, "Valid")).expect("saved");
+
+    let bad = format!(
+        r#"{{"version": 1, "id": "{SECOND}", "name": "Bad ride", "description": "", "blocks": [{{"kind": "free_ride", "duration_secs": 21601}}]}}"#
+    );
+    let file = folder.join(format!("{SECOND}.json"));
+    fs::write(&file, &bad).expect("the file is written");
+
+    let loaded = store.load_all().expect("the folder is read");
+    let names: Vec<&str> = loaded.workouts.iter().map(|w| w.name.as_str()).collect();
+    assert_eq!(names, ["Valid"]);
+    assert_eq!(loaded.skipped.len(), 1);
+    assert_eq!(loaded.skipped[0].file_name, format!("{SECOND}.json"));
+    assert!(matches!(
+        loaded.skipped[0].cause,
+        WorkoutError::Invalid(LimitError::InvalidDuration)
+    ));
+    assert_eq!(
+        fs::read_to_string(&file).expect("the file is still there"),
+        bad,
+        "the skipped free-ride file was changed"
     );
 }
 

@@ -31,6 +31,8 @@ const NEW_INTERVALS_WORK_SECS: u32 = 180;
 const NEW_INTERVALS_REST_PERCENT: u32 = 50;
 /// The rest duration of an intervals block that Add intervals block makes: three minutes.
 const NEW_INTERVALS_REST_SECS: u32 = 180;
+/// The duration of a free-ride block that Add free-ride block makes: ten minutes.
+const NEW_FREE_RIDE_SECS: u32 = 600;
 
 /// What the composer starts from.
 pub struct ComposerInit {
@@ -63,6 +65,8 @@ pub enum ComposerInput {
     AddRampBlock,
     /// The rider pressed Add intervals block.
     AddIntervalsBlock,
+    /// The rider pressed Add free-ride block.
+    AddFreeRideBlock,
     /// The rider changed the repetitions of the intervals block at `index`.
     RepetitionsEdited { index: usize, text: String },
     /// The rider changed the work target of the intervals block at `index`.
@@ -175,6 +179,7 @@ fn field_percents(block: Block) -> Vec<u32> {
             rest_percent,
             ..
         } => vec![work_percent, rest_percent],
+        Block::FreeRide { .. } => Vec::new(),
     }
 }
 
@@ -369,6 +374,19 @@ fn block_widgets(
                 length,
             };
             (vec![work, rest], None, Some(intervals))
+        }
+        Block::FreeRide { duration_secs } => {
+            group.set_title("Free ride");
+            group.set_description(Some("You choose the effort."));
+            let duration = duration_field(
+                &group,
+                "Duration",
+                duration_secs,
+                index,
+                |index, text| ComposerInput::DurationEdited { index, text },
+                sender,
+            );
+            (Vec::new(), Some(duration), None)
         }
     };
 
@@ -620,9 +638,14 @@ impl SimpleComponent for Composer {
         let intervals_sender = sender.clone();
         add_intervals
             .connect_clicked(move |_| intervals_sender.input(ComposerInput::AddIntervalsBlock));
+        let add_free_ride = gtk::Button::with_label("Add free-ride block");
+        let free_ride_sender = sender.clone();
+        add_free_ride
+            .connect_clicked(move |_| free_ride_sender.input(ComposerInput::AddFreeRideBlock));
         add_blocks.append(&add_steady);
         add_blocks.append(&add_ramp);
         add_blocks.append(&add_intervals);
+        add_blocks.append(&add_free_ride);
         let save_error = message_label();
 
         let ride_button = gtk::Button::with_label("Ride");
@@ -800,6 +823,11 @@ impl SimpleComponent for Composer {
                     NEW_INTERVALS_REST_SECS,
                 )
                 .expect("the new intervals block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddFreeRideBlock => {
+                let block = Block::free_ride(NEW_FREE_RIDE_SECS)
+                    .expect("the new free-ride block is within the limits");
                 self.add_block(block, &sender);
             }
             ComposerInput::MoveUp(index) => {

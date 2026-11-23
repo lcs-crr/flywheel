@@ -9,7 +9,7 @@ use crate::limits::{
     check_work_percent, check_work_secs,
 };
 
-/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
+/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
@@ -32,9 +32,17 @@ pub enum Block {
         rest_percent: u32,
         rest_secs: u32,
     },
+    /// Last `duration_secs` seconds with no target power: the trainer leaves ERG mode and the rider chooses the effort.
+    FreeRide { duration_secs: u32 },
 }
 
 impl Block {
+    /// A free-ride block, checked against the duration limits.
+    pub fn free_ride(duration_secs: u32) -> Result<Self, LimitError> {
+        check_block_secs(duration_secs)?;
+        Ok(Self::FreeRide { duration_secs })
+    }
+
     /// A steady block, checked against the target and duration limits.
     pub fn steady(target_percent: u32, duration_secs: u32) -> Result<Self, LimitError> {
         check_target_percent(target_percent)?;
@@ -89,7 +97,7 @@ impl Block {
     pub fn steady_target(self) -> Option<u32> {
         match self {
             Self::Steady { target_percent, .. } => Some(target_percent),
-            Self::Ramp { .. } | Self::Intervals { .. } => None,
+            Self::Ramp { .. } | Self::Intervals { .. } | Self::FreeRide { .. } => None,
         }
     }
 
@@ -101,14 +109,16 @@ impl Block {
                 end_percent,
                 ..
             } => Some((start_percent, end_percent)),
-            Self::Steady { .. } | Self::Intervals { .. } => None,
+            Self::Steady { .. } | Self::Intervals { .. } | Self::FreeRide { .. } => None,
         }
     }
 
     /// The duration in seconds, for every kind. An intervals block lasts its repetitions times its work and rest. A block read from a file can hold values that make that longer than a u32, so the length saturates at the largest u32 instead of overflowing.
     pub fn duration_secs(self) -> u32 {
         match self {
-            Self::Steady { duration_secs, .. } | Self::Ramp { duration_secs, .. } => duration_secs,
+            Self::Steady { duration_secs, .. }
+            | Self::Ramp { duration_secs, .. }
+            | Self::FreeRide { duration_secs } => duration_secs,
             Self::Intervals {
                 repetitions,
                 work_secs,
@@ -152,6 +162,7 @@ impl Block {
                 rest_percent,
                 rest_secs,
             ),
+            Self::FreeRide { duration_secs } => check_block_secs(duration_secs),
         }
     }
 }

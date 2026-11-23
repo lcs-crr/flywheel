@@ -24,6 +24,10 @@ fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
 }
 
+fn free_ride(secs: u32) -> Block {
+    Block::free_ride(secs).expect("a valid free-ride block")
+}
+
 fn workout(name: &str) -> Workout {
     Workout::with_id(id(), name).expect("a valid name")
 }
@@ -1052,4 +1056,199 @@ fn duplicate_move_and_delete_work_for_a_mix_of_all_three_kinds() {
         ]
     );
     assert_eq!(workout.total_secs(), 240);
+}
+
+#[test]
+fn the_json_tags_a_free_ride_with_its_kind_and_its_duration() {
+    let mut workout = workout("Ride");
+    workout.add_block(free_ride(600)).expect("fits");
+    let value: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the JSON parses");
+    assert_eq!(
+        value["blocks"][0],
+        serde_json::json!({"kind": "free_ride", "duration_secs": 600})
+    );
+}
+
+#[test]
+fn a_workout_with_free_ride_blocks_survives_a_json_round_trip_beside_other_kinds() {
+    let mut workout = workout("Mixed");
+    workout.add_block(free_ride(600)).expect("fits");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout
+        .add_block(intervals(2, 100, 30, 50, 0))
+        .expect("fits");
+    workout.add_block(ramp(100, 50, 300)).expect("fits");
+    workout.add_block(free_ride(1)).expect("fits");
+    let loaded = Workout::from_json(&workout.to_json()).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+}
+
+#[test]
+fn a_file_of_steady_ramp_and_intervals_blocks_still_loads_without_free_rides() {
+    let text = format!(
+        r#"{{"version": 1, "id": "{ID}", "name": "Older", "description": "", "blocks": [{{"kind": "steady", "target_percent": 88, "duration_secs": 600}}, {{"kind": "ramp", "start_percent": 50, "end_percent": 100, "duration_secs": 600}}, {{"kind": "intervals", "repetitions": 4, "work_percent": 100, "work_secs": 180, "rest_percent": 50, "rest_secs": 180}}]}}"#
+    );
+    let workout = Workout::from_json(&text).expect("the file loads");
+    assert_eq!(
+        workout.blocks,
+        vec![
+            steady(88, 600),
+            ramp(50, 100, 600),
+            intervals(4, 100, 180, 50, 180)
+        ]
+    );
+}
+
+#[test]
+fn free_rides_out_of_limits_in_a_file_make_it_unreadable() {
+    let file = |blocks: &str| {
+        format!(
+            r#"{{"version": 1, "id": "{ID}", "name": "Ride", "description": "", "blocks": [{blocks}]}}"#
+        )
+    };
+    let free = |secs: u32| format!(r#"{{"kind": "free_ride", "duration_secs": {secs}}}"#);
+    assert!(matches!(
+        Workout::from_json(&file(&free(0))),
+        Err(WorkoutError::Invalid(LimitError::InvalidDuration))
+    ));
+    assert!(matches!(
+        Workout::from_json(&file(&free(21601))),
+        Err(WorkoutError::Invalid(LimitError::InvalidDuration))
+    ));
+    assert!(matches!(
+        Workout::from_json(&file(&format!("{}, {}", free(21600), free(1)))),
+        Err(WorkoutError::Invalid(LimitError::WorkoutTooLong))
+    ));
+    assert!(Workout::from_json(&file(&free(21600))).is_ok());
+}
+
+#[test]
+fn the_target_setters_leave_a_free_ride_block_alone() {
+    let mut workout = workout("Ride");
+    workout.add_block(free_ride(600)).expect("fits");
+    assert_eq!(workout.set_steady_target(0, 80), Ok(()));
+    assert_eq!(workout.set_start(0, 80), Ok(()));
+    assert_eq!(workout.set_end(0, 120), Ok(()));
+    assert_eq!(workout.set_repetitions(0, 3), Ok(()));
+    assert_eq!(workout.set_work_target(0, 90), Ok(()));
+    assert_eq!(workout.set_work_duration(0, 60), Ok(()));
+    assert_eq!(workout.set_rest_target(0, 50), Ok(()));
+    assert_eq!(workout.set_rest_duration(0, 30), Ok(()));
+    assert_eq!(workout.blocks, vec![free_ride(600)]);
+}
+
+#[test]
+fn duplicate_move_and_delete_work_for_a_mix_of_all_four_kinds() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(90, 60)).expect("fits");
+    workout.add_block(free_ride(120)).expect("fits");
+    workout
+        .add_block(intervals(2, 100, 30, 50, 0))
+        .expect("fits");
+    workout.add_block(ramp(50, 100, 120)).expect("fits");
+    workout.duplicate_block(1).expect("fits");
+    assert_eq!(
+        workout.blocks,
+        vec![
+            steady(90, 60),
+            free_ride(120),
+            free_ride(120),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    workout.move_block_down(0);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            free_ride(120),
+            steady(90, 60),
+            free_ride(120),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    workout.move_block_up(2);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            free_ride(120),
+            free_ride(120),
+            steady(90, 60),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    workout.delete_block(1);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            free_ride(120),
+            steady(90, 60),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    assert_eq!(workout.total_secs(), 360);
+}
+
+#[test]
+fn a_free_ride_duration_has_the_block_limits() {
+    assert_eq!(Block::free_ride(0), Err(LimitError::InvalidDuration));
+    assert!(Block::free_ride(1).is_ok());
+    assert!(Block::free_ride(21600).is_ok());
+    assert_eq!(Block::free_ride(21601), Err(LimitError::InvalidDuration));
+}
+
+#[test]
+fn a_free_ride_has_no_target_and_only_a_duration() {
+    assert_eq!(free_ride(600).steady_target(), None);
+    assert_eq!(free_ride(600).ramp_targets(), None);
+    assert_eq!(free_ride(600).duration_secs(), 600);
+}
+
+#[test]
+fn a_free_ride_counts_toward_the_six_hour_limit() {
+    let mut workout = workout("Long");
+    workout
+        .add_block(steady(100, 10800))
+        .expect("three hours fit");
+    workout
+        .add_block(free_ride(10800))
+        .expect("six hours fit exactly");
+    assert_eq!(
+        workout.add_block(free_ride(1)),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.total_secs(), 21600);
+    assert_eq!(workout.blocks.len(), 2);
+}
+
+#[test]
+fn the_total_time_counts_free_ride_blocks() {
+    let mut workout = workout("Ride");
+    workout.add_block(free_ride(600)).expect("fits");
+    workout.add_block(steady(100, 300)).expect("fits");
+    workout.add_block(free_ride(120)).expect("fits");
+    assert_eq!(workout.total_secs(), 1020);
+}
+
+#[test]
+fn set_duration_resizes_a_free_ride_block_and_refuses_a_total_past_six_hours() {
+    let mut workout = workout("Ride");
+    workout.add_block(steady(100, 19800)).expect("fits");
+    workout.add_block(free_ride(600)).expect("fits");
+    assert_eq!(workout.set_duration(1, 1800), Ok(()));
+    assert_eq!(workout.blocks, vec![steady(100, 19800), free_ride(1800)]);
+    assert_eq!(
+        workout.set_duration(1, 1801),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.set_duration(1, 0), Err(LimitError::InvalidDuration));
+    assert_eq!(
+        workout.blocks,
+        vec![steady(100, 19800), free_ride(1800)],
+        "the refused edits changed nothing"
+    );
 }

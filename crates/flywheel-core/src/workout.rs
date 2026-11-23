@@ -137,7 +137,7 @@ impl Workout {
         }
     }
 
-    /// Sets the target of the steady block at `index`, keeping its duration. A target outside 1 to 300 percent is refused. A ramp block at `index` is left alone.
+    /// Sets the target of the steady block at `index`, keeping its duration. A target outside 1 to 300 percent is refused. A ramp or free-ride block at `index` is left alone.
     pub fn set_steady_target(
         &mut self,
         index: usize,
@@ -218,7 +218,7 @@ impl Workout {
         self.replace_intervals(index, |parts| IntervalsParts { rest_secs, ..parts })
     }
 
-    /// Sets the duration of the steady or ramp block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
+    /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
         let Some(&old) = self.blocks.get(index) else {
@@ -238,6 +238,7 @@ impl Workout {
                 end_percent,
                 duration_secs,
             },
+            Block::FreeRide { .. } => Block::FreeRide { duration_secs },
             // An intervals block lasts as long as its parts, so its length is set through them.
             Block::Intervals { .. } => return Ok(()),
         };
