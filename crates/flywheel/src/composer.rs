@@ -3,7 +3,8 @@
 use adw::prelude::*;
 use flywheel_core::{
     Block, Ftp, LimitError, Workout, WorkoutStore, format_mm_ss, format_total,
-    parse_block_duration, parse_target_percent, target_watts,
+    parse_block_duration, parse_repetitions, parse_rest_duration, parse_target_percent,
+    parse_work_duration, target_watts,
 };
 use relm4::prelude::*;
 
@@ -19,6 +20,16 @@ const NEW_RAMP_START_PERCENT: u32 = 50;
 const NEW_RAMP_END_PERCENT: u32 = 100;
 /// The duration of a ramp block that Add ramp block makes: ten minutes.
 const NEW_RAMP_SECS: u32 = 600;
+/// The repetitions of an intervals block that Add intervals block makes: four.
+const NEW_INTERVALS_REPETITIONS: u32 = 4;
+/// The work target of an intervals block that Add intervals block makes: 100 percent of the FTP.
+const NEW_INTERVALS_WORK_PERCENT: u32 = 100;
+/// The work duration of an intervals block that Add intervals block makes: three minutes.
+const NEW_INTERVALS_WORK_SECS: u32 = 180;
+/// The rest target of an intervals block that Add intervals block makes: 50 percent of the FTP.
+const NEW_INTERVALS_REST_PERCENT: u32 = 50;
+/// The rest duration of an intervals block that Add intervals block makes: three minutes.
+const NEW_INTERVALS_REST_SECS: u32 = 180;
 
 /// What the composer starts from.
 pub struct ComposerInit {
@@ -49,6 +60,18 @@ pub enum ComposerInput {
     AddSteadyBlock,
     /// The rider pressed Add ramp block.
     AddRampBlock,
+    /// The rider pressed Add intervals block.
+    AddIntervalsBlock,
+    /// The rider changed the repetitions of the intervals block at `index`.
+    RepetitionsEdited { index: usize, text: String },
+    /// The rider changed the work target of the intervals block at `index`.
+    WorkTargetEdited { index: usize, text: String },
+    /// The rider changed the work duration of the intervals block at `index`.
+    WorkDurationEdited { index: usize, text: String },
+    /// The rider changed the rest target of the intervals block at `index`.
+    RestTargetEdited { index: usize, text: String },
+    /// The rider changed the rest duration of the intervals block at `index`.
+    RestDurationEdited { index: usize, text: String },
     /// The rider pressed Move block up on the block at this index.
     MoveUp(usize),
     /// The rider pressed Move block down on the block at this index.
@@ -76,11 +99,22 @@ pub struct Composer {
     rows: Vec<BlockRows>,
 }
 
-/// The widgets of one block that change after it is built: its target fields, and the message under its duration.
+/// The widgets of one block that change after it is built: its target fields, the message under its duration, and for an intervals block its own messages and length.
 struct BlockRows {
-    /// One per target field of the block: the target of a steady block, or the start and the end of a ramp block.
+    /// One per target field of the block: the target of a steady block, the start and the end of a ramp block, or the work and the rest of an intervals block.
     targets: Vec<TargetRow>,
-    duration_message: gtk::Label,
+    /// The message under the Duration row of a steady or ramp block. An intervals block has no such row.
+    duration_message: Option<gtk::Label>,
+    /// The messages and the length of an intervals block, or None for a steady or ramp block.
+    intervals: Option<IntervalsRows>,
+}
+
+/// The widgets of an intervals block that change after it is built: the messages under its repetitions and its part durations, and its length.
+struct IntervalsRows {
+    repetitions_message: gtk::Label,
+    work_duration_message: gtk::Label,
+    rest_duration_message: gtk::Label,
+    length: gtk::Label,
 }
 
 /// The widgets of one target field that change after it is built: the watts beside it, and the message under it.
@@ -119,6 +153,11 @@ fn field_percents(block: Block) -> Vec<u32> {
             end_percent,
             ..
         } => vec![start_percent, end_percent],
+        Block::Intervals {
+            work_percent,
+            rest_percent,
+            ..
+        } => vec![work_percent, rest_percent],
     }
 }
 
@@ -140,7 +179,24 @@ fn block_button(
     button
 }
 
-/// Adds the entry row of one target field to `group`, showing `percent`, and returns the row's watts label and message. The text is set before the change signal is connected, so building the row sends no edit.
+/// Adds an entry row titled `title` to `group`, showing `text`. Each change sends `make(index, text)`. The text is set before the change signal is connected, so building the row sends no edit.
+fn entry_row(
+    group: &adw::PreferencesGroup,
+    title: &str,
+    text: &str,
+    index: usize,
+    make: fn(usize, String) -> ComposerInput,
+    sender: &ComponentSender<Composer>,
+) -> adw::EntryRow {
+    let row = adw::EntryRow::builder().title(title).build();
+    row.set_text(text);
+    let edits = sender.clone();
+    row.connect_changed(move |row| edits.input(make(index, row.text().to_string())));
+    group.add(&row);
+    row
+}
+
+/// Adds the entry row of one target field to `group`, showing `percent`, and returns the row's watts label and message.
 fn target_field(
     group: &adw::PreferencesGroup,
     title: &str,
@@ -149,18 +205,27 @@ fn target_field(
     make: fn(usize, String) -> ComposerInput,
     sender: &ComponentSender<Composer>,
 ) -> TargetRow {
-    let row = adw::EntryRow::builder().title(title).build();
-    row.set_text(&percent.to_string());
+    let row = entry_row(group, title, &percent.to_string(), index, make, sender);
     let watts = gtk::Label::new(None);
     watts.add_css_class("dim-label");
     row.add_suffix(&watts);
-    let edits = sender.clone();
-    row.connect_changed(move |row| edits.input(make(index, row.text().to_string())));
-    group.add(&row);
     TargetRow {
         watts,
         message: message_label(),
     }
+}
+
+/// Adds the entry row of one duration to `group`, showing `secs` in mm:ss, and returns the message under it.
+fn duration_field(
+    group: &adw::PreferencesGroup,
+    title: &str,
+    secs: u32,
+    index: usize,
+    make: fn(usize, String) -> ComposerInput,
+    sender: &ComponentSender<Composer>,
+) -> gtk::Label {
+    entry_row(group, title, &format_mm_ss(secs), index, make, sender);
+    message_label()
 }
 
 /// The widgets of block `index` out of `count` blocks: its group with the target fields, the duration row and the block's buttons, and the messages under the group.
@@ -172,55 +237,123 @@ fn block_widgets(
 ) -> (gtk::Box, BlockRows) {
     let group = adw::PreferencesGroup::new();
     group.set_title(&format!("Block {}", index + 1));
-    let targets = match block {
-        Block::Steady { target_percent, .. } => {
+    let (targets, duration_message, intervals) = match block {
+        Block::Steady {
+            target_percent,
+            duration_secs,
+        } => {
             group.set_description(Some("Steady"));
-            vec![target_field(
+            let target = target_field(
                 &group,
                 "Target",
                 target_percent,
                 index,
                 |index, text| ComposerInput::TargetEdited { index, text },
                 sender,
-            )]
+            );
+            let duration = duration_field(
+                &group,
+                "Duration",
+                duration_secs,
+                index,
+                |index, text| ComposerInput::DurationEdited { index, text },
+                sender,
+            );
+            (vec![target], Some(duration), None)
         }
         Block::Ramp {
             start_percent,
             end_percent,
-            ..
+            duration_secs,
         } => {
             group.set_description(Some("Ramp"));
-            vec![
-                target_field(
-                    &group,
-                    "Start target",
-                    start_percent,
-                    index,
-                    |index, text| ComposerInput::StartEdited { index, text },
-                    sender,
-                ),
-                target_field(
-                    &group,
-                    "End target",
-                    end_percent,
-                    index,
-                    |index, text| ComposerInput::EndEdited { index, text },
-                    sender,
-                ),
-            ]
+            let start = target_field(
+                &group,
+                "Start target",
+                start_percent,
+                index,
+                |index, text| ComposerInput::StartEdited { index, text },
+                sender,
+            );
+            let end = target_field(
+                &group,
+                "End target",
+                end_percent,
+                index,
+                |index, text| ComposerInput::EndEdited { index, text },
+                sender,
+            );
+            let duration = duration_field(
+                &group,
+                "Duration",
+                duration_secs,
+                index,
+                |index, text| ComposerInput::DurationEdited { index, text },
+                sender,
+            );
+            (vec![start, end], Some(duration), None)
+        }
+        Block::Intervals {
+            repetitions,
+            work_percent,
+            work_secs,
+            rest_percent,
+            rest_secs,
+        } => {
+            group.set_description(Some("Intervals"));
+            entry_row(
+                &group,
+                "Repetitions",
+                &repetitions.to_string(),
+                index,
+                |index, text| ComposerInput::RepetitionsEdited { index, text },
+                sender,
+            );
+            let repetitions_message = message_label();
+            let work_duration_message = duration_field(
+                &group,
+                "Work duration",
+                work_secs,
+                index,
+                |index, text| ComposerInput::WorkDurationEdited { index, text },
+                sender,
+            );
+            let work = target_field(
+                &group,
+                "Work target",
+                work_percent,
+                index,
+                |index, text| ComposerInput::WorkTargetEdited { index, text },
+                sender,
+            );
+            let rest_duration_message = duration_field(
+                &group,
+                "Rest duration",
+                rest_secs,
+                index,
+                |index, text| ComposerInput::RestDurationEdited { index, text },
+                sender,
+            );
+            let rest = target_field(
+                &group,
+                "Rest target",
+                rest_percent,
+                index,
+                |index, text| ComposerInput::RestTargetEdited { index, text },
+                sender,
+            );
+            let length = gtk::Label::new(None);
+            length.add_css_class("dim-label");
+            length.set_xalign(0.0);
+            let intervals = IntervalsRows {
+                repetitions_message,
+                work_duration_message,
+                rest_duration_message,
+                length,
+            };
+            (vec![work, rest], None, Some(intervals))
         }
     };
-
-    let duration = adw::EntryRow::builder().title("Duration").build();
-    duration.set_text(&format_mm_ss(block.duration_secs()));
-    let duration_sender = sender.clone();
-    duration.connect_changed(move |row| {
-        duration_sender.input(ComposerInput::DurationEdited {
-            index,
-            text: row.text().to_string(),
-        });
-    });
-    group.add(&duration);
 
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     buttons.append(&block_button(
@@ -262,14 +395,22 @@ fn block_widgets(
     for target in &targets {
         container.append(&target.message);
     }
-    let duration_message = message_label();
-    container.append(&duration_message);
+    if let Some(message) = &duration_message {
+        container.append(message);
+    }
+    if let Some(intervals) = &intervals {
+        container.append(&intervals.repetitions_message);
+        container.append(&intervals.work_duration_message);
+        container.append(&intervals.rest_duration_message);
+        container.append(&intervals.length);
+    }
 
     (
         container,
         BlockRows {
             targets,
             duration_message,
+            intervals,
         },
     )
 }
@@ -289,7 +430,20 @@ impl Composer {
             self.rows.push(rows);
         }
         self.update_watts();
+        self.update_lengths();
         self.update_total();
+    }
+
+    /// Shows the length of each intervals block, worked out from its repetitions and parts.
+    fn update_lengths(&self) {
+        for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
+            if let Some(intervals) = &rows.intervals {
+                intervals.length.set_label(&format!(
+                    "Block length {}",
+                    format_total(u64::from(block.duration_secs()))
+                ));
+            }
+        }
     }
 
     /// Shows each target in watts of the FTP, or hides the watts while the FTP is unknown.
@@ -326,12 +480,18 @@ impl Composer {
             .map(|target| target.message.clone())
     }
 
+    /// The messages and the length of the intervals block at `index`, if the composer shows an intervals block there.
+    fn intervals_rows(&self, index: usize) -> Option<&IntervalsRows> {
+        self.rows.get(index)?.intervals.as_ref()
+    }
+
     /// Shows the message of a refused edit in `message`, or clears it and saves an accepted edit.
     fn apply_edit(&mut self, result: Result<(), LimitError>, message: &gtk::Label) {
         match result {
             Ok(()) => {
                 hide(message);
                 self.update_watts();
+                self.update_lengths();
                 self.update_total();
                 self.autosave();
             }
@@ -426,8 +586,13 @@ impl SimpleComponent for Composer {
         let add_ramp = gtk::Button::with_label("Add ramp block");
         let ramp_sender = sender.clone();
         add_ramp.connect_clicked(move |_| ramp_sender.input(ComposerInput::AddRampBlock));
+        let add_intervals = gtk::Button::with_label("Add intervals block");
+        let intervals_sender = sender.clone();
+        add_intervals
+            .connect_clicked(move |_| intervals_sender.input(ComposerInput::AddIntervalsBlock));
         add_blocks.append(&add_steady);
         add_blocks.append(&add_ramp);
+        add_blocks.append(&add_intervals);
         let save_error = message_label();
 
         let column = gtk::Box::new(gtk::Orientation::Vertical, 18);
@@ -518,7 +683,53 @@ impl SimpleComponent for Composer {
                 if let Some(message) = self
                     .rows
                     .get(index)
-                    .map(|rows| rows.duration_message.clone())
+                    .and_then(|rows| rows.duration_message.clone())
+                {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::RepetitionsEdited { index, text } => {
+                let result = parse_repetitions(&text)
+                    .and_then(|repetitions| self.workout.set_repetitions(index, repetitions));
+                if let Some(message) = self
+                    .intervals_rows(index)
+                    .map(|rows| rows.repetitions_message.clone())
+                {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::WorkTargetEdited { index, text } => {
+                let result = parse_target_percent(&text)
+                    .map_err(|_| LimitError::InvalidWorkTarget)
+                    .and_then(|percent| self.workout.set_work_target(index, percent));
+                if let Some(message) = self.target_message(index, 0) {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::WorkDurationEdited { index, text } => {
+                let result = parse_work_duration(&text)
+                    .and_then(|secs| self.workout.set_work_duration(index, secs));
+                if let Some(message) = self
+                    .intervals_rows(index)
+                    .map(|rows| rows.work_duration_message.clone())
+                {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::RestTargetEdited { index, text } => {
+                let result = parse_target_percent(&text)
+                    .map_err(|_| LimitError::InvalidRestTarget)
+                    .and_then(|percent| self.workout.set_rest_target(index, percent));
+                if let Some(message) = self.target_message(index, 1) {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::RestDurationEdited { index, text } => {
+                let result = parse_rest_duration(&text)
+                    .and_then(|secs| self.workout.set_rest_duration(index, secs));
+                if let Some(message) = self
+                    .intervals_rows(index)
+                    .map(|rows| rows.rest_duration_message.clone())
                 {
                     self.apply_edit(result, &message);
                 }
@@ -532,6 +743,17 @@ impl SimpleComponent for Composer {
                 let block =
                     Block::ramp(NEW_RAMP_START_PERCENT, NEW_RAMP_END_PERCENT, NEW_RAMP_SECS)
                         .expect("the new ramp block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddIntervalsBlock => {
+                let block = Block::intervals(
+                    NEW_INTERVALS_REPETITIONS,
+                    NEW_INTERVALS_WORK_PERCENT,
+                    NEW_INTERVALS_WORK_SECS,
+                    NEW_INTERVALS_REST_PERCENT,
+                    NEW_INTERVALS_REST_SECS,
+                )
+                .expect("the new intervals block is within the limits");
                 self.add_block(block, &sender);
             }
             ComposerInput::MoveUp(index) => {

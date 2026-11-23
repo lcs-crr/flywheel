@@ -13,8 +13,9 @@ pub use block::{Block, target_watts};
 pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use ftp::{Ftp, FtpError};
 pub use limits::{
-    BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, TARGET_PERCENT_MAX,
-    TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration, parse_target_percent,
+    BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, REPETITIONS_MAX, REPETITIONS_MIN,
+    TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration,
+    parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
 };
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};

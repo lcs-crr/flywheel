@@ -34,6 +34,18 @@ const NAME_TOO_LONG_MESSAGE: &str = "A workout name can be at most 100 character
 const NAME_EMPTY_MESSAGE: &str = "A workout needs a name.";
 /// The message of a workout that would last longer than six hours.
 const SIX_HOURS_MESSAGE: &str = "A workout can last at most 6 hours.";
+/// The message of a repetitions value that is not a whole number from 1 to 99.
+const REPETITIONS_MESSAGE: &str = "Repetitions must be a whole number from 1 to 99.";
+/// The message of a work target that is not a whole percent from 1 to 300.
+const WORK_TARGET_MESSAGE: &str = "Work target must be a whole percent from 1 to 300.";
+/// The message of a rest target that is not a whole percent from 1 to 300.
+const REST_TARGET_MESSAGE: &str = "Rest target must be a whole percent from 1 to 300.";
+/// The message of a work duration that is not mm:ss from 0:01 to 360:00.
+const WORK_DURATION_MESSAGE: &str = "Work duration must be mm:ss, from 0:01 to 360:00.";
+/// The message of a rest duration that is not mm:ss from 0:00 to 360:00.
+const REST_DURATION_MESSAGE: &str = "Rest duration must be mm:ss, from 0:00 to 360:00.";
+/// The message of an intervals block longer than six hours.
+const BLOCK_TOO_LONG_MESSAGE: &str = "A block can last at most 6 hours.";
 
 /// How long a typed value takes to reach the composer and its message to appear on the Broadway display.
 const SETTLE: Duration = Duration::from_millis(300);
@@ -74,6 +86,43 @@ fn steady(percent: u32, secs: u32) -> Block {
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
+}
+
+fn intervals(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> Block {
+    Block::intervals(
+        repetitions,
+        work_percent,
+        work_secs,
+        rest_percent,
+        rest_secs,
+    )
+    .expect("a valid intervals block")
+}
+
+fn repetitions_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Repetitions")
+}
+
+fn work_target_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Work target")
+}
+
+fn work_duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Work duration")
+}
+
+fn rest_target_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Rest target")
+}
+
+fn rest_duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Rest duration")
 }
 
 /// The name of the only saved workout, or None while no workout is saved.
@@ -117,6 +166,18 @@ fn wait_for_block_list(ui: &Ui, window: &adw::ApplicationWindow, dir: &Path, exp
         ui.wait_until(SHOWN_DEADLINE, || saved_block_list(dir).as_deref()
             == Some(expected)
             && duration_rows(window).len() == expected.len()),
+        "the saved blocks are {:?}, not {expected:?}",
+        saved_block_list(dir)
+    );
+}
+
+/// Waits until the saved workout has the blocks `expected`, intervals blocks included, and the composer shows one block group, with its Delete block button, per block.
+fn wait_for_block_rows(ui: &Ui, window: &adw::ApplicationWindow, dir: &Path, expected: &[Block]) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || saved_block_list(dir).as_deref()
+            == Some(expected)
+            && find_buttons_by_tooltip(window, "Delete block").len()
+                == expected.len()),
         "the saved blocks are {:?}, not {expected:?}",
         saved_block_list(dir)
     );
@@ -868,6 +929,625 @@ fn a_restart_reloads_a_saved_ramp_with_its_targets_and_total_time() {
             )
             .is_some()),
             "the reopened composer does not show the saved ramp's total time"
+        );
+    });
+}
+
+#[test]
+fn adding_an_intervals_block_shows_its_defaults_and_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Intervals").is_some()),
+            "the intervals block is not labelled Intervals"
+        );
+
+        let repetitions = first_row(repetitions_rows(window), "Repetitions");
+        let work_target = first_row(work_target_rows(window), "Work target");
+        let work_duration = first_row(work_duration_rows(window), "Work duration");
+        let rest_target = first_row(rest_target_rows(window), "Rest target");
+        let rest_duration = first_row(rest_duration_rows(window), "Rest duration");
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || repetitions.text().as_str() == "4"
+                && work_target.text().as_str() == "100"
+                && work_duration.text().as_str() == "03:00"
+                && rest_target.text().as_str() == "50"
+                && rest_duration.text().as_str() == "03:00"),
+            "a new intervals block is not 4 repetitions of 100 percent for 03:00, then 50 percent for 03:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&work_target, "200 W")
+                .is_some()),
+            "100 percent of the FTP 200 is not shown as 200 W beside the work target"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&rest_target, "100 W")
+                .is_some()),
+            "50 percent of the FTP 200 is not shown as 100 W beside the rest target"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 24:00")
+                .is_some()),
+            "the intervals block does not show its 24:00 length"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 24:00")
+                .is_some()),
+            "the composer does not total the intervals block as 24:00"
+        );
+    });
+}
+
+#[test]
+fn editing_each_field_of_an_intervals_block_changes_its_file_its_watts_and_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+
+        first_row(repetitions_rows(window), "Repetitions").set_text("5");
+        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 100, 180, 50, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 30:00")
+                .is_some()),
+            "five repetitions of 6:00 are not shown as a 30:00 block"
+        );
+
+        first_row(work_target_rows(window), "Work target").set_text("110");
+        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 180, 50, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &first_row(work_target_rows(window), "Work target"),
+                "220 W"
+            )
+            .is_some()),
+            "110 percent of the FTP 200 is not shown as 220 W"
+        );
+
+        first_row(work_duration_rows(window), "Work duration").set_text("02:30");
+        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 50, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 27:30")
+                .is_some()),
+            "five repetitions of 2:30 work and 3:00 rest are not shown as a 27:30 block"
+        );
+
+        first_row(rest_target_rows(window), "Rest target").set_text("60");
+        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 60, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &first_row(rest_target_rows(window), "Rest target"),
+                "120 W"
+            )
+            .is_some()),
+            "60 percent of the FTP 200 is not shown as 120 W"
+        );
+
+        first_row(rest_duration_rows(window), "Rest duration").set_text("00:00");
+        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 60, 0)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 12:30")
+                .is_some()),
+            "a zero rest does not leave five 2:30 work parts as a 12:30 block"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 12:30")
+                .is_some()),
+            "the total time does not follow the 12:30 block"
+        );
+    });
+}
+
+#[test]
+fn each_limit_of_an_intervals_block_shows_its_message_and_writes_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        let file = only_workout_file(&workouts);
+
+        let repetitions = first_row(repetitions_rows(window), "Repetitions");
+        refused(
+            ui,
+            window,
+            &repetitions,
+            &file,
+            "0",
+            "4",
+            REPETITIONS_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &repetitions,
+            &file,
+            "100",
+            "4",
+            REPETITIONS_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &repetitions,
+            &file,
+            "abc",
+            "4",
+            REPETITIONS_MESSAGE,
+        );
+
+        let work_target = first_row(work_target_rows(window), "Work target");
+        refused(
+            ui,
+            window,
+            &work_target,
+            &file,
+            "0",
+            "100",
+            WORK_TARGET_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &work_target,
+            &file,
+            "301",
+            "100",
+            WORK_TARGET_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &work_target,
+            &file,
+            "abc",
+            "100",
+            WORK_TARGET_MESSAGE,
+        );
+
+        let work_duration = first_row(work_duration_rows(window), "Work duration");
+        refused(
+            ui,
+            window,
+            &work_duration,
+            &file,
+            "0:00",
+            "03:00",
+            WORK_DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &work_duration,
+            &file,
+            "360:01",
+            "03:00",
+            WORK_DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &work_duration,
+            &file,
+            "abc",
+            "03:00",
+            WORK_DURATION_MESSAGE,
+        );
+
+        let rest_target = first_row(rest_target_rows(window), "Rest target");
+        refused(
+            ui,
+            window,
+            &rest_target,
+            &file,
+            "0",
+            "50",
+            REST_TARGET_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &rest_target,
+            &file,
+            "301",
+            "50",
+            REST_TARGET_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &rest_target,
+            &file,
+            "abc",
+            "50",
+            REST_TARGET_MESSAGE,
+        );
+
+        let rest_duration = first_row(rest_duration_rows(window), "Rest duration");
+        refused(
+            ui,
+            window,
+            &rest_duration,
+            &file,
+            "361:00",
+            "03:00",
+            REST_DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &rest_duration,
+            &file,
+            "abc",
+            "03:00",
+            REST_DURATION_MESSAGE,
+        );
+
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        assert!(
+            find_label(window, WORK_TARGET_MESSAGE).is_none(),
+            "the rest's refusals left the work target message showing"
+        );
+    });
+}
+
+#[test]
+fn an_intervals_block_longer_than_its_limit_shows_the_block_length_message_and_writes_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        let file = only_workout_file(&workouts);
+
+        let repetitions = first_row(repetitions_rows(window), "Repetitions");
+        refused(
+            ui,
+            window,
+            &repetitions,
+            &file,
+            "99",
+            "4",
+            BLOCK_TOO_LONG_MESSAGE,
+        );
+
+        let work_duration = first_row(work_duration_rows(window), "Work duration");
+        refused(
+            ui,
+            window,
+            &work_duration,
+            &file,
+            "360:00",
+            "03:00",
+            BLOCK_TOO_LONG_MESSAGE,
+        );
+
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+    });
+}
+
+#[test]
+fn an_intervals_block_that_passes_six_hours_shows_the_message_and_writes_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        first_row(duration_rows(window), "Duration").set_text("330:00");
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 19800)]);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 19800), intervals(4, 100, 180, 50, 180)],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 5:54:00")
+                .is_some()),
+            "the steady 5:30:00 and the intervals block are not totalled as 5:54:00"
+        );
+
+        let file = only_workout_file(&workouts);
+        let repetitions = first_row(repetitions_rows(window), "Repetitions");
+        refused(ui, window, &repetitions, &file, "6", "5", SIX_HOURS_MESSAGE);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 6:00:00")
+                .is_some()),
+            "five repetitions of 6:00 do not total 6:00:00 with the 5:30:00 block"
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 19800), intervals(5, 100, 180, 50, 180)],
+        );
+    });
+}
+
+#[test]
+fn the_watts_of_an_intervals_block_follow_a_changed_ftp() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &first_row(work_target_rows(window), "Work target"),
+                "200 W"
+            )
+            .is_some()),
+            "the work target is not shown as 200 W before the FTP changes"
+        );
+
+        choose_preferences(window);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ftp_row(window).is_some()),
+            "Preferences does not show the FTP"
+        );
+        ftp_row(window)
+            .expect("Preferences has an FTP entry")
+            .set_text("250");
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &first_row(work_target_rows(window), "Work target"),
+                "250 W"
+            )
+            .is_some()),
+            "100 percent of the changed FTP 250 is not shown as 250 W beside the work target"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &first_row(rest_target_rows(window), "Rest target"),
+                "125 W"
+            )
+            .is_some()),
+            "50 percent of the changed FTP 250 is not shown as 125 W beside the rest target"
+        );
+        assert_eq!(
+            saved_block_list(&workouts),
+            Some(vec![intervals(4, 100, 180, 50, 180)]),
+            "the FTP change edited the intervals block"
+        );
+    });
+}
+
+#[test]
+fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_deleted() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[intervals(4, 100, 180, 50, 180), steady(100, 300)],
+        );
+        target_rows(window)[0].set_text("90");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[intervals(4, 100, 180, 50, 180), steady(90, 300)],
+        );
+
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                intervals(4, 100, 180, 50, 180),
+                steady(90, 300),
+                ramp(50, 100, 600),
+            ],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block up")[1]);
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                steady(90, 300),
+                intervals(4, 100, 180, 50, 180),
+                ramp(50, 100, 600),
+            ],
+        );
+        assert_eq!(
+            work_target_rows(window).len(),
+            1,
+            "the intervals block did not move below the steady block"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                steady(90, 300),
+                intervals(4, 100, 180, 50, 180),
+                intervals(4, 100, 180, 50, 180),
+                ramp(50, 100, 600),
+            ],
+        );
+        assert_eq!(
+            work_target_rows(window).len(),
+            2,
+            "the intervals block was not duplicated"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[0]);
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                intervals(4, 100, 180, 50, 180),
+                intervals(4, 100, 180, 50, 180),
+                ramp(50, 100, 600),
+            ],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[2]);
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                intervals(4, 100, 180, 50, 180),
+                intervals(4, 100, 180, 50, 180),
+            ],
+        );
+        assert_eq!(
+            work_target_rows(window).len(),
+            2,
+            "deleting the ramp removed an intervals block"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add intervals block")
+                .expect("the composer has an Add intervals block button"),
+        );
+        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("24:00"))),
+            "the library does not list the saved intervals block's 24:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(relaunched)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "4")
+                && work_target_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "100")),
+            "the reopened composer does not show the saved 4 repetitions at 100 percent"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                relaunched,
+                "Block length 24:00"
+            )
+            .is_some()),
+            "the reopened composer does not show the saved block length"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                relaunched,
+                "Total time 24:00"
+            )
+            .is_some()),
+            "the reopened composer does not show the saved intervals block's total time"
         );
     });
 }

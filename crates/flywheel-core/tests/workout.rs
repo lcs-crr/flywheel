@@ -1,8 +1,8 @@
 //! The workout model: its limits, the steady block, the watts a target resolves to, the editing rules, and the JSON file format.
 
 use flywheel_core::{
-    Block, Ftp, LimitError, Workout, WorkoutError, parse_block_duration, parse_target_percent,
-    sort_workouts, target_watts,
+    Block, Ftp, LimitError, Workout, WorkoutError, parse_block_duration, parse_repetitions,
+    parse_rest_duration, parse_target_percent, parse_work_duration, sort_workouts, target_watts,
 };
 use uuid::Uuid;
 
@@ -195,10 +195,10 @@ fn a_file_without_a_description_loads_with_an_empty_one() {
 
 #[test]
 fn an_unknown_block_kind_makes_the_file_unreadable() {
-    // Intervals are a later kind, so this release reads them as unknown.
+    // A kind this release does not know, as a later release may add one, makes the file unreadable.
     let text = format!(
-        r#"{{"version": 1, "id": "{ID}", "name": "Intervals", "description": "",
-            "blocks": [{{"kind": "intervals", "work_percent": 120, "work_secs": 60, "rest_secs": 60, "repeats": 5}}]}}"#
+        r#"{{"version": 1, "id": "{ID}", "name": "Surge", "description": "",
+            "blocks": [{{"kind": "surge", "work_percent": 120, "work_secs": 60, "rest_secs": 60, "repeats": 5}}]}}"#
     );
     assert!(matches!(
         Workout::from_json(&text),
@@ -613,6 +613,443 @@ fn duplicate_move_and_delete_work_for_a_mix_of_steady_and_ramp_blocks() {
     assert_eq!(
         workout.blocks,
         vec![ramp(50, 100, 120), steady(90, 60), steady(70, 60)]
+    );
+    assert_eq!(workout.total_secs(), 240);
+}
+
+fn intervals(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> Block {
+    Block::intervals(
+        repetitions,
+        work_percent,
+        work_secs,
+        rest_percent,
+        rest_secs,
+    )
+    .expect("a valid intervals block")
+}
+
+#[test]
+fn a_repetition_count_is_one_to_ninety_nine() {
+    assert_eq!(parse_repetitions("0"), Err(LimitError::InvalidRepetitions));
+    assert_eq!(parse_repetitions("1"), Ok(1));
+    assert_eq!(parse_repetitions(" 99 "), Ok(99));
+    assert_eq!(
+        parse_repetitions("100"),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert_eq!(
+        parse_repetitions("1.5"),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert_eq!(parse_repetitions(""), Err(LimitError::InvalidRepetitions));
+    assert_eq!(
+        parse_repetitions("99999999999999999999999999"),
+        Err(LimitError::InvalidRepetitions)
+    );
+}
+
+#[test]
+fn a_work_duration_is_one_second_to_six_hours() {
+    assert_eq!(
+        parse_work_duration("0:00"),
+        Err(LimitError::InvalidWorkDuration)
+    );
+    assert_eq!(parse_work_duration("0:01"), Ok(1));
+    assert_eq!(parse_work_duration("360:00"), Ok(21600));
+    assert_eq!(
+        parse_work_duration("360:01"),
+        Err(LimitError::InvalidWorkDuration)
+    );
+    assert_eq!(
+        parse_work_duration("3:x0"),
+        Err(LimitError::InvalidWorkDuration)
+    );
+}
+
+#[test]
+fn a_rest_duration_is_zero_seconds_to_six_hours() {
+    assert_eq!(parse_rest_duration("0:00"), Ok(0));
+    assert_eq!(parse_rest_duration("0:01"), Ok(1));
+    assert_eq!(parse_rest_duration("360:00"), Ok(21600));
+    assert_eq!(
+        parse_rest_duration("360:01"),
+        Err(LimitError::InvalidRestDuration)
+    );
+    assert_eq!(
+        parse_rest_duration(""),
+        Err(LimitError::InvalidRestDuration)
+    );
+}
+
+#[test]
+fn an_intervals_work_and_rest_target_are_one_to_three_hundred_percent() {
+    assert_eq!(
+        Block::intervals(4, 0, 180, 50, 180),
+        Err(LimitError::InvalidWorkTarget)
+    );
+    assert_eq!(
+        Block::intervals(4, 301, 180, 50, 180),
+        Err(LimitError::InvalidWorkTarget)
+    );
+    assert_eq!(
+        Block::intervals(4, 100, 180, 0, 180),
+        Err(LimitError::InvalidRestTarget)
+    );
+    assert_eq!(
+        Block::intervals(4, 100, 180, 301, 180),
+        Err(LimitError::InvalidRestTarget)
+    );
+    assert_eq!(
+        Block::intervals(4, 100, 180, 0, 0),
+        Err(LimitError::InvalidRestTarget),
+        "a rest of 0 s still needs a valid rest target"
+    );
+    assert!(Block::intervals(4, 1, 180, 300, 180).is_ok());
+    assert!(Block::intervals(4, 300, 180, 1, 0).is_ok());
+}
+
+#[test]
+fn an_intervals_block_has_one_to_ninety_nine_repetitions() {
+    assert_eq!(
+        Block::intervals(0, 100, 180, 50, 180),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert!(Block::intervals(1, 100, 180, 50, 180).is_ok());
+    assert!(Block::intervals(99, 100, 60, 50, 60).is_ok());
+    assert_eq!(
+        Block::intervals(100, 100, 60, 50, 60),
+        Err(LimitError::InvalidRepetitions)
+    );
+}
+
+#[test]
+fn an_intervals_work_part_lasts_one_second_to_six_hours() {
+    assert_eq!(
+        Block::intervals(1, 100, 0, 50, 0),
+        Err(LimitError::InvalidWorkDuration)
+    );
+    assert!(Block::intervals(1, 100, 1, 50, 0).is_ok());
+    assert!(Block::intervals(1, 100, 21600, 50, 0).is_ok());
+    assert_eq!(
+        Block::intervals(1, 100, 21601, 50, 0),
+        Err(LimitError::InvalidWorkDuration)
+    );
+}
+
+#[test]
+fn an_intervals_rest_part_lasts_zero_seconds_to_six_hours() {
+    assert!(Block::intervals(4, 100, 180, 50, 0).is_ok());
+    assert!(Block::intervals(1, 100, 1, 50, 21599).is_ok());
+    assert_eq!(
+        Block::intervals(1, 100, 1, 50, 21600),
+        Err(LimitError::BlockTooLong),
+        "one second of work and six hours of rest is past the block limit"
+    );
+    assert_eq!(
+        Block::intervals(1, 100, 1, 50, 21601),
+        Err(LimitError::InvalidRestDuration)
+    );
+}
+
+#[test]
+fn the_block_lasts_repetitions_times_work_plus_rest_including_the_last_rest() {
+    assert_eq!(intervals(4, 100, 180, 50, 180).duration_secs(), 1440);
+    assert_eq!(intervals(3, 100, 60, 50, 30).duration_secs(), 270);
+    assert_eq!(intervals(99, 100, 60, 50, 60).duration_secs(), 11880);
+}
+
+#[test]
+fn zero_second_rests_make_the_block_the_repetitions_times_the_work() {
+    assert_eq!(intervals(6, 100, 30, 50, 0).duration_secs(), 180);
+}
+
+#[test]
+fn the_block_length_is_at_most_six_hours() {
+    assert_eq!(intervals(1, 100, 21600, 50, 0).duration_secs(), 21600);
+    assert!(Block::intervals(2, 100, 10800, 50, 0).is_ok());
+    assert_eq!(
+        Block::intervals(1, 100, 21599, 50, 2),
+        Err(LimitError::BlockTooLong)
+    );
+    assert_eq!(
+        Block::intervals(3, 100, 7200, 50, 1),
+        Err(LimitError::BlockTooLong)
+    );
+    assert_eq!(
+        Block::intervals(99, 300, 21600, 300, 21600),
+        Err(LimitError::BlockTooLong)
+    );
+}
+
+#[test]
+fn the_largest_intervals_inputs_neither_overflow_nor_panic() {
+    assert_eq!(
+        Block::intervals(u32::MAX, u32::MAX, u32::MAX, u32::MAX, u32::MAX),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert_eq!(
+        Block::intervals(99, u32::MAX, u32::MAX, u32::MAX, u32::MAX),
+        Err(LimitError::InvalidWorkTarget)
+    );
+    let hand_built = Block::Intervals {
+        repetitions: u32::MAX,
+        work_percent: u32::MAX,
+        work_secs: u32::MAX,
+        rest_percent: u32::MAX,
+        rest_secs: u32::MAX,
+    };
+    assert_eq!(hand_built.duration_secs(), u32::MAX);
+    let workout = Workout {
+        blocks: vec![hand_built],
+        ..workout("Hand built")
+    };
+    assert_eq!(workout.total_secs(), u64::from(u32::MAX));
+    assert_eq!(workout.validate(), Err(LimitError::InvalidRepetitions));
+}
+
+#[test]
+fn the_json_tags_an_intervals_block_with_its_kind_and_its_five_fields() {
+    let mut workout = workout("Intervals");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    let value: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the JSON parses");
+    assert_eq!(
+        value["blocks"][0],
+        serde_json::json!({
+            "kind": "intervals",
+            "repetitions": 4,
+            "work_percent": 100,
+            "work_secs": 180,
+            "rest_percent": 50,
+            "rest_secs": 180
+        })
+    );
+}
+
+#[test]
+fn a_workout_with_intervals_survives_a_json_round_trip_beside_other_kinds() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 0))
+        .expect("fits");
+    workout.add_block(ramp(100, 50, 300)).expect("fits");
+    let loaded = Workout::from_json(&workout.to_json()).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+}
+
+#[test]
+fn intervals_out_of_limits_in_a_file_make_it_unreadable() {
+    let file = |block: &str| {
+        format!(
+            r#"{{"version": 1, "id": "{ID}", "name": "Bad", "description": "", "blocks": [{block}]}}"#
+        )
+    };
+    let cases = [
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 0, "work_percent": 100, "work_secs": 180, "rest_percent": 50, "rest_secs": 180}"#,
+            ),
+            LimitError::InvalidRepetitions,
+        ),
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 4, "work_percent": 0, "work_secs": 180, "rest_percent": 50, "rest_secs": 180}"#,
+            ),
+            LimitError::InvalidWorkTarget,
+        ),
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 4, "work_percent": 100, "work_secs": 180, "rest_percent": 301, "rest_secs": 180}"#,
+            ),
+            LimitError::InvalidRestTarget,
+        ),
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 4, "work_percent": 100, "work_secs": 0, "rest_percent": 50, "rest_secs": 180}"#,
+            ),
+            LimitError::InvalidWorkDuration,
+        ),
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 4, "work_percent": 100, "work_secs": 180, "rest_percent": 50, "rest_secs": 21601}"#,
+            ),
+            LimitError::InvalidRestDuration,
+        ),
+        (
+            file(
+                r#"{"kind": "intervals", "repetitions": 99, "work_percent": 300, "work_secs": 21600, "rest_percent": 300, "rest_secs": 21600}"#,
+            ),
+            LimitError::BlockTooLong,
+        ),
+    ];
+    for (text, cause) in cases {
+        assert!(
+            matches!(Workout::from_json(&text), Err(WorkoutError::Invalid(found)) if found == cause),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn each_intervals_setter_changes_only_its_field() {
+    let mut workout = workout("Intervals");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    workout.set_repetitions(0, 5).expect("fits");
+    assert_eq!(workout.blocks[0], intervals(5, 100, 180, 50, 180));
+    workout.set_work_target(0, 120).expect("fits");
+    assert_eq!(workout.blocks[0], intervals(5, 120, 180, 50, 180));
+    workout.set_work_duration(0, 60).expect("fits");
+    assert_eq!(workout.blocks[0], intervals(5, 120, 60, 50, 180));
+    workout.set_rest_target(0, 40).expect("fits");
+    assert_eq!(workout.blocks[0], intervals(5, 120, 60, 40, 180));
+    workout
+        .set_rest_duration(0, 0)
+        .expect("a zero rest is accepted");
+    assert_eq!(workout.blocks[0], intervals(5, 120, 60, 40, 0));
+    assert_eq!(workout.total_secs(), 300);
+}
+
+#[test]
+fn a_refused_intervals_edit_changes_nothing() {
+    let mut workout = workout("Intervals");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    let before = workout.blocks.clone();
+    assert_eq!(
+        workout.set_repetitions(0, 100),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert_eq!(
+        workout.set_work_target(0, 0),
+        Err(LimitError::InvalidWorkTarget)
+    );
+    assert_eq!(
+        workout.set_rest_target(0, 301),
+        Err(LimitError::InvalidRestTarget)
+    );
+    assert_eq!(
+        workout.set_work_duration(0, 0),
+        Err(LimitError::InvalidWorkDuration)
+    );
+    assert_eq!(
+        workout.set_rest_duration(0, 21601),
+        Err(LimitError::InvalidRestDuration)
+    );
+    assert_eq!(
+        workout.set_repetitions(0, 99),
+        Err(LimitError::BlockTooLong),
+        "99 repetitions of six minutes is past the block limit"
+    );
+    assert_eq!(
+        workout.set_work_duration(0, 21600),
+        Err(LimitError::BlockTooLong)
+    );
+    assert_eq!(workout.blocks, before);
+}
+
+#[test]
+fn an_intervals_edit_that_takes_the_workout_past_six_hours_changes_nothing() {
+    let mut workout = workout("Long");
+    workout.add_block(steady(100, 19800)).expect("fits");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    assert_eq!(workout.total_secs(), 21240);
+    assert_eq!(
+        workout.set_repetitions(1, 6),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.blocks[1], intervals(4, 100, 180, 50, 180));
+    assert!(workout.set_repetitions(1, 5).is_ok());
+    assert_eq!(workout.total_secs(), 21600);
+}
+
+#[test]
+fn an_intervals_block_that_takes_the_workout_past_six_hours_is_refused() {
+    let mut workout = workout("Long");
+    workout.add_block(steady(100, 19800)).expect("fits");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    assert_eq!(
+        workout.add_block(intervals(4, 100, 180, 50, 180)),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.duplicate_block(1), Err(LimitError::WorkoutTooLong));
+    assert_eq!(workout.blocks.len(), 2);
+}
+
+#[test]
+fn set_duration_leaves_an_intervals_block_alone_and_is_not_a_workout_check() {
+    let mut workout = workout("Long");
+    workout.add_block(steady(100, 19800)).expect("fits");
+    workout
+        .add_block(intervals(4, 100, 180, 50, 180))
+        .expect("fits");
+    assert_eq!(workout.set_duration(1, 21600), Ok(()));
+    assert_eq!(workout.set_duration(1, 600), Ok(()));
+    assert_eq!(workout.blocks[1], intervals(4, 100, 180, 50, 180));
+    assert_eq!(workout.set_duration(1, 0), Err(LimitError::InvalidDuration));
+}
+
+#[test]
+fn duplicate_move_and_delete_work_for_a_mix_of_all_three_kinds() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(90, 60)).expect("fits");
+    workout
+        .add_block(intervals(2, 100, 30, 50, 0))
+        .expect("fits");
+    workout.add_block(ramp(50, 100, 120)).expect("fits");
+    workout.duplicate_block(1).expect("fits");
+    assert_eq!(
+        workout.blocks,
+        vec![
+            steady(90, 60),
+            intervals(2, 100, 30, 50, 0),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    workout.move_block_down(0);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            intervals(2, 100, 30, 50, 0),
+            steady(90, 60),
+            intervals(2, 100, 30, 50, 0),
+            ramp(50, 100, 120)
+        ]
+    );
+    workout.move_block_up(3);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            intervals(2, 100, 30, 50, 0),
+            steady(90, 60),
+            ramp(50, 100, 120),
+            intervals(2, 100, 30, 50, 0)
+        ]
+    );
+    workout.delete_block(0);
+    assert_eq!(
+        workout.blocks,
+        vec![
+            steady(90, 60),
+            ramp(50, 100, 120),
+            intervals(2, 100, 30, 50, 0)
+        ]
     );
     assert_eq!(workout.total_secs(), 240);
 }

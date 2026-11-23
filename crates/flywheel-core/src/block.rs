@@ -4,10 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::Ftp;
 use crate::limits::{
-    LimitError, check_block_secs, check_end_percent, check_start_percent, check_target_percent,
+    BLOCK_SECS_MAX, LimitError, check_block_secs, check_end_percent, check_repetitions,
+    check_rest_percent, check_rest_secs, check_start_percent, check_target_percent,
+    check_work_percent, check_work_secs,
 };
 
-/// One block of a workout, with a fixed duration. A steady block holds one target. A ramp block moves linearly from its start target to its end target. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
+/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
@@ -21,6 +23,14 @@ pub enum Block {
         start_percent: u32,
         end_percent: u32,
         duration_secs: u32,
+    },
+    /// Repeat `repetitions` times a work part of `work_secs` seconds at `work_percent` of FTP and a rest part of `rest_secs` seconds (zero allowed) at `rest_percent`. The rest follows every repetition, the last one too, so the block lasts `repetitions` times `work_secs` plus `rest_secs`.
+    Intervals {
+        repetitions: u32,
+        work_percent: u32,
+        work_secs: u32,
+        rest_percent: u32,
+        rest_secs: u32,
     },
 }
 
@@ -51,11 +61,35 @@ impl Block {
         })
     }
 
+    /// An intervals block, checked against the limits of its repetitions, of each part's target and duration, and of the length of the whole block.
+    pub fn intervals(
+        repetitions: u32,
+        work_percent: u32,
+        work_secs: u32,
+        rest_percent: u32,
+        rest_secs: u32,
+    ) -> Result<Self, LimitError> {
+        check_intervals(
+            repetitions,
+            work_percent,
+            work_secs,
+            rest_percent,
+            rest_secs,
+        )?;
+        Ok(Self::Intervals {
+            repetitions,
+            work_percent,
+            work_secs,
+            rest_percent,
+            rest_secs,
+        })
+    }
+
     /// The target of a steady block, as a whole percent of FTP, or None for any other kind.
     pub fn steady_target(self) -> Option<u32> {
         match self {
             Self::Steady { target_percent, .. } => Some(target_percent),
-            Self::Ramp { .. } => None,
+            Self::Ramp { .. } | Self::Intervals { .. } => None,
         }
     }
 
@@ -67,25 +101,26 @@ impl Block {
                 end_percent,
                 ..
             } => Some((start_percent, end_percent)),
-            Self::Steady { .. } => None,
+            Self::Steady { .. } | Self::Intervals { .. } => None,
         }
     }
 
-    /// The duration in seconds, for every kind.
+    /// The duration in seconds, for every kind. An intervals block lasts its repetitions times its work and rest. A block read from a file can hold values that make that longer than a u32, so the length saturates at the largest u32 instead of overflowing.
     pub fn duration_secs(self) -> u32 {
         match self {
             Self::Steady { duration_secs, .. } | Self::Ramp { duration_secs, .. } => duration_secs,
+            Self::Intervals {
+                repetitions,
+                work_secs,
+                rest_secs,
+                ..
+            } => {
+                u32::try_from(intervals_secs(repetitions, work_secs, rest_secs)).unwrap_or(u32::MAX)
+            }
         }
     }
 
-    /// The duration in seconds, to be changed in place. It is private so that only the workout changes a duration, and only after the limits of the workout are checked.
-    pub(crate) fn duration_secs_mut(&mut self) -> &mut u32 {
-        match self {
-            Self::Steady { duration_secs, .. } | Self::Ramp { duration_secs, .. } => duration_secs,
-        }
-    }
-
-    /// Checks the limits of a block that was not made by `steady` or `ramp`, such as one read from a file.
+    /// Checks the limits of a block that was not made by a constructor, such as one read from a file. An intervals block is checked by the same rules as its constructor.
     pub(crate) fn check(self) -> Result<(), LimitError> {
         match self {
             Self::Steady {
@@ -104,8 +139,45 @@ impl Block {
                 check_end_percent(end_percent)?;
                 check_block_secs(duration_secs)
             }
+            Self::Intervals {
+                repetitions,
+                work_percent,
+                work_secs,
+                rest_percent,
+                rest_secs,
+            } => check_intervals(
+                repetitions,
+                work_percent,
+                work_secs,
+                rest_percent,
+                rest_secs,
+            ),
         }
     }
+}
+
+/// Checks the fields of an intervals block: each field's range first, then the length of the whole block. The constructor and `check` share it, so a block made in code and one read from a file are held to the same limits.
+fn check_intervals(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> Result<(), LimitError> {
+    check_repetitions(repetitions)?;
+    check_work_percent(work_percent)?;
+    check_work_secs(work_secs)?;
+    check_rest_percent(rest_percent)?;
+    check_rest_secs(rest_secs)?;
+    if intervals_secs(repetitions, work_secs, rest_secs) > u64::from(BLOCK_SECS_MAX) {
+        return Err(LimitError::BlockTooLong);
+    }
+    Ok(())
+}
+
+/// The length of an intervals block in seconds, as a u64. The sum of the parts cannot overflow, and the product saturates, so any u32 inputs are safe.
+fn intervals_secs(repetitions: u32, work_secs: u32, rest_secs: u32) -> u64 {
+    u64::from(repetitions).saturating_mul(u64::from(work_secs) + u64::from(rest_secs))
 }
 
 /// The watts a target percent resolves to for an FTP, rounded half up to a whole watt. Targets are stored as percent, so this is worked out only when it is shown or ridden.

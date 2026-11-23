@@ -6,8 +6,9 @@ use uuid::Uuid;
 
 use crate::block::Block;
 use crate::limits::{
-    LimitError, check_block_secs, check_end_percent, check_start_percent, check_target_percent,
-    check_workout_secs, checked_name,
+    LimitError, check_block_secs, check_end_percent, check_repetitions, check_rest_percent,
+    check_rest_secs, check_start_percent, check_target_percent, check_work_percent,
+    check_work_secs, check_workout_secs, checked_name,
 };
 
 /// The file format version this release writes, and the newest it reads.
@@ -50,6 +51,16 @@ struct FileFormat {
     #[serde(default)]
     description: String,
     blocks: Vec<Block>,
+}
+
+/// The five fields of an intervals block, copied out so that some of them can change and the block be built again.
+#[derive(Clone, Copy)]
+struct IntervalsParts {
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
 }
 
 impl Workout {
@@ -168,16 +179,114 @@ impl Workout {
         Ok(())
     }
 
-    /// Sets the duration of the block at `index` in seconds, keeping its targets, for every kind. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged.
+    /// Sets the repetitions of the intervals block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
+    pub fn set_repetitions(&mut self, index: usize, repetitions: u32) -> Result<(), LimitError> {
+        check_repetitions(repetitions)?;
+        self.replace_intervals(index, |parts| IntervalsParts {
+            repetitions,
+            ..parts
+        })
+    }
+
+    /// Sets the work target of the intervals block at `index`, keeping its other fields. A target outside 1 to 300 percent is refused whatever the block at `index` is. A block of another kind is left alone.
+    pub fn set_work_target(&mut self, index: usize, work_percent: u32) -> Result<(), LimitError> {
+        check_work_percent(work_percent)?;
+        self.replace_intervals(index, |parts| IntervalsParts {
+            work_percent,
+            ..parts
+        })
+    }
+
+    /// Sets the work duration of the intervals block at `index` in seconds, keeping its other fields. A duration outside one second to six hours is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged.
+    pub fn set_work_duration(&mut self, index: usize, work_secs: u32) -> Result<(), LimitError> {
+        check_work_secs(work_secs)?;
+        self.replace_intervals(index, |parts| IntervalsParts { work_secs, ..parts })
+    }
+
+    /// Sets the rest target of the intervals block at `index`, keeping its other fields. A target outside 1 to 300 percent is refused whatever the block at `index` is. A block of another kind is left alone.
+    pub fn set_rest_target(&mut self, index: usize, rest_percent: u32) -> Result<(), LimitError> {
+        check_rest_percent(rest_percent)?;
+        self.replace_intervals(index, |parts| IntervalsParts {
+            rest_percent,
+            ..parts
+        })
+    }
+
+    /// Sets the rest duration of the intervals block at `index` in seconds, keeping its other fields. Zero is allowed. A duration over six hours is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged.
+    pub fn set_rest_duration(&mut self, index: usize, rest_secs: u32) -> Result<(), LimitError> {
+        check_rest_secs(rest_secs)?;
+        self.replace_intervals(index, |parts| IntervalsParts { rest_secs, ..parts })
+    }
+
+    /// Sets the duration of the steady or ramp block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
-        let Some(old) = self.blocks.get(index).map(|block| block.duration_secs()) else {
+        let Some(&old) = self.blocks.get(index) else {
             return Ok(());
         };
-        let total = self.total_secs() - u64::from(old) + u64::from(duration_secs);
+        let resized = match old {
+            Block::Steady { target_percent, .. } => Block::Steady {
+                target_percent,
+                duration_secs,
+            },
+            Block::Ramp {
+                start_percent,
+                end_percent,
+                ..
+            } => Block::Ramp {
+                start_percent,
+                end_percent,
+                duration_secs,
+            },
+            // An intervals block lasts as long as its parts, so its length is set through them.
+            Block::Intervals { .. } => return Ok(()),
+        };
+        let total = self.total_secs() - u64::from(old.duration_secs()) + u64::from(duration_secs);
         check_workout_secs(total)?;
-        if let Some(block) = self.blocks.get_mut(index) {
-            *block.duration_secs_mut() = duration_secs;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = resized;
+        }
+        Ok(())
+    }
+
+    /// Rebuilds the intervals block at `index` with some of its fields changed by `change`. The new block is checked as a whole, and the workout total with it, before anything is written. A missing block, or one of another kind, is left alone.
+    fn replace_intervals(
+        &mut self,
+        index: usize,
+        change: impl FnOnce(IntervalsParts) -> IntervalsParts,
+    ) -> Result<(), LimitError> {
+        let Some(&old) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        let Block::Intervals {
+            repetitions,
+            work_percent,
+            work_secs,
+            rest_percent,
+            rest_secs,
+        } = old
+        else {
+            return Ok(());
+        };
+        let parts = change(IntervalsParts {
+            repetitions,
+            work_percent,
+            work_secs,
+            rest_percent,
+            rest_secs,
+        });
+        let block = Block::intervals(
+            parts.repetitions,
+            parts.work_percent,
+            parts.work_secs,
+            parts.rest_percent,
+            parts.rest_secs,
+        )?;
+        let total =
+            self.total_secs() - u64::from(old.duration_secs()) + u64::from(block.duration_secs());
+        check_workout_secs(total)?;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = block;
         }
         Ok(())
     }
