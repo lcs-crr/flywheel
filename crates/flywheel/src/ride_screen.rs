@@ -64,6 +64,7 @@ pub struct RideScreen {
     lost_message: gtk::Label,
     countdown: gtk::Label,
     block: gtk::Label,
+    part: gtk::Label,
     target: gtk::Label,
     time_left: gtk::Label,
     elapsed: gtk::Label,
@@ -118,11 +119,13 @@ impl SimpleComponent for RideScreen {
         let countdown_page = column(&[countdown.upcast_ref()]);
 
         let block = heading("");
+        let part = detail("");
         let target = detail("");
         let time_left = detail("");
         let elapsed = detail("");
         let riding_page = column(&[
             block.upcast_ref(),
+            part.upcast_ref(),
             target.upcast_ref(),
             time_left.upcast_ref(),
             elapsed.upcast_ref(),
@@ -198,6 +201,7 @@ impl SimpleComponent for RideScreen {
             lost_message,
             countdown,
             block,
+            part,
             target,
             time_left,
             elapsed,
@@ -267,6 +271,13 @@ impl RideScreen {
                         index + 1,
                         ride.plan().blocks().len()
                     ));
+                    match ride.part_label() {
+                        Some(label) => {
+                            self.part.set_label(&label.to_string());
+                            self.part.set_visible(true);
+                        }
+                        None => self.part.set_visible(false),
+                    }
                     self.target.set_label(&format!(
                         "Target {}% ({} W)",
                         ride.target_percent().unwrap_or(0),

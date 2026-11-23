@@ -293,15 +293,15 @@ fn click_row(window: &impl IsA<gtk::Widget>, title: &str) {
     adw::prelude::ActionRowExt::activate(&row);
 }
 
-/// Starts the ride of the workout from the library, with the trainer connected.
-fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+/// Starts the ride of the workout called `name` from the library, with the trainer connected.
+fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend, name: &str) {
     connect_trainer(ui, window, backend);
     assert!(
-        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, WORKOUT)
+        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, name)
             .is_some_and(|button| button.is_sensitive())),
         "Ride is not enabled"
     );
-    click(&library_ride_button(window, WORKOUT).expect("the Ride button"));
+    click(&library_ride_button(window, name).expect("the Ride button"));
     wait_for_label(ui, window, "Starting in 5");
 }
 
@@ -314,7 +314,7 @@ fn the_countdown_counts_down_and_the_trainer_starts_before_the_first_block() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         wait_for_commands(ui, &backend, &[Command::Start]);
         wait_for_targets(ui, &backend, &[]);
 
@@ -336,7 +336,7 @@ fn two_blocks_send_their_targets_in_order_and_the_trainer_stops_at_the_end() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_targets(ui, &backend, &[100]);
         wait_for_label(ui, &window, "Target 50% (100 W)");
@@ -381,7 +381,7 @@ fn pause_freezes_the_ride_and_resume_sends_the_block_target_again() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         advance(ui, &clock, secs(15));
         wait_for_label(ui, &window, "Elapsed 0:10");
 
@@ -413,7 +413,7 @@ fn stop_stops_the_trainer_and_returns_to_the_library_without_the_complete_screen
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         advance(ui, &clock, secs(10));
         wait_for_targets(ui, &backend, &[100]);
 
@@ -440,7 +440,7 @@ fn popping_the_ride_page_by_the_back_button_sends_stop() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         let navigation = descendants(&window)
             .into_iter()
             .filter_map(|widget| widget.downcast::<adw::NavigationView>().ok())
@@ -466,7 +466,7 @@ fn closing_the_window_during_a_ride_stops_the_trainer() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         advance(ui, &clock, secs(10));
         wait_for_targets(ui, &backend, &[100]);
 
@@ -503,7 +503,7 @@ fn a_lost_trainer_pauses_the_ride_and_says_so() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend);
+        start_ride(ui, &window, &backend, WORKOUT);
         advance(ui, &clock, secs(15));
         wait_for_label(ui, &window, "Elapsed 0:10");
 
@@ -523,13 +523,10 @@ fn a_lost_trainer_pauses_the_ride_and_says_so() {
 }
 
 #[test]
-fn a_ramp_block_gives_the_not_rideable_reason_on_the_ride_button() {
+fn a_ramp_workout_has_an_enabled_ride_button_once_a_trainer_connects() {
     run(|ui| {
-        let mut ramped = workout(2, "Ramp ride", &[(50, 60)]);
-        ramped
-            .add_block(Block::ramp(50, 100, 60).expect("a valid ramp"))
-            .expect("room for the block");
-        let folder = folder_with_workout(&ramped);
+        let ramp = Block::ramp(50, 100, 60).expect("a valid ramp");
+        let folder = folder_with_workout(&workout_with("Ramp ride", ramp));
         let backend = backend();
         let clock = Arc::new(ManualClock::default());
         let controller = launch(ui, &folder, &backend, &clock);
@@ -538,14 +535,163 @@ fn a_ramp_block_gives_the_not_rideable_reason_on_the_ride_button() {
         connect_trainer(ui, &window, &backend);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, "Ramp ride")
-                .is_some()),
-            "the library does not list the ramp workout with a Ride button"
+                .is_some_and(|button| button.is_sensitive())),
+            "Ride is not enabled for a workout with a ramp"
         );
-        let ride = library_ride_button(&window, "Ramp ride").expect("the Ride button");
+    });
+}
+
+#[test]
+fn an_intervals_workout_has_an_enabled_ride_button_once_a_trainer_connects() {
+    run(|ui| {
+        let intervals = Block::intervals(3, 120, 30, 50, 60).expect("a valid intervals block");
+        let folder = folder_with_workout(&workout_with("Intervals ride", intervals));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        connect_trainer(ui, &window, &backend);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(
+                &window,
+                "Intervals ride"
+            )
+            .is_some_and(|button| button.is_sensitive())),
+            "Ride is not enabled for a workout with intervals"
+        );
+    });
+}
+
+#[test]
+fn a_ramp_block_sends_a_target_each_second_and_ends_on_its_end_level() {
+    run(|ui| {
+        let ramp = Block::ramp(50, 100, 4).expect("a valid ramp");
+        let folder = folder_with_workout(&workout_with("Ramp ride", ramp));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Ramp ride");
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        wait_for_label(ui, &window, "Target 50% (100 W)");
+        assert!(!shows_a_part_label(&window), "a ramp shows a part label");
+
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 125]);
+        wait_for_label(ui, &window, "Target 63% (125 W)");
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 125, 150]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 125, 150, 175]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 125, 150, 175, 200]);
+
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn intervals_show_each_work_and_rest_part_and_send_its_target() {
+    run(|ui| {
+        let intervals = Block::intervals(2, 100, 10, 50, 5).expect("a valid intervals block");
+        let folder = folder_with_workout(&workout_with("Intervals ride", intervals));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Intervals ride");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Work 1 of 2");
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        wait_for_targets(ui, &backend, &[200]);
+
+        advance(ui, &clock, secs(10));
+        wait_for_label(ui, &window, "Rest 1 of 2");
+        wait_for_label(ui, &window, "Target 50% (100 W)");
+        wait_for_targets(ui, &backend, &[200, 100]);
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Work 2 of 2");
+        wait_for_targets(ui, &backend, &[200, 100, 200]);
+
+        advance(ui, &clock, secs(10));
+        wait_for_label(ui, &window, "Rest 2 of 2");
+        wait_for_targets(ui, &backend, &[200, 100, 200, 100]);
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn a_free_ride_block_gives_the_not_rideable_reason_on_the_ride_button() {
+    run(|ui| {
+        let free = Block::free_ride(600).expect("a valid free ride");
+        let folder = folder_with_workout(&workout_with("Free ride", free));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        connect_trainer(ui, &window, &backend);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, "Free ride")
+                .is_some()),
+            "the library does not list the free-ride workout with a Ride button"
+        );
+        let ride = library_ride_button(&window, "Free ride").expect("the Ride button");
         assert!(
             !ride.is_sensitive(),
-            "Ride is enabled for a workout with a ramp"
+            "Ride is enabled for a workout with a free-ride block"
         );
         assert_eq!(ride.tooltip_text().as_deref(), Some(NOT_RIDEABLE));
     });
+}
+
+#[test]
+fn a_zero_second_rest_is_neither_shown_nor_sent() {
+    run(|ui| {
+        let sprints = Block::intervals(2, 100, 5, 50, 0).expect("a valid intervals block");
+        let folder = folder_with_workout(&workout_with("Sprints", sprints));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Sprints");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Work 1 of 2");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Work 2 of 2");
+        wait_for_targets(ui, &backend, &[200, 200]);
+        assert!(!shows(&window, "Rest 1 of 2"), "a 0 s rest is shown");
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+/// A workout called `name` with the one block `block`.
+fn workout_with(name: &str, block: Block) -> Workout {
+    let mut saved = workout(5, name, &[]);
+    saved.add_block(block).expect("room for the block");
+    saved
+}
+
+/// Whether a part label, "Work n of m" or "Rest n of m", is shown.
+fn shows_a_part_label(window: &impl IsA<gtk::Widget>) -> bool {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .any(|label| {
+            label.is_mapped()
+                && (label.text().starts_with("Work ") || label.text().starts_with("Rest "))
+        })
 }

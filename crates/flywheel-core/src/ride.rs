@@ -1,17 +1,73 @@
 //! The ride: the plan a workout becomes, and the state machine that runs it. Time comes in as steps (`advance`), and each step returns the trainer commands it causes, so the machine is tested without a clock or a trainer.
 
+use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, Workout, target_watts};
+use crate::{Block, Ftp, Workout};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
 
-/// One block of a plan: its target as a percent of FTP, and how long it lasts.
+/// Which part of an intervals block a part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlannedBlock {
-    pub target_percent: u32,
+pub enum IntervalPart {
+    /// The work part of a repetition.
+    Work,
+    /// The rest part of a repetition.
+    Rest,
+}
+
+/// The label of a part of an intervals block: whether it is work or rest, and which repetition of how many it belongs to. Repetitions count from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PartLabel {
+    pub part: IntervalPart,
+    pub repetition: u32,
+    pub repetitions: u32,
+}
+
+impl fmt::Display for PartLabel {
+    /// Writes the label as the rider reads it, such as "Work 2 of 4".
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self.part {
+            IntervalPart::Work => "Work",
+            IntervalPart::Rest => "Rest",
+        };
+        write!(f, "{name} {} of {}", self.repetition, self.repetitions)
+    }
+}
+
+/// How the target of a part is set: at one percent of FTP for the whole part, or moving in a straight line from a start percent to an end percent over it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartTarget {
+    Hold(u32),
+    Ramp { start: u32, end: u32 },
+}
+
+/// One part of a planned block: a span of the ride with its target, how long it lasts, and the label of an intervals part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlannedPart {
+    pub target: PartTarget,
     pub duration: Duration,
+    pub label: Option<PartLabel>,
+}
+
+/// One block of a plan: its parts in the order they are ridden, and the time they take together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlannedBlock {
+    pub duration: Duration,
+    parts: Vec<PlannedPart>,
+}
+
+impl PlannedBlock {
+    fn new(parts: Vec<PlannedPart>) -> Self {
+        let duration = parts.iter().map(|part| part.duration).sum();
+        Self { duration, parts }
+    }
+
+    /// The parts of the block, in the order they are ridden.
+    pub fn parts(&self) -> &[PlannedPart] {
+        &self.parts
+    }
 }
 
 /// The blocks of a workout, in the order they are ridden.
@@ -30,6 +86,21 @@ impl Plan {
     pub fn total(&self) -> Duration {
         self.blocks.iter().map(|block| block.duration).sum()
     }
+
+    fn part(&self, block: usize, part: usize) -> &PlannedPart {
+        &self.blocks[block].parts[part]
+    }
+
+    /// The part that follows the one at `block` and `part`, or None when that one is the last.
+    fn next_part(&self, block: usize, part: usize) -> Option<(usize, usize)> {
+        if part + 1 < self.blocks[block].parts.len() {
+            Some((block, part + 1))
+        } else if block + 1 < self.blocks.len() {
+            Some((block + 1, 0))
+        } else {
+            None
+        }
+    }
 }
 
 /// Why a workout cannot be ridden.
@@ -41,7 +112,7 @@ pub enum PlanError {
     Unsupported,
 }
 
-/// The plan of a workout: its blocks as the ride runs them. Only steady blocks can be ridden so far.
+/// The plan of a workout: its blocks as the ride runs them. A steady block is one part at its target, a ramp block is one part that moves from its start to its end, and an intervals block is a work part and a rest part for each repetition. A free-ride block has no plan yet, so a workout with one is refused as unsupported.
 pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
     if workout.blocks.is_empty() {
         return Err(PlanError::Empty);
@@ -53,14 +124,75 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
             Block::Steady {
                 target_percent,
                 duration_secs,
-            } => Ok(PlannedBlock {
-                target_percent,
-                duration: Duration::from_secs(u64::from(duration_secs)),
-            }),
-            _ => Err(PlanError::Unsupported),
+            } => Ok(PlannedBlock::new(vec![PlannedPart {
+                target: PartTarget::Hold(target_percent),
+                duration: secs(duration_secs),
+                label: None,
+            }])),
+            Block::Ramp {
+                start_percent,
+                end_percent,
+                duration_secs,
+            } => Ok(PlannedBlock::new(vec![PlannedPart {
+                target: PartTarget::Ramp {
+                    start: start_percent,
+                    end: end_percent,
+                },
+                duration: secs(duration_secs),
+                label: None,
+            }])),
+            Block::Intervals {
+                repetitions,
+                work_percent,
+                work_secs,
+                rest_percent,
+                rest_secs,
+            } => Ok(intervals_block(
+                repetitions,
+                work_percent,
+                work_secs,
+                rest_percent,
+                rest_secs,
+            )),
+            Block::FreeRide { .. } => Err(PlanError::Unsupported),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Plan { blocks })
+}
+
+fn secs(count: u32) -> Duration {
+    Duration::from_secs(u64::from(count))
+}
+
+/// The parts of an intervals block: each repetition is a work part and then a rest part, so the last repetition ends with its rest too. A rest of 0 s is left out.
+fn intervals_block(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> PlannedBlock {
+    let mut parts = Vec::new();
+    for repetition in 1..=repetitions {
+        let label = |part: IntervalPart| PartLabel {
+            part,
+            repetition,
+            repetitions,
+        };
+        parts.push(PlannedPart {
+            target: PartTarget::Hold(work_percent),
+            duration: secs(work_secs),
+            label: Some(label(IntervalPart::Work)),
+        });
+        if rest_secs > 0 {
+            parts.push(PlannedPart {
+                target: PartTarget::Hold(rest_percent),
+                duration: secs(rest_secs),
+                label: Some(label(IntervalPart::Rest)),
+            });
+        }
+    }
+    PlannedBlock::new(parts)
 }
 
 /// What the trainer must be told. `Start` and `Resume` both start the trainer; `Pause` pauses it, and `Stop` ends the ride.
@@ -84,11 +216,17 @@ pub enum RideState {
     Stopped,
 }
 
-/// Where a running or paused ride is within its countdown or its blocks.
+/// Where a running or paused ride is within its countdown or its parts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
-    Countdown { elapsed: Duration },
-    Riding { block: usize, into_block: Duration },
+    Countdown {
+        elapsed: Duration,
+    },
+    Riding {
+        block: usize,
+        part: usize,
+        into_part: Duration,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +236,13 @@ enum Phase {
     Paused(Stage),
     Complete,
     Stopped,
+}
+
+/// The target at one instant: the whole watts the trainer is asked for, and the whole percent the rider sees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Resolved {
+    watts: u32,
+    percent: u32,
 }
 
 /// A ride through a plan at an FTP. Its clock only moves when `advance` is called, and does not move while paused.
@@ -125,7 +270,7 @@ impl Ride {
         &self.plan
     }
 
-    /// Starts the countdown. The trainer is started now, and the first block sets its target when the countdown ends.
+    /// Starts the countdown. The trainer is started now, and the first part sets its target when the countdown ends.
     pub fn start(&mut self) -> Vec<RideCommand> {
         if self.phase != Phase::Ready {
             return Vec::new();
@@ -136,14 +281,14 @@ impl Ride {
         vec![RideCommand::Start]
     }
 
-    /// Moves the clock on by `by`, through the countdown and any blocks it reaches.
+    /// Moves the clock on by `by`, through the countdown and any parts it reaches.
     pub fn advance(&mut self, by: Duration) -> Vec<RideCommand> {
         let mut commands = Vec::new();
         let Phase::Running(stage) = self.phase else {
             return commands;
         };
         let mut left = by;
-        let (mut block, mut into_block) = match stage {
+        let (mut block, mut part, mut into_part) = match stage {
             Stage::Countdown { elapsed } => {
                 let to_go = COUNTDOWN - elapsed;
                 if left < to_go {
@@ -153,31 +298,49 @@ impl Ride {
                     return commands;
                 }
                 left -= to_go;
-                commands.push(self.target(0));
-                (0, Duration::ZERO)
+                commands.push(self.command(0, 0, Duration::ZERO));
+                (0, 0, Duration::ZERO)
             }
-            Stage::Riding { block, into_block } => (block, into_block),
+            Stage::Riding {
+                block,
+                part,
+                into_part,
+            } => (block, part, into_part),
         };
         loop {
-            let to_end = self.plan.blocks[block].duration - into_block;
-            if left < to_end {
+            let current = *self.plan.part(block, part);
+            let end = current.duration;
+            let event = match current.target {
+                PartTarget::Hold(_) => end,
+                PartTarget::Ramp { .. } => end.min(Duration::from_secs(into_part.as_secs() + 1)),
+            };
+            let step = event - into_part;
+            if left < step {
                 self.elapsed += left;
                 self.phase = Phase::Running(Stage::Riding {
                     block,
-                    into_block: into_block + left,
+                    part,
+                    into_part: into_part + left,
                 });
                 return commands;
             }
-            self.elapsed += to_end;
-            left -= to_end;
-            block += 1;
-            if block == self.plan.blocks.len() {
+            self.elapsed += step;
+            left -= step;
+            into_part = event;
+            if matches!(current.target, PartTarget::Ramp { .. }) {
+                commands.push(self.command(block, part, into_part));
+            }
+            if into_part < end {
+                continue;
+            }
+            let Some((next_block, next_part)) = self.plan.next_part(block, part) else {
                 self.phase = Phase::Complete;
                 commands.push(RideCommand::Stop);
                 return commands;
-            }
-            commands.push(self.target(block));
-            into_block = Duration::ZERO;
+            };
+            (block, part) = (next_block, next_part);
+            into_part = Duration::ZERO;
+            commands.push(self.command(block, part, into_part));
         }
     }
 
@@ -192,7 +355,7 @@ impl Ride {
         }
     }
 
-    /// Resumes the clock and the trainer. A paused block sets its target again, because the trainer may have lost it.
+    /// Resumes the clock and the trainer. A paused part sets its target again, because the trainer may have lost it.
     pub fn resume(&mut self) -> Vec<RideCommand> {
         let Phase::Paused(stage) = self.phase else {
             return Vec::new();
@@ -200,7 +363,11 @@ impl Ride {
         self.phase = Phase::Running(stage);
         match stage {
             Stage::Countdown { .. } => vec![RideCommand::Resume],
-            Stage::Riding { block, .. } => vec![RideCommand::Resume, self.target(block)],
+            Stage::Riding {
+                block,
+                part,
+                into_part,
+            } => vec![RideCommand::Resume, self.command(block, part, into_part)],
         }
     }
 
@@ -250,26 +417,37 @@ impl Ride {
         }
     }
 
-    /// The time left in the block being ridden.
+    /// The time left in the block being ridden: the rest of its current part and of the parts after it.
     pub fn time_left_in_block(&self) -> Option<Duration> {
         match self.stage()? {
-            Stage::Riding { block, into_block } => {
-                Some(self.plan.blocks[block].duration - into_block)
+            Stage::Riding {
+                block,
+                part,
+                into_part,
+            } => {
+                let parts = self.plan.blocks[block].parts();
+                let after: Duration = parts[part + 1..].iter().map(|part| part.duration).sum();
+                Some(parts[part].duration - into_part + after)
             }
             Stage::Countdown { .. } => None,
         }
     }
 
-    /// The target of the block being ridden, as a percent of FTP.
-    pub fn target_percent(&self) -> Option<u32> {
-        let block = self.block_index()?;
-        Some(self.plan.blocks[block].target_percent)
+    /// The label of the part being ridden: which part of an intervals block it is. None while the countdown runs, and for a steady or ramp part.
+    pub fn part_label(&self) -> Option<PartLabel> {
+        self.riding()?.0.label
     }
 
-    /// The target of the block being ridden, in whole watts at this ride's FTP.
+    /// The target being ridden, as a whole percent of FTP. A ramp's percent moves as the ramp does, and is rounded half up.
+    pub fn target_percent(&self) -> Option<u32> {
+        let (part, into_part) = self.riding()?;
+        Some(self.resolve(&part, into_part).percent)
+    }
+
+    /// The target being ridden, in whole watts at this ride's FTP.
     pub fn target_watts(&self) -> Option<u32> {
-        let percent = self.target_percent()?;
-        Some(target_watts(self.ftp, percent))
+        let (part, into_part) = self.riding()?;
+        Some(self.resolve(&part, into_part).watts)
     }
 
     /// The riding time so far. The countdown and the paused time do not count.
@@ -284,8 +462,41 @@ impl Ride {
         }
     }
 
-    fn target(&self, block: usize) -> RideCommand {
-        let percent = self.plan.blocks[block].target_percent;
-        RideCommand::SetTargetWatts(target_watts(self.ftp, percent))
+    /// The part being ridden and how far into it the ride is, while the ride is running or paused past its countdown.
+    fn riding(&self) -> Option<(PlannedPart, Duration)> {
+        match self.stage()? {
+            Stage::Riding {
+                block,
+                part,
+                into_part,
+            } => Some((*self.plan.part(block, part), into_part)),
+            Stage::Countdown { .. } => None,
+        }
+    }
+
+    /// The trainer command that sets the target of a part at `into_part` into it.
+    fn command(&self, block: usize, part: usize, into_part: Duration) -> RideCommand {
+        let part = self.plan.part(block, part);
+        RideCommand::SetTargetWatts(self.resolve(part, into_part).watts)
+    }
+
+    /// Works out the target of a part at `into` it. Every target the ride sends or shows goes through here, so a ride-wide intensity multiplier belongs here and nowhere else.
+    fn resolve(&self, part: &PlannedPart, into: Duration) -> Resolved {
+        let (numerator, denominator) = match part.target {
+            PartTarget::Hold(percent) => (u128::from(percent), 1),
+            PartTarget::Ramp { start, end } => {
+                let span = part.duration.as_nanos().max(1);
+                let into = into.as_nanos();
+                let numerator = u128::from(start) * (span - into) + u128::from(end) * into;
+                (numerator, span)
+            }
+        };
+        let ftp = u128::from(self.ftp.watts());
+        let watts = (ftp * numerator + 50 * denominator) / (100 * denominator);
+        let percent = (2 * numerator + denominator) / (2 * denominator);
+        Resolved {
+            watts: u32::try_from(watts).unwrap_or(u32::MAX),
+            percent: u32::try_from(percent).unwrap_or(u32::MAX),
+        }
     }
 }

@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use flywheel_core::{Block, Ftp, Ride, RideCommand, RideState, Workout, plan};
+use flywheel_core::{
+    Block, Ftp, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState, Workout, plan,
+};
 
 use RideCommand::{Pause, Resume, SetTargetWatts, Start, Stop};
 
@@ -12,6 +14,32 @@ fn s(secs: u64) -> Duration {
 
 fn ms(millis: u64) -> Duration {
     Duration::from_millis(millis)
+}
+
+fn ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::ramp(start, end, secs).expect("a valid ramp block")
+}
+
+fn intervals(
+    repetitions: u32,
+    work_percent: u32,
+    work_secs: u32,
+    rest_percent: u32,
+    rest_secs: u32,
+) -> Block {
+    Block::intervals(
+        repetitions,
+        work_percent,
+        work_secs,
+        rest_percent,
+        rest_secs,
+    )
+    .expect("a valid intervals block")
+}
+
+/// The part label the ride shows, as the rider reads it, or None when it shows none.
+fn label_text(ride: &Ride) -> Option<String> {
+    ride.part_label().map(|label| label.to_string())
 }
 
 fn ftp200() -> Ftp {
@@ -33,6 +61,23 @@ fn workout(blocks: &[(u32, u32)]) -> Workout {
 fn ride(blocks: &[(u32, u32)]) -> Ride {
     let plan = plan(&workout(blocks)).expect("a rideable workout");
     Ride::new(plan, ftp200())
+}
+
+/// A ride that has not started yet, for the given blocks at FTP 200.
+fn ride_of(blocks: &[Block]) -> Ride {
+    ride_at_ftp(200, blocks)
+}
+
+/// A ride that has not started yet, for the given blocks at the given FTP.
+fn ride_at_ftp(ftp: i64, blocks: &[Block]) -> Ride {
+    let mut workout = Workout::new("Test workout").expect("a valid name");
+    for &block in blocks {
+        workout.add_block(block).expect("room for the block");
+    }
+    Ride::new(
+        plan(&workout).expect("a rideable workout"),
+        Ftp::new(ftp).expect("a valid FTP"),
+    )
 }
 
 #[test]
@@ -202,7 +247,7 @@ fn a_steady_workout_makes_a_plan_of_its_blocks() {
     let plan = plan(&workout(&[(50, 60), (100, 30)])).expect("a rideable workout");
 
     assert_eq!(plan.blocks().len(), 2);
-    assert_eq!(plan.blocks()[0].target_percent, 50);
+    assert_eq!(plan.blocks()[0].parts()[0].target, PartTarget::Hold(50));
     assert_eq!(plan.blocks()[1].duration, s(30));
     assert_eq!(plan.total(), s(90));
 }
@@ -219,16 +264,411 @@ fn an_empty_workout_has_nothing_to_ride() {
 }
 
 #[test]
-fn a_workout_with_a_ramp_block_cannot_be_ridden_yet() {
-    let mut mixed = workout(&[(50, 60)]);
-    mixed
-        .add_block(Block::ramp(50, 100, 60).expect("a valid ramp"))
+fn a_free_ride_block_cannot_be_ridden_yet() {
+    let mut free = workout(&[]);
+    free.add_block(Block::free_ride(600).expect("a valid free ride"))
         .expect("room for the block");
 
-    let error = plan(&mixed).expect_err("a ramp has no plan yet");
+    let error = plan(&free).expect_err("a free ride has no plan yet");
 
     assert_eq!(
         error.to_string(),
         "This workout has a block that cannot be ridden yet."
     );
+}
+
+#[test]
+fn a_ramp_block_makes_a_plan_block_of_its_duration() {
+    let mut ramped = workout(&[]);
+    ramped
+        .add_block(Block::ramp(50, 100, 60).expect("a valid ramp"))
+        .expect("room for the block");
+
+    let plan = plan(&ramped).expect("a ramp is rideable");
+
+    assert_eq!(plan.blocks().len(), 1);
+    assert_eq!(plan.blocks()[0].duration, s(60));
+    assert_eq!(plan.total(), s(60));
+}
+
+#[test]
+fn a_ramp_starts_at_its_start_level_exactly() {
+    let mut ride = ride_of(&[ramp(50, 100, 10)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.target_percent(), Some(50));
+    assert_eq!(ride.target_watts(), Some(100));
+    assert_eq!(ride.part_label(), None);
+}
+
+#[test]
+fn a_rising_ramp_sends_its_target_at_every_whole_second() {
+    let mut ride = ride_of(&[ramp(50, 100, 10)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+
+    // The ramp rises 10 W a second, and its last target is the end level at 10 s.
+    for watts in [110, 120, 130, 140, 150, 160, 170, 180, 190] {
+        assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(watts)]);
+    }
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(200), Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn a_falling_ramp_sends_each_second_down_to_its_end_level() {
+    let mut ride = ride_of(&[ramp(100, 50, 10)]);
+    ride.start();
+
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![SetTargetWatts(200)],
+        "the start level"
+    );
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![
+            SetTargetWatts(190),
+            SetTargetWatts(180),
+            SetTargetWatts(170),
+            SetTargetWatts(160),
+            SetTargetWatts(150),
+            SetTargetWatts(140),
+            SetTargetWatts(130),
+            SetTargetWatts(120),
+            SetTargetWatts(110),
+            SetTargetWatts(100),
+            Stop,
+        ]
+    );
+}
+
+#[test]
+fn a_flat_ramp_sends_its_target_every_second_even_when_it_does_not_change() {
+    let mut ride = ride_of(&[ramp(80, 80, 3)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(160)]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(160)]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(160)]);
+    assert_eq!(
+        ride.advance(s(1)),
+        vec![SetTargetWatts(160), Stop],
+        "the end level, then the stop"
+    );
+}
+
+#[test]
+fn a_one_second_ramp_sends_its_start_level_and_then_its_end_level() {
+    let mut ride = ride_of(&[ramp(50, 100, 1)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(200), Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn a_ramp_ends_on_its_end_level_before_the_next_block_starts() {
+    let steady = Block::steady(50, 10).expect("a valid block");
+    let mut ride = ride_of(&[ramp(50, 100, 10), steady]);
+    ride.start();
+
+    assert_eq!(
+        ride.advance(s(15)),
+        vec![
+            SetTargetWatts(100),
+            SetTargetWatts(110),
+            SetTargetWatts(120),
+            SetTargetWatts(130),
+            SetTargetWatts(140),
+            SetTargetWatts(150),
+            SetTargetWatts(160),
+            SetTargetWatts(170),
+            SetTargetWatts(180),
+            SetTargetWatts(190),
+            SetTargetWatts(200),
+            SetTargetWatts(100),
+        ]
+    );
+    assert_eq!(ride.advance(s(10)), vec![Stop]);
+}
+
+#[test]
+fn a_ramp_rounds_each_target_half_up_to_whole_watts() {
+    // At FTP 200 the ramp is at 50.25, 50.5, 50.75 and 51 percent at 1, 2, 3 and 4 seconds: 100.5 W rounds up to 101 W, and so on.
+    let mut ride = ride_of(&[ramp(50, 51, 4)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(
+        ride.advance(s(4)),
+        vec![
+            SetTargetWatts(101),
+            SetTargetWatts(101),
+            SetTargetWatts(102),
+            SetTargetWatts(102),
+            Stop,
+        ]
+    );
+}
+
+#[test]
+fn a_ramp_rounds_half_watts_up_at_a_low_ftp() {
+    // At FTP 100 the ramp is at 50.5 percent after one second: 50.5 W rounds up to 51 W.
+    let mut ride = ride_at_ftp(100, &[ramp(50, 51, 2)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(50)]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(51)]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(51), Stop]);
+}
+
+#[test]
+fn a_paused_ramp_resumes_at_its_interpolated_target_without_a_burst() {
+    let mut ride = ride_of(&[ramp(50, 100, 10)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(
+        ride.advance(ms(3_500)),
+        vec![
+            SetTargetWatts(110),
+            SetTargetWatts(120),
+            SetTargetWatts(130),
+        ]
+    );
+
+    assert_eq!(ride.pause(), vec![Pause]);
+    assert_eq!(ride.advance(s(30)), vec![]);
+    assert_eq!(ride.target_watts(), Some(135), "the paused target");
+
+    assert_eq!(ride.resume(), vec![Resume, SetTargetWatts(135)]);
+    assert_eq!(ride.advance(ms(500)), vec![SetTargetWatts(140)]);
+    assert_eq!(ride.advance(ms(500)), vec![]);
+    assert_eq!(ride.advance(ms(500)), vec![SetTargetWatts(150)]);
+}
+
+#[test]
+fn one_big_advance_across_a_ramp_emits_every_second_in_order() {
+    let mut ride = ride_of(&[ramp(50, 100, 10)]);
+    ride.start();
+
+    // The countdown is 5 s, so the ramp runs from 5 s to 15 s.
+    assert_eq!(
+        ride.advance(s(15)),
+        vec![
+            SetTargetWatts(100),
+            SetTargetWatts(110),
+            SetTargetWatts(120),
+            SetTargetWatts(130),
+            SetTargetWatts(140),
+            SetTargetWatts(150),
+            SetTargetWatts(160),
+            SetTargetWatts(170),
+            SetTargetWatts(180),
+            SetTargetWatts(190),
+            SetTargetWatts(200),
+            Stop,
+        ]
+    );
+}
+
+#[test]
+fn a_six_hour_ramp_sends_one_target_a_second_and_ends_on_its_end_level() {
+    // At FTP 600 the ramp runs from 1 percent (6 W) to 300 percent (1800 W) over 21600 s.
+    let mut ride = ride_at_ftp(600, &[ramp(1, 300, 21_600)]);
+    ride.start();
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![SetTargetWatts(6)],
+        "the start level"
+    );
+
+    let commands = ride.advance(s(21_600));
+
+    assert_eq!(commands.len(), 21_601, "one target a second, then the stop");
+    assert_eq!(commands[0], SetTargetWatts(6), "the first second");
+    assert_eq!(
+        commands[10_799],
+        SetTargetWatts(903),
+        "the halfway second, at 150.5 percent"
+    );
+    assert_eq!(commands[21_599], SetTargetWatts(1_800), "the end level");
+    assert_eq!(commands[21_600], Stop);
+}
+
+#[test]
+fn an_intervals_block_plans_a_work_and_a_rest_part_for_each_repetition() {
+    let mut intervals_workout = workout(&[]);
+    intervals_workout
+        .add_block(intervals(2, 120, 30, 50, 60))
+        .expect("room for the block");
+
+    let plan = plan(&intervals_workout).expect("intervals are rideable");
+    let parts = plan.blocks()[0].parts();
+
+    assert_eq!(parts.len(), 4);
+    assert_eq!(parts[0].target, PartTarget::Hold(120));
+    assert_eq!(parts[0].duration, s(30));
+    assert_eq!(
+        parts[0].label,
+        Some(PartLabel {
+            part: IntervalPart::Work,
+            repetition: 1,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(parts[1].target, PartTarget::Hold(50));
+    assert_eq!(parts[1].duration, s(60));
+    assert_eq!(
+        parts[1].label,
+        Some(PartLabel {
+            part: IntervalPart::Rest,
+            repetition: 1,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(
+        parts[2].label,
+        Some(PartLabel {
+            part: IntervalPart::Work,
+            repetition: 2,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(
+        parts[3].label,
+        Some(PartLabel {
+            part: IntervalPart::Rest,
+            repetition: 2,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(
+        plan.blocks()[0].duration,
+        s(180),
+        "two repetitions of 30 s work and 60 s rest"
+    );
+}
+
+#[test]
+fn a_zero_second_rest_is_left_out_of_the_plan() {
+    let mut skipping = workout(&[]);
+    skipping
+        .add_block(intervals(3, 100, 20, 50, 0))
+        .expect("room for the block");
+
+    let plan = plan(&skipping).expect("intervals are rideable");
+    let parts = plan.blocks()[0].parts();
+
+    assert_eq!(parts.len(), 3);
+    assert!(parts.iter().all(|planned| matches!(
+        planned.label,
+        Some(PartLabel {
+            part: IntervalPart::Work,
+            ..
+        })
+    )));
+    assert_eq!(
+        parts[2].label,
+        Some(PartLabel {
+            part: IntervalPart::Work,
+            repetition: 3,
+            repetitions: 3,
+        })
+    );
+    assert_eq!(
+        plan.blocks()[0].duration,
+        s(60),
+        "three repetitions of 20 s work"
+    );
+}
+
+#[test]
+fn intervals_send_each_work_and_rest_target_and_end_on_a_final_rest() {
+    let mut ride = ride_of(&[intervals(3, 100, 10, 50, 5)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)], "work 1");
+    assert_eq!(ride.advance(s(10)), vec![SetTargetWatts(100)], "rest 1");
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)], "work 2");
+    assert_eq!(ride.advance(s(10)), vec![SetTargetWatts(100)], "rest 2");
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)], "work 3");
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(100)],
+        "rest 3, the final rest"
+    );
+    assert_eq!(ride.advance(s(5)), vec![Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn the_part_label_names_the_work_or_rest_part_being_ridden() {
+    let mut ride = ride_of(&[intervals(2, 100, 10, 50, 5)]);
+    assert_eq!(label_text(&ride), None, "no part before the countdown ends");
+    ride.start();
+    ride.advance(s(5));
+    assert_eq!(label_text(&ride).as_deref(), Some("Work 1 of 2"));
+
+    ride.advance(s(10));
+    assert_eq!(label_text(&ride).as_deref(), Some("Rest 1 of 2"));
+    ride.advance(s(5));
+    assert_eq!(label_text(&ride).as_deref(), Some("Work 2 of 2"));
+    ride.advance(s(10));
+    assert_eq!(label_text(&ride).as_deref(), Some("Rest 2 of 2"));
+
+    assert_eq!(ride.advance(s(5)), vec![Stop]);
+    assert_eq!(label_text(&ride), None, "no part after the ride ends");
+}
+
+#[test]
+fn a_paused_rest_stays_the_same_part_and_resumes_with_its_rest_target() {
+    let mut ride = ride_of(&[intervals(2, 100, 10, 50, 10)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(100)],
+        "the rest starts"
+    );
+    assert_eq!(ride.advance(s(4)), vec![]);
+
+    assert_eq!(ride.pause(), vec![Pause]);
+    assert_eq!(ride.advance(s(30)), vec![]);
+    assert_eq!(label_text(&ride).as_deref(), Some("Rest 1 of 2"));
+
+    assert_eq!(ride.resume(), vec![Resume, SetTargetWatts(100)]);
+    assert_eq!(
+        ride.advance(s(6)),
+        vec![SetTargetWatts(200)],
+        "work 2 starts when the rest ends"
+    );
+    assert_eq!(ride.advance(s(10)), vec![SetTargetWatts(100)], "rest 2");
+    assert_eq!(ride.advance(s(10)), vec![Stop]);
+}
+
+#[test]
+fn a_steady_block_before_intervals_numbers_the_blocks_and_labels_only_the_intervals_parts() {
+    let steady = Block::steady(50, 10).expect("a valid block");
+    let mut ride = ride_of(&[steady, intervals(2, 100, 5, 50, 5)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.block_index(), Some(0));
+    assert_eq!(label_text(&ride), None, "a steady part has no label");
+
+    assert_eq!(ride.advance(s(10)), vec![SetTargetWatts(200)]);
+    assert_eq!(ride.block_index(), Some(1));
+    assert_eq!(label_text(&ride).as_deref(), Some("Work 1 of 2"));
+    assert_eq!(ride.time_left_in_block(), Some(s(20)));
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(label_text(&ride).as_deref(), Some("Rest 1 of 2"));
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+    assert_eq!(label_text(&ride).as_deref(), Some("Work 2 of 2"));
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(label_text(&ride).as_deref(), Some("Rest 2 of 2"));
+    assert_eq!(ride.advance(s(5)), vec![Stop]);
 }

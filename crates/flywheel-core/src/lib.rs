@@ -18,7 +18,10 @@ pub use limits::{
     TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration,
     parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
 };
-pub use ride::{Plan, PlanError, PlannedBlock, Ride, RideCommand, RideState, plan};
+pub use ride::{
+    IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock, PlannedPart, Ride,
+    RideCommand, RideState, plan,
+};
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
 pub use workout::{Workout, WorkoutError, sort_workouts};
