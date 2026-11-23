@@ -1,0 +1,10 @@
+[package]
+name = "flywheel-core"
+description = "Workout model, ride logic and FTP analysis for Flywheel, with no UI or Bluetooth dependencies"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]

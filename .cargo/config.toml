@@ -1,0 +1,3 @@
+# Runs every binary cargo builds for this platform through dev/test-run.sh. For test binaries, that gives their data, cache and config folders a temporary folder, so tests never touch the developer's. The script leaves other binaries, such as the app run by `cargo run`, alone.
+[target.'cfg(unix)']
+runner = "dev/test-run.sh"

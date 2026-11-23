@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  # Manual run on demand, e.g. to re-check a flaky gate.
+  workflow_dispatch: {}
+
+jobs:
+  checks:
+    runs-on: docker
+    # The runner's disk filled up while the test binaries linked, so the build skips incremental caches. The dev profile in Cargo.toml keeps line tables but not full debug info for the same reason.
+    env:
+      CARGO_INCREMENTAL: "0"
+    # The runner's default Debian image has older GTK and libadwaita than the app needs, so build on Fedora.
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - name: Install build dependencies
+        # git and nodejs are for actions/checkout. util-linux provides runuser, which the cargo steps use.
+        run: dnf install -y --setopt=install_weak_deps=False cargo rust clippy rustfmt gtk4-devel libadwaita-devel git nodejs util-linux
+
+      # The container runs as root, and root ignores file permissions, so a test that depends on them would pass for the wrong reason. Every cargo step runs as this user instead, as it would on a developer's account. Only the setup steps stay root.
+      - name: Create the build user
+        run: useradd --create-home builder
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The checkout is root's, and the build user has to write the target folder in it.
+      - name: Hand the workspace to the build user
+        run: chown -R builder:builder .
+
+      - name: Check formatting
+        run: runuser -u builder -- cargo fmt --check
+
+      - name: Lint
+        run: runuser -u builder -- cargo clippy --locked --all-targets -- -D warnings
+
+      # Two jobs at a time: with every core linking test binaries at once, the runner ran out of memory and the OOM killer stopped ld.
+      - name: Test
+        shell: bash
+        # The UI tests keep many files open at once, and this image's default open-file limit is too low for them, so the build user's shell raises it to the hard limit.
+        run: |
+          runuser -u builder -- bash -euo pipefail -c '
+            ulimit -n "$(ulimit -Hn)"
+            cargo test --locked --no-fail-fast --jobs 2
+          '

@@ -1,0 +1,10 @@
+[package]
+name = "flywheel-trainer"
+description = "Bluetooth trainer control for Flywheel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
