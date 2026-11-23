@@ -7,6 +7,7 @@ mod ftp;
 mod limits;
 mod profile;
 mod readings;
+mod reconnect;
 mod ride;
 mod settings;
 mod store;
@@ -30,6 +31,7 @@ pub use profile::{
     time_ticks,
 };
 pub use readings::LiveReadings;
+pub use reconnect::retry_delay;
 pub use ride::{
     IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock, PlannedPart, Ride,
     RideCommand, RideState, plan,

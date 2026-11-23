@@ -1,12 +1,14 @@
 //! Helpers for the app tests: the main window on temporary settings and workouts folders, the workout files the tests write and read, and the Preferences dialog that the rider opens from the menu.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
-use flywheel::{MainWindow, MainWindowInit};
+use flywheel::{MainWindow, MainWindowInit, ScreenHold, ScreenKeeper};
 use flywheel_core::{Block, Workout, WorkoutStore};
 use flywheel_trainer::fake::FakeBackend;
 use gtk::prelude::WidgetExt;
@@ -51,8 +53,38 @@ pub fn launch(ui: &Ui, folder: &TempDir) -> Controller<MainWindow> {
         workouts_dir: workouts_path(folder),
         trainer_backend: Arc::new(FakeBackend::new()),
         ride_clock: Arc::new(flywheel::MonotonicClock::new()),
+        screen_keeper: Rc::new(CountingKeeper::default()),
     })
     .detach()
+}
+
+/// A screen keeper that counts the holds that are alive, so a test can see whether the screen is held. Clones share the count.
+#[derive(Clone, Default)]
+pub struct CountingKeeper(Rc<Cell<usize>>);
+
+impl CountingKeeper {
+    /// How many holds are alive.
+    pub fn holds(&self) -> usize {
+        self.0.get()
+    }
+}
+
+/// A hold that counts while it is alive.
+struct CountingHold(Rc<Cell<usize>>);
+
+impl ScreenHold for CountingHold {}
+
+impl Drop for CountingHold {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
+
+impl ScreenKeeper for CountingKeeper {
+    fn keep_awake(&self) -> Box<dyn ScreenHold> {
+        self.0.set(self.0.get() + 1);
+        Box::new(CountingHold(self.0.clone()))
+    }
 }
 
 /// A workout with the id number `number`, the name `name`, and steady blocks given as (target percent, duration in seconds).

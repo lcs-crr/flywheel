@@ -2,19 +2,26 @@
 
 mod common;
 
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use adw::prelude::*;
 use common::app::{
-    SHOWN_DEADLINE, save, settings_path, workout, workouts_path, write_valid_settings,
+    CountingKeeper, SHOWN_DEADLINE, save, settings_path, workout, workouts_path,
+    write_valid_settings,
 };
 use common::ui::{Ui, run};
-use common::widgets::{click, descendants, find_action_row, find_button, find_label};
+use common::widgets::{
+    click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
+};
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{Block, Workout};
 use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
+use gtk::glib::translate::IntoGlib;
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -81,16 +88,7 @@ fn launch(
     backend: &Arc<FakeBackend>,
     clock: &Arc<ManualClock>,
 ) -> Controller<MainWindow> {
-    let controller = ui
-        .launch::<MainWindow>(MainWindowInit {
-            settings_path: settings_path(folder),
-            workouts_dir: workouts_path(folder),
-            trainer_backend: backend.clone(),
-            ride_clock: clock.clone(),
-        })
-        .detach();
-    controller.widget().present();
-    controller
+    launch_with_keeper(ui, folder, backend, clock, &CountingKeeper::default())
 }
 
 /// The header bar's trainer button, whose tooltip starts with "Trainer:".
@@ -435,7 +433,7 @@ fn stop_stops_the_trainer_and_returns_to_the_library_without_the_complete_screen
 }
 
 #[test]
-fn popping_the_ride_page_by_the_back_button_sends_stop() {
+fn the_back_button_asks_and_stop_ride_stops_the_trainer_once() {
     run(|ui| {
         let folder = folder_with(&[(50, 60)]);
         let backend = backend();
@@ -444,19 +442,18 @@ fn popping_the_ride_page_by_the_back_button_sends_stop() {
         let window = controller.widget().clone();
 
         start_ride(ui, &window, &backend, WORKOUT);
-        let navigation = descendants(&window)
-            .into_iter()
-            .filter_map(|widget| widget.downcast::<adw::NavigationView>().ok())
-            .find(|view| view.is_mapped())
-            .expect("the window has a navigation view");
-        assert!(navigation.pop(), "the ride page cannot be popped");
+        advance(ui, &clock, secs(15));
+        wait_for_label(ui, &window, "Elapsed 0:10");
 
-        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        press_back(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        click(&find_button(&window, STOP_RIDE).expect("the Stop ride button"));
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
                 .is_some()),
             "the library does not show again"
         );
+        wait_for_stop_once(ui, &backend);
     });
 }
 
@@ -475,7 +472,13 @@ fn closing_the_window_during_a_ride_stops_the_trainer() {
 
         close_open_dialogs(ui, &window);
         window.close();
-        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        click(&find_button(&window, STOP_RIDE).expect("the Stop ride button"));
+        wait_for_stop_once(ui, &backend);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !window.is_visible()),
+            "the window stays open after the ride stopped"
+        );
     });
 }
 
@@ -514,13 +517,267 @@ fn a_lost_trainer_pauses_the_ride_and_says_so() {
             .last_connected()
             .expect("the trainer")
             .drop_connection();
-        wait_for_label(ui, &window, "The trainer disconnected.");
+        wait_for_label(ui, &window, RECONNECTING);
         wait_for_label(ui, &window, "Resume");
 
         advance(ui, &clock, secs(30));
         assert!(
             shows(&window, "Elapsed 0:10"),
             "the ride moved on after the trainer was lost"
+        );
+    });
+}
+
+/// Lets the ride's timer and the GTK thread handle what is queued, with the clock standing still.
+fn settle(ui: &Ui) {
+    ui.pump_for(Duration::from_millis(250));
+}
+
+/// Presses Back on the ride page and chooses Stop ride, then waits for the library to show again.
+fn stop_the_ride_from_the_back_button(ui: &Ui, window: &adw::ApplicationWindow) {
+    press_back(window);
+    wait_for_label(ui, window, STOP_QUESTION);
+    click(&find_button(window, STOP_RIDE).expect("the Stop ride button"));
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, WORKOUT)
+            .is_some()),
+        "the library does not show again"
+    );
+}
+
+/// The bytes of every file in the flywheel folder of `folder`, which holds the settings and the workouts, sorted by path.
+fn snapshot(folder: &TempDir) -> Vec<(PathBuf, Vec<u8>)> {
+    fn collect(dir: &Path, files: &mut Vec<(PathBuf, Vec<u8>)>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.expect("a folder entry").path();
+            if path.is_dir() {
+                collect(&path, files);
+            } else {
+                let bytes = fs::read(&path).expect("a file can be read");
+                files.push((path, bytes));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    collect(&folder.path().join("flywheel"), &mut files);
+    files.sort();
+    files
+}
+
+#[test]
+fn the_first_retry_starts_one_second_after_the_drop() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        let before = backend.connect_attempts();
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, Duration::from_millis(900));
+        assert_eq!(
+            backend.connect_attempts(),
+            before,
+            "the retry started before a second had passed"
+        );
+        advance(ui, &clock, Duration::from_millis(100));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts() == before + 1),
+            "the retry did not start one second after the drop"
+        );
+    });
+}
+
+#[test]
+fn a_successful_retry_says_so_and_waits_for_resume() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, RECONNECTED);
+        assert!(
+            find_button(&window, "Resume").is_some_and(|button| button.is_sensitive()),
+            "Resume is not enabled after the trainer reconnected"
+        );
+
+        advance(ui, &clock, secs(30));
+        assert!(
+            shows(&window, "Elapsed 0:10"),
+            "the ride resumed on its own after the trainer reconnected"
+        );
+        assert!(
+            backend
+                .last_connected()
+                .expect("the new trainer")
+                .commands()
+                .is_empty(),
+            "the new trainer was sent commands before Resume"
+        );
+    });
+}
+
+#[test]
+fn the_retries_wait_one_two_four_eight_then_ten_seconds() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        // Six failures, then a connection that works. Each wait is the time after the attempt before it.
+        let waits = [1, 2, 4, 8, 10, 10, 10];
+        backend.fail_next_connects(6);
+        let before = backend.connect_attempts();
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        for (index, wait) in waits.into_iter().enumerate() {
+            let attempts = before + index;
+            advance(ui, &clock, Duration::from_millis(wait * 1000 - 900));
+            assert_eq!(
+                backend.connect_attempts(),
+                attempts,
+                "retry {index} started before its {wait} s wait was over"
+            );
+            advance(ui, &clock, Duration::from_millis(900));
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts()
+                    == attempts + 1),
+                "retry {index} did not start when its {wait} s wait was over"
+            );
+            settle(ui);
+        }
+        wait_for_label(ui, &window, RECONNECTED);
+    });
+}
+
+#[test]
+fn after_a_reconnect_the_commands_go_to_the_new_trainer_and_stop_it_once() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        let old = backend.last_connected().expect("the trainer");
+        old.drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, RECONNECTED);
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        wait_for_targets(ui, &backend, &[100]);
+        wait_for_commands(ui, &backend, &[Command::Start]);
+        assert_eq!(
+            old.commands(),
+            vec![Command::Start],
+            "the old trainer was sent a command after the drop"
+        );
+
+        stop_the_ride_from_the_back_button(ui, &window);
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert_eq!(
+            old.commands(),
+            vec![Command::Start],
+            "the old trainer was told to stop after it was lost"
+        );
+        assert!(
+            status_button(&window).is_some_and(
+                |button| button.tooltip_text().as_deref() == Some("Trainer: connected")
+            ),
+            "the header does not show the reconnected trainer"
+        );
+    });
+}
+
+#[test]
+fn leaving_while_the_trainer_is_lost_stops_the_retries() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        backend.fail_next_connects(100);
+        let before = backend.connect_attempts();
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts() == before + 1),
+            "the first retry did not start"
+        );
+        settle(ui);
+
+        stop_the_ride_from_the_back_button(ui, &window);
+        let at_leaving = backend.connect_attempts();
+        advance(ui, &clock, secs(60));
+        assert_eq!(
+            backend.connect_attempts(),
+            at_leaving,
+            "a retry started after the ride was left"
+        );
+    });
+}
+
+#[test]
+fn a_ride_leaves_the_settings_and_the_workouts_folders_unchanged() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        connect_trainer(ui, &window, &backend);
+        let before = snapshot(&folder);
+
+        click(&library_ride_button(&window, WORKOUT).expect("the Ride button"));
+        wait_for_label(ui, &window, "Starting in 5");
+        advance(ui, &clock, secs(15));
+        wait_for_label(ui, &window, "Elapsed 0:10");
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Workout complete");
+        click(&find_button(&window, "Back to library").expect("the Back to library button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the library does not show again"
+        );
+        assert_eq!(
+            snapshot(&folder),
+            before,
+            "the ride changed the settings or the workouts"
         );
     });
 }
@@ -1197,5 +1454,367 @@ fn a_nudge_lasts_for_one_ride_and_a_new_ride_starts_at_100_percent() {
         click_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Intensity 100%");
+    });
+}
+
+const STOP_QUESTION: &str = "Stop the ride?";
+const KEEP_RIDING: &str = "Keep riding";
+const STOP_RIDE: &str = "Stop ride";
+const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
+const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
+
+/// The ride page's back button, which the ride's header bar shows.
+fn ride_back_button(window: &impl IsA<gtk::Widget>) -> Option<gtk::Button> {
+    find_buttons_by_tooltip(window, "Back").into_iter().next()
+}
+
+/// Presses the ride's back button, as the rider does.
+fn press_back(window: &impl IsA<gtk::Widget>) {
+    click(&ride_back_button(window).expect("the ride has a back button"));
+}
+
+/// The ride page, which is shown with the workout's name as its title.
+fn ride_page(window: &impl IsA<gtk::Widget>) -> Option<adw::NavigationPage> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
+        .find(|page| page.is_mapped() && page.title().as_str() == WORKOUT)
+}
+
+/// Presses Escape on the ride page, and checks that the page takes the key.
+fn press_escape(window: &impl IsA<gtk::Widget>) {
+    let page = ride_page(window).expect("the ride page is shown");
+    let controllers = page.observe_controllers();
+    let key = (0..controllers.n_items())
+        .filter_map(|index| controllers.item(index))
+        .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
+        .expect("the ride page has a key controller");
+    let handled = key.emit_by_name::<bool>(
+        "key-pressed",
+        &[
+            &gtk::gdk::Key::Escape.into_glib(),
+            &0u32,
+            &gtk::gdk::ModifierType::empty(),
+        ],
+    );
+    assert!(handled, "the ride page does not take Escape");
+}
+
+/// How many "Stop the ride?" dialogs are open. A dialog that is stacked behind another is not mapped, so it is counted as a dialog and not as a visible label.
+fn stop_dialogs(window: &impl IsA<gtk::Widget>) -> usize {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::AlertDialog>().ok())
+        .filter(|dialog| dialog.heading().as_deref() == Some(STOP_QUESTION))
+        .count()
+}
+
+/// Waits until the trainer has been told to stop once, and checks that it is not told again.
+fn wait_for_stop_once(ui: &Ui, backend: &FakeBackend) {
+    wait_for_commands(ui, backend, &[Command::Start, Command::Stop]);
+    ui.pump_for(Duration::from_millis(250));
+    wait_for_commands(ui, backend, &[Command::Start, Command::Stop]);
+}
+
+/// Starts the ride of the one-block workout, and moves it on to 0:10 of riding.
+fn ride_for_ten_seconds(
+    ui: &Ui,
+    window: &adw::ApplicationWindow,
+    backend: &FakeBackend,
+    clock: &ManualClock,
+) {
+    start_ride(ui, window, backend, WORKOUT);
+    advance(ui, clock, secs(15));
+    wait_for_label(ui, window, "Elapsed 0:10");
+}
+
+#[test]
+fn the_back_button_asks_first_and_keep_riding_leaves_the_trainer_alone() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        press_back(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        ui.pump_for(Duration::from_millis(250));
+        wait_for_commands(ui, &backend, &[Command::Start]);
+
+        click(&find_button(&window, KEEP_RIDING).expect("the Keep riding button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, STOP_QUESTION)),
+            "the dialog stays open after Keep riding"
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Elapsed 0:15");
+        wait_for_commands(ui, &backend, &[Command::Start]);
+    });
+}
+
+#[test]
+fn dismissing_the_stop_dialog_without_a_choice_keeps_riding() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        press_back(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        let dialog = descendants(&window)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<adw::AlertDialog>().ok())
+            .expect("the stop dialog");
+        // A dialog that closes without a chosen response answers with its close response, as Escape and the window's close do.
+        dialog.force_close();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, STOP_QUESTION)),
+            "the dialog stays open after it is dismissed"
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Elapsed 0:15");
+        wait_for_commands(ui, &backend, &[Command::Start]);
+    });
+}
+
+#[test]
+fn escape_asks_first_and_stop_ride_stops_the_trainer_once() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        press_escape(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        click(&find_button(&window, STOP_RIDE).expect("the Stop ride button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the library does not show again"
+        );
+        wait_for_stop_once(ui, &backend);
+    });
+}
+
+#[test]
+fn only_one_stop_dialog_is_open_at_a_time() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        press_back(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        ride_back_button(&window)
+            .expect("the ride has a back button")
+            .emit_clicked();
+        press_escape(&window);
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            stop_dialogs(&window),
+            1,
+            "more than one Stop dialog is open"
+        );
+        wait_for_commands(ui, &backend, &[Command::Start]);
+    });
+}
+
+#[test]
+fn closing_the_window_asks_first_and_keep_riding_keeps_the_window_open() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        close_open_dialogs(ui, &window);
+        window.close();
+        wait_for_label(ui, &window, STOP_QUESTION);
+        click(&find_button(&window, KEEP_RIDING).expect("the Keep riding button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, STOP_QUESTION)),
+            "the dialog stays open after Keep riding"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert!(window.is_visible(), "the window closed after Keep riding");
+        wait_for_commands(ui, &backend, &[Command::Start]);
+    });
+}
+
+#[test]
+fn the_stop_button_leaves_without_asking() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "Stop does not return to the library"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(stop_dialogs(&window), 0, "Stop asked first");
+        wait_for_stop_once(ui, &backend);
+    });
+}
+
+#[test]
+fn back_to_library_on_the_complete_page_leaves_without_asking() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Workout complete");
+        click(&find_button(&window, "Back to library").expect("the complete screen button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "the button does not return to the library"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(stop_dialogs(&window), 0, "the complete page asked first");
+        wait_for_stop_once(ui, &backend);
+    });
+}
+
+/// Launches the window with `keeper` as its screen keeper, so the test can count the holds.
+fn launch_with_keeper(
+    ui: &Ui,
+    folder: &TempDir,
+    backend: &Arc<FakeBackend>,
+    clock: &Arc<ManualClock>,
+    keeper: &CountingKeeper,
+) -> Controller<MainWindow> {
+    let controller = ui
+        .launch::<MainWindow>(MainWindowInit {
+            settings_path: settings_path(folder),
+            workouts_dir: workouts_path(folder),
+            trainer_backend: backend.clone(),
+            ride_clock: clock.clone(),
+            screen_keeper: Rc::new(keeper.clone()),
+        })
+        .detach();
+    controller.widget().present();
+    controller
+}
+
+#[test]
+fn the_screen_is_kept_awake_from_the_first_countdown_tick_until_the_ride_page_closes() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let keeper = CountingKeeper::default();
+        let controller = launch_with_keeper(ui, &folder, &backend, &clock, &keeper);
+        let window = controller.widget().clone();
+        assert_eq!(keeper.holds(), 0, "the screen is held before any ride");
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(1));
+        assert_eq!(keeper.holds(), 1, "the screen is not held during the ride");
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "Stop does not return to the library"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            keeper.holds(),
+            0,
+            "the screen is still held after the ride page closed"
+        );
+    });
+}
+
+#[test]
+fn the_power_label_follows_the_new_trainer_after_a_reconnect() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, RECONNECTED);
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+
+        backend
+            .last_connected()
+            .expect("the new trainer")
+            .inject_reading(power(180));
+        advance(ui, &clock, secs(1));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ride_page(&window)
+                .is_some_and(|page| shows(&page, "180 W"))),
+            "the new trainer's power is not shown on the ride page"
+        );
+    });
+}
+
+#[test]
+fn resume_after_a_reconnect_sends_the_nudged_target_to_the_new_trainer() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Intensity 100%");
+        wait_for_targets(ui, &backend, &[200]);
+        press_intensity(ui, &window, "Intensity +5%", 105);
+        wait_for_targets(ui, &backend, &[200, 210]);
+
+        let old = backend.last_connected().expect("the trainer");
+        old.drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, RECONNECTED);
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        wait_for_label(ui, &window, "Intensity 105%");
+        wait_for_commands(ui, &backend, &[Command::Start]);
+        wait_for_targets(ui, &backend, &[210]);
+        assert_eq!(
+            old.target_history(),
+            [200, 210],
+            "the old trainer was sent a target after the drop"
+        );
     });
 }

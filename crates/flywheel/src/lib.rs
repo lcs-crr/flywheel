@@ -7,12 +7,14 @@ mod preferences;
 mod prompt;
 mod ride;
 mod ride_screen;
+mod screen_keeper;
 mod trainer_dialog;
 mod trainer_status;
 mod transfer;
 mod workspace;
 
 pub use ride::{MonotonicClock, RideClock};
+pub use screen_keeper::{IdleInhibit, ScreenHold, ScreenKeeper};
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -23,8 +25,8 @@ use adw::prelude::*;
 use flywheel_core::{
     Format, Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore,
 };
-use flywheel_trainer::TrainerBackend;
 use flywheel_trainer::bluez::BluezBackend;
+use flywheel_trainer::{DiscoveredTrainer, TrainerBackend};
 use gtk::{gdk, gio, glib};
 use relm4::component::ComponentBuilder;
 use relm4::prelude::*;
@@ -32,8 +34,10 @@ use uuid::Uuid;
 
 use preferences::{Preferences, PreferencesOutput};
 use prompt::FtpPrompt;
-use trainer_status::{ConnectedTrainer, TrainerStatus, TrainerStatusInit, TrainerStatusOutput};
-use workspace::{Workspace, WorkspaceInit, WorkspaceInput};
+use trainer_status::{
+    ConnectedTrainer, TrainerStatus, TrainerStatusInit, TrainerStatusInput, TrainerStatusOutput,
+};
+use workspace::{Workspace, WorkspaceInit, WorkspaceInput, WorkspaceOutput};
 
 /// The application ID, used wherever Flywheel needs one. It is a placeholder until the project settles on its reverse-DNS ID. The desktop entry, the metainfo and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
 pub const APP_ID: &str = "io.github.OWNER.Flywheel";
@@ -48,6 +52,8 @@ pub struct MainWindowInit {
     pub trainer_backend: Arc<dyn TrainerBackend>,
     /// The clock that a ride reads its time from. The app passes the system's clock, and tests pass a clock that they move by hand.
     pub ride_clock: Arc<dyn RideClock>,
+    /// The keeper that holds the screen awake during a ride. The app passes the desktop's idle inhibit, and tests pass a fake that counts the holds.
+    pub screen_keeper: Rc<dyn ScreenKeeper>,
 }
 
 /// The main window. It holds the rider's settings, asks for the FTP on the first launch, edits the FTP from Preferences, and keeps the trainer button in the library's header bar.
@@ -60,8 +66,8 @@ pub struct MainWindow {
     closed: Rc<Cell<bool>>,
     /// The settings as they are in memory. They are written whole, so every field that is changed here keeps the others.
     settings: Option<Settings>,
-    /// The trainer status behind the header button. It is only kept here, because a controller that is dropped shuts its component down.
-    _trainer_status: Controller<TrainerStatus>,
+    /// The trainer status behind the header button, which a ride asks to reconnect a lost trainer through.
+    trainer_status: Controller<TrainerStatus>,
     /// The workspace that holds the library and the composer. It is the window's content.
     workspace: Controller<Workspace>,
     prompt: Option<Controller<FtpPrompt>>,
@@ -84,7 +90,7 @@ pub enum MainInput {
     TrainerRemembered(Option<RememberedTrainer>),
     /// A trainer is connected, so the workspace can start a ride on it.
     TrainerConnected(ConnectedTrainer),
-    /// The trainer link ended, so a running ride pauses and says so.
+    /// The rider ended the trainer link, so a running ride pauses and says so.
     TrainerDisconnected,
     /// The rider chose workout files in the import dialog, which the workspace reads and saves. The tests send this in place of the dialog, which they cannot open.
     ImportFiles(Vec<PathBuf>),
@@ -94,6 +100,12 @@ pub enum MainInput {
         format: Format,
         path: PathBuf,
     },
+    /// The trainer dropped the link, so a running ride pauses and reconnects to it.
+    TrainerLost(DiscoveredTrainer),
+    /// A reconnect that a ride asked for failed, so the ride tries again later.
+    ReconnectFailed,
+    /// A running ride asked to reconnect to the lost trainer.
+    Reconnect(DiscoveredTrainer),
     /// The window asked to close. A running ride stops the trainer first, and then the window closes.
     CloseRequested,
 }
@@ -137,6 +149,8 @@ impl SimpleComponent for MainWindow {
                 TrainerStatusOutput::Remember(trainer) => MainInput::TrainerRemembered(trainer),
                 TrainerStatusOutput::Connected(trainer) => MainInput::TrainerConnected(trainer),
                 TrainerStatusOutput::Disconnected => MainInput::TrainerDisconnected,
+                TrainerStatusOutput::Lost(device) => MainInput::TrainerLost(device),
+                TrainerStatusOutput::ReconnectFailed => MainInput::ReconnectFailed,
             });
 
         let workspace = Workspace::builder()
@@ -145,8 +159,11 @@ impl SimpleComponent for MainWindow {
                 ftp: settings.as_ref().map(|settings| settings.ftp),
                 trainer_button: trainer_status.widget().clone().upcast(),
                 ride_clock: init.ride_clock,
+                screen_keeper: init.screen_keeper,
             })
-            .detach();
+            .forward(sender.input_sender(), |output| match output {
+                WorkspaceOutput::Reconnect(device) => MainInput::Reconnect(device),
+            });
 
         let window = root.clone();
         let mut model = MainWindow {
@@ -155,7 +172,7 @@ impl SimpleComponent for MainWindow {
             may_write,
             closed: Rc::new(Cell::new(false)),
             settings,
-            _trainer_status: trainer_status,
+            trainer_status,
             workspace,
             prompt: None,
             preferences: None,
@@ -235,15 +252,27 @@ impl SimpleComponent for MainWindow {
                 self.workspace
                     .emit(WorkspaceInput::ExportTo { id, format, path });
             }
+            MainInput::TrainerLost(device) => {
+                self.workspace.emit(WorkspaceInput::TrainerLost(device));
+            }
+            MainInput::ReconnectFailed => {
+                self.workspace.emit(WorkspaceInput::ReconnectFailed);
+            }
+            MainInput::Reconnect(device) => {
+                self.trainer_status
+                    .emit(TrainerStatusInput::Reconnect(device));
+            }
             MainInput::CloseRequested => {
                 let (done, stopped) = relm4::tokio::sync::oneshot::channel();
                 self.workspace.emit(WorkspaceInput::Close(done));
                 let window = self.window.clone();
                 let closed = self.closed.clone();
                 glib::spawn_future_local(async move {
-                    let _ = stopped.await;
-                    closed.set(true);
-                    window.close();
+                    // The sender is dropped when the rider keeps riding, so the window stays open.
+                    if stopped.await.is_ok() {
+                        closed.set(true);
+                        window.close();
+                    }
                 });
             }
         }
@@ -400,6 +429,7 @@ pub fn run() {
                 workouts_dir: workouts_dir.clone(),
                 trainer_backend: Arc::new(BluezBackend::new()),
                 ride_clock: Arc::new(MonotonicClock::new()),
+                screen_keeper: Rc::new(IdleInhibit::new(app.clone().upcast())),
             })
             .detach();
         app.add_window(window.widget().upcast_ref::<gtk::Window>());

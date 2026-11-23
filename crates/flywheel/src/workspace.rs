@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use adw::prelude::*;
@@ -9,6 +10,7 @@ use flywheel_core::{
     ExportError, Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan,
     sort_workouts, unique_name,
 };
+use flywheel_trainer::DiscoveredTrainer;
 use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
@@ -19,6 +21,7 @@ use crate::composer::{Composer, ComposerInit, ComposerInput, ComposerOutput};
 use crate::library::{Library, LibraryInput, LibraryOutput};
 use crate::ride::{RideClock, blocked_reason};
 use crate::ride_screen::{RideOutput, RideScreen, RideScreenInit, RideScreenInput};
+use crate::screen_keeper::ScreenKeeper;
 use crate::trainer_status::ConnectedTrainer;
 use crate::transfer::{self, FileResult, Imported};
 
@@ -35,6 +38,8 @@ pub struct WorkspaceInit {
     pub trainer_button: gtk::Widget,
     /// The clock that a ride reads its time from.
     pub ride_clock: Arc<dyn RideClock>,
+    /// The keeper that holds the screen awake during a ride.
+    pub screen_keeper: Rc<dyn ScreenKeeper>,
 }
 
 /// What the workspace reacts to: the library's requests, the composer's pages, the ride, the trainer, and the FTP.
@@ -60,8 +65,14 @@ pub enum WorkspaceInput {
     SetFtp(Ftp),
     /// A trainer is connected, so the Ride buttons can be enabled.
     TrainerConnected(ConnectedTrainer),
-    /// The trainer link ended, so a running ride pauses and says so.
+    /// The rider ended the trainer link, so a running ride pauses and says so, without trying to reconnect.
     TrainerDisconnected,
+    /// The trainer dropped the link on its own, so a running ride pauses and reconnects to the same trainer.
+    TrainerLost(DiscoveredTrainer),
+    /// A reconnect that the ride asked for failed, so the ride tries again later.
+    ReconnectFailed,
+    /// The ride asked to reconnect to the trainer that was lost. The workspace passes the request on to the trainer status.
+    RideReconnect(DiscoveredTrainer),
     /// The window is closing. `done` is sent once the trainer has been told to stop, which is at once when no ride is running.
     Close(oneshot::Sender<()>),
     /// The rider chose workout files to import. Each one is read and saved, and a summary says what became of it.
@@ -74,6 +85,13 @@ pub enum WorkspaceInput {
         format: Format,
         path: PathBuf,
     },
+}
+
+/// What the workspace asks of the rest of the window.
+#[derive(Debug)]
+pub enum WorkspaceOutput {
+    /// A running ride lost its trainer and asks for a reconnect to the same trainer.
+    Reconnect(DiscoveredTrainer),
 }
 
 /// The workspace. It holds the navigation stack, the composer while one is open, and the workouts the library shows.
@@ -91,6 +109,8 @@ pub struct Workspace {
     trainer: Option<ConnectedTrainer>,
     /// The clock that a ride reads its time from.
     clock: Arc<dyn RideClock>,
+    /// The keeper that holds the screen awake during a ride.
+    screen_keeper: Rc<dyn ScreenKeeper>,
     /// The library's page, which Stop returns to.
     library_page: adw::NavigationPage,
 }
@@ -162,9 +182,11 @@ impl Workspace {
                 ride: Ride::new(steps, ftp),
                 trainer: trainer.trainer(),
                 clock: self.clock.clone(),
+                screen_keeper: self.screen_keeper.clone(),
             })
             .forward(sender.input_sender(), |output| match output {
                 RideOutput::Leave => WorkspaceInput::LeaveRide,
+                RideOutput::Reconnect(device) => WorkspaceInput::RideReconnect(device),
             });
         self.navigation.push(controller.widget());
         self.ride = Some(controller);
@@ -310,7 +332,7 @@ impl Workspace {
 impl SimpleComponent for Workspace {
     type Init = WorkspaceInit;
     type Input = WorkspaceInput;
-    type Output = ();
+    type Output = WorkspaceOutput;
     type Root = adw::ToastOverlay;
     type Widgets = ();
 
@@ -355,6 +377,7 @@ impl SimpleComponent for Workspace {
             ride: None,
             trainer: None,
             clock: init.ride_clock,
+            screen_keeper: init.screen_keeper,
             library_page,
         };
         model.reload();
@@ -439,18 +462,36 @@ impl SimpleComponent for Workspace {
                 }
             }
             WorkspaceInput::TrainerConnected(trainer) => {
+                if let Some(ride) = &self.ride {
+                    ride.emit(RideScreenInput::TrainerConnected(trainer.clone()));
+                }
                 self.trainer = Some(trainer);
                 self.set_trainer_connected(self.trainer_features());
             }
             WorkspaceInput::TrainerDisconnected => {
                 self.trainer = None;
                 if let Some(ride) = &self.ride {
-                    ride.emit(RideScreenInput::TrainerLost);
+                    ride.emit(RideScreenInput::TrainerLost(None));
                 }
                 self.set_trainer_connected(None);
             }
+            WorkspaceInput::TrainerLost(device) => {
+                self.trainer = None;
+                if let Some(ride) = &self.ride {
+                    ride.emit(RideScreenInput::TrainerLost(Some(device)));
+                }
+                self.set_trainer_connected(None);
+            }
+            WorkspaceInput::ReconnectFailed => {
+                if let Some(ride) = &self.ride {
+                    ride.emit(RideScreenInput::ReconnectFailed);
+                }
+            }
+            WorkspaceInput::RideReconnect(device) => {
+                let _ = sender.output(WorkspaceOutput::Reconnect(device));
+            }
             WorkspaceInput::Close(done) => match &self.ride {
-                Some(ride) => ride.emit(RideScreenInput::Flush(done)),
+                Some(ride) => ride.emit(RideScreenInput::Close(done)),
                 None => {
                     let _ = done.send(());
                 }

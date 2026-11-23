@@ -78,8 +78,12 @@ pub enum TrainerStatusOutput {
     Remember(Option<RememberedTrainer>),
     /// A trainer is connected, and a ride may send it commands.
     Connected(ConnectedTrainer),
-    /// The link to the trainer has ended, by the rider's choice or because the trainer was lost.
+    /// The rider ended the link, by Disconnect or Forget trainer.
     Disconnected,
+    /// The trainer dropped the link on its own. A running ride reconnects to it, so the trainer is named.
+    Lost(DiscoveredTrainer),
+    /// A reconnect that a ride asked for failed. Nothing is shown, because the ride tries again.
+    ReconnectFailed,
 }
 
 /// What the trainer status reacts to. The generation numbers let it ignore a message from a link or scan that has since been replaced.
@@ -95,11 +99,14 @@ pub enum TrainerStatusInput {
     Disconnect,
     /// The rider pressed Forget trainer in the dialog.
     Forget,
-    /// A connection attempt finished. `remember` is true for a trainer the rider picked, and false for the reconnect at launch.
+    /// A ride asked to reconnect to a trainer that was lost. It is ignored while another trainer is connecting or connected.
+    Reconnect(DiscoveredTrainer),
+    /// A connection attempt finished. `remember` is true for a trainer the rider picked, and false for the reconnect at launch. `retry` is true for a reconnect that a ride asked for.
     Connected {
         generation: u64,
         device: DiscoveredTrainer,
         remember: bool,
+        retry: bool,
         result: Result<Link, TrainerError>,
     },
     /// The link reported a change of connection state.
@@ -217,6 +224,7 @@ impl SimpleComponent for TrainerStatus {
                     name: remembered.name,
                 },
                 false,
+                false,
             );
         }
         let widgets = view_output!();
@@ -232,7 +240,7 @@ impl SimpleComponent for TrainerStatus {
             }
             TrainerStatusInput::Pick(device) => {
                 if matches!(self.status, Status::Disconnected) {
-                    self.connect(device, true);
+                    self.connect(device, true, false);
                 }
             }
             TrainerStatusInput::Disconnect => self.drop_link(&sender),
@@ -240,10 +248,16 @@ impl SimpleComponent for TrainerStatus {
                 let _ = sender.output(TrainerStatusOutput::Remember(None));
                 self.drop_link(&sender);
             }
+            TrainerStatusInput::Reconnect(device) => {
+                if matches!(self.status, Status::Disconnected) && self.trainer.is_none() {
+                    self.connect(device, false, true);
+                }
+            }
             TrainerStatusInput::Connected {
                 generation,
                 device,
                 remember,
+                retry,
                 result,
             } => {
                 if generation != self.generation {
@@ -268,7 +282,11 @@ impl SimpleComponent for TrainerStatus {
                     }
                     Err(error) => {
                         self.status = Status::Disconnected;
-                        self.error = Some(error);
+                        if retry {
+                            let _ = sender.output(TrainerStatusOutput::ReconnectFailed);
+                        } else {
+                            self.error = Some(error);
+                        }
                         self.restart_scan_if_open();
                     }
                 }
@@ -279,7 +297,7 @@ impl SimpleComponent for TrainerStatus {
                     ConnectionState::Disconnected | ConnectionState::Dropped
                 );
                 if generation == self.generation && lost && self.trainer.is_some() {
-                    self.drop_link(&sender);
+                    self.lose_link(&sender);
                 }
             }
             TrainerStatusInput::Sample {
@@ -400,8 +418,8 @@ impl TrainerStatus {
         self.tasks.stop_scan();
     }
 
-    /// Starts a connection to `device`. Picking a trainer stops the scan first, and clears the last error.
-    fn connect(&mut self, device: DiscoveredTrainer, remember: bool) {
+    /// Starts a connection to `device`. Picking a trainer stops the scan first, and clears the last error. `retry` marks a reconnect that a ride asked for.
+    fn connect(&mut self, device: DiscoveredTrainer, remember: bool, retry: bool) {
         self.stop_scan();
         self.generation += 1;
         self.tasks.stop_link();
@@ -418,6 +436,7 @@ impl TrainerStatus {
                 generation,
                 device,
                 remember,
+                retry,
                 result,
             });
         }));
@@ -468,18 +487,36 @@ impl TrainerStatus {
         self.trainer = Some(trainer);
     }
 
-    /// Drops the link the rider chose to end, or one that was lost. The trainer is disconnected in the background, a `Disconnected` output goes to the main window if there was a trainer, and a scan starts if the dialog is open.
-    fn drop_link(&mut self, sender: &ComponentSender<Self>) {
+    /// Ends the link in place. Its messages are ignored from now on, and its trainer is disconnected in the background. Returns whether a trainer was connected.
+    fn end_link(&mut self) -> bool {
         self.generation += 1;
         self.tasks.stop_link();
         self.status = Status::Disconnected;
         self.reading = None;
         self.error = None;
-        if let Some(trainer) = self.trainer.take() {
-            self.tasks.disconnect = Some(relm4::spawn(async move {
-                let _ = trainer.disconnect().await;
-            }));
+        let Some(trainer) = self.trainer.take() else {
+            return false;
+        };
+        self.tasks.disconnect = Some(relm4::spawn(async move {
+            let _ = trainer.disconnect().await;
+        }));
+        true
+    }
+
+    /// Drops the link the rider chose to end. A `Disconnected` output goes to the main window if there was a trainer, and a scan starts if the dialog is open.
+    fn drop_link(&mut self, sender: &ComponentSender<Self>) {
+        if self.end_link() {
             let _ = sender.output(TrainerStatusOutput::Disconnected);
+        }
+        self.restart_scan_if_open();
+    }
+
+    /// Ends a link that the trainer dropped on its own. A `Lost` output names the trainer, so a running ride can reconnect to it, and a scan starts if the dialog is open.
+    fn lose_link(&mut self, sender: &ComponentSender<Self>) {
+        if let Status::Connected(device) = &self.status {
+            let device = device.clone();
+            self.end_link();
+            let _ = sender.output(TrainerStatusOutput::Lost(device));
         }
         self.restart_scan_if_open();
     }

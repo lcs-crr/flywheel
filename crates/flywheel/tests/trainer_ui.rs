@@ -78,6 +78,7 @@ fn launch(ui: &Ui, path: &Path, backend: &Arc<FakeBackend>) -> Controller<MainWi
         workouts_dir: path.with_file_name("workouts"),
         trainer_backend: backend.clone(),
         ride_clock: Arc::new(flywheel::MonotonicClock::new()),
+        screen_keeper: std::rc::Rc::new(common::app::CountingKeeper::default()),
     })
     .detach()
 }

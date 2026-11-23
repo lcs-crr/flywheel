@@ -235,6 +235,8 @@ struct BackendState {
     scans: Vec<(u64, mpsc::UnboundedSender<DiscoveredTrainer>)>,
     next_scan: u64,
     connect_attempts: usize,
+    /// How many of the next connections fail, before connections succeed again.
+    failing_connects: usize,
     last_connected: Option<Arc<FakeTrainer>>,
 }
 
@@ -292,6 +294,11 @@ impl FakeBackend {
             .refuses_control = true;
     }
 
+    /// Makes the next `count` connections fail, as a trainer that is out of range does. Connections after them succeed again.
+    pub fn fail_next_connects(&self, count: usize) {
+        self.lock().failing_connects = count;
+    }
+
     /// How many scans are running.
     pub fn active_scans(&self) -> usize {
         self.lock().scans.len()
@@ -341,6 +348,10 @@ impl TrainerBackend for FakeBackend {
             state.connect_attempts += 1;
             if state.bluetooth_off {
                 return Err(TrainerError::BluetoothUnavailable);
+            }
+            if state.failing_connects > 0 {
+                state.failing_connects -= 1;
+                return Err(TrainerError::ConnectionFailed);
             }
             let device = state
                 .devices

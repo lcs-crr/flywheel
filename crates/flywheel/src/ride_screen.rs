@@ -1,17 +1,20 @@
-//! The ride page: the countdown, the block that the ride is in, the pause and stop buttons, the complete page, and the message when the trainer is lost. The page owns the ride's session, and it reads the clock on a timer while it is open.
+//! The ride page: the countdown, the block that the ride is in, the pause and stop buttons, the complete page, the message when the trainer is lost, and the question that a ride in progress asks before it is left. The page owns the ride's session, and it reads the clock on a timer while it is open.
 
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
-use flywheel_core::{LiveReadings, Ride, RideState, format_total};
-use flywheel_trainer::{Reading, Trainer};
-use gtk::glib;
+use flywheel_core::{LiveReadings, Ride, RideState, format_total, retry_delay};
+use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
+use gtk::{gdk, glib};
 use relm4::prelude::*;
 use relm4::tokio::sync::broadcast::error::RecvError;
 use relm4::tokio::sync::oneshot;
 
 use crate::ride::{CommandQueue, RideClock, Session};
+use crate::screen_keeper::{ScreenHold, ScreenKeeper};
+use crate::trainer_status::ConnectedTrainer;
 
 /// How often the page reads the clock, so its labels are at most this late.
 const TICK: Duration = Duration::from_millis(100);
@@ -19,6 +22,17 @@ const TICK: Duration = Duration::from_millis(100);
 const COUNTDOWN_PAGE: &str = "countdown";
 const RIDING_PAGE: &str = "riding";
 const COMPLETE_PAGE: &str = "complete";
+
+/// The responses of the stop dialog. Keep riding is the default and the close response.
+const KEEP: &str = "keep";
+const STOP: &str = "stop";
+const STOP_QUESTION: &str = "Stop the ride?";
+const STOP_BODY: &str = "The trainer will be told to stop and the ride cannot be resumed.";
+
+/// What the page says about the trainer: while a reconnect is due, when the trainer has no device to reconnect to, and once a reconnect has worked.
+const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
+const LOST: &str = "The trainer disconnected.";
+const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 
 /// What the ride page starts from.
 pub struct RideScreenInit {
@@ -30,6 +44,8 @@ pub struct RideScreenInit {
     pub trainer: Arc<dyn Trainer>,
     /// The clock that the ride reads its time from.
     pub clock: Arc<dyn RideClock>,
+    /// The keeper that holds the screen awake from the first countdown tick until the page closes.
+    pub screen_keeper: Rc<dyn ScreenKeeper>,
 }
 
 /// What the ride page reacts to.
@@ -39,10 +55,8 @@ pub enum RideScreenInput {
     Tick,
     /// The rider pressed Pause or Resume.
     TogglePause,
-    /// The rider pressed Stop, or Back to library on the complete page.
+    /// The rider pressed Stop, or Back to library on the complete page. The ride ends without asking.
     Stop,
-    /// The trainer disconnected, so the ride pauses and says so.
-    TrainerLost,
     /// The trainer sent a reading, which arrived at `at` on the ride clock.
     Reading { at: Duration, reading: Reading },
     /// The rider pressed Skip block.
@@ -55,8 +69,18 @@ pub enum RideScreenInput {
     GradeDown,
     /// The rider pressed Grade +1%, on a free ride.
     GradeUp,
-    /// The window is closing. The trainer is told to stop, and `done` is sent once it has taken every command so far.
-    Flush(oneshot::Sender<()>),
+    /// The rider pressed the back button or Escape. A ride in progress asks first.
+    RequestLeave,
+    /// The window is closing. A ride in progress asks first. `done` is sent once the trainer has been told to stop, and it is dropped if the rider keeps riding.
+    Close(oneshot::Sender<()>),
+    /// The rider answered the stop dialog with this response.
+    Answered(String),
+    /// The trainer dropped the link, so the ride pauses. `Some` names the trainer that a reconnect is made to. `None` means the rider ended the link, so nothing is retried.
+    TrainerLost(Option<DiscoveredTrainer>),
+    /// A reconnect to the lost trainer worked, so the ride carries on with this trainer once the rider resumes.
+    TrainerConnected(ConnectedTrainer),
+    /// A reconnect that the page asked for failed, so the page waits and asks again.
+    ReconnectFailed,
 }
 
 /// What the ride page reports to the workspace.
@@ -64,13 +88,36 @@ pub enum RideScreenInput {
 pub enum RideOutput {
     /// The rider left the ride, so the workspace goes back to the library.
     Leave,
+    /// The trainer is lost, so the workspace asks the trainer status to reconnect to it.
+    Reconnect(DiscoveredTrainer),
+}
+
+/// A trainer the ride lost. `device` is the trainer a reconnect is made to, and None when the rider ended the link. `failures` counts the reconnects that failed, and `next_attempt` is the clock reading at which the next one is due. `in_flight` is set while a reconnect that was asked for has not been answered.
+struct Lost {
+    device: Option<DiscoveredTrainer>,
+    failures: u32,
+    next_attempt: Duration,
+    in_flight: bool,
+}
+
+/// The stop dialog that is open. It is held while the dialog is shown, so that a second request to leave or close does not open another one. The close is kept when the window asked to close, so that the dialog can finish the close.
+struct Asking {
+    close: Option<oneshot::Sender<()>>,
 }
 
 /// The ride page. It keeps the session, and the labels and buttons that change while the ride runs.
 pub struct RideScreen {
     session: Session,
     timer: Option<glib::SourceId>,
-    lost: bool,
+    /// The trainer that the ride lost, while it is paused for it.
+    lost: Option<Lost>,
+    /// Whether a reconnect has worked, and the rider has not yet pressed Resume.
+    reconnected: bool,
+    page: adw::NavigationPage,
+    asking: Option<Asking>,
+    keeper: Rc<dyn ScreenKeeper>,
+    /// The hold on the screen. It is taken on the first tick and dropped when the page shuts down.
+    awake: Option<Box<dyn ScreenHold>>,
     stack: gtk::Stack,
     controls: gtk::Box,
     pause: gtk::Button,
@@ -118,6 +165,33 @@ impl Drop for ReadingsTask {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+/// Forwards the readings of `trainer` to the page, stamped with the ride clock. The task runs until the returned handle is stopped or dropped, or until the page has gone.
+fn forward_readings(
+    trainer: &dyn Trainer,
+    clock: Arc<dyn RideClock>,
+    sender: &ComponentSender<RideScreen>,
+) -> ReadingsTask {
+    let mut readings = trainer.readings();
+    let input = sender.input_sender().clone();
+    ReadingsTask(Some(relm4::spawn(async move {
+        loop {
+            match readings.recv().await {
+                Ok(reading) => {
+                    let at = clock.now();
+                    if input
+                        .send(RideScreenInput::Reading { at, reading })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => break,
+            }
+        }
+    })))
 }
 
 /// A small line of text, for a label that is secondary to the page's main text.
@@ -179,6 +253,8 @@ impl SimpleComponent for RideScreen {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         root.set_title(&init.workout_name);
+        // The navigation view's own gesture and Escape would pop the page without asking, so the page takes those away and the back button and Escape below ask instead.
+        root.set_can_pop(false);
 
         let countdown = heading("");
         let countdown_page = column(&[countdown.upcast_ref()]);
@@ -290,32 +366,31 @@ impl SimpleComponent for RideScreen {
         content.append(&grades);
         content.append(&controls);
 
+        let leave = gtk::Button::from_icon_name("go-previous-symbolic");
+        leave.set_tooltip_text(Some("Back"));
+        let leave_sender = sender.clone();
+        leave.connect_clicked(move |_| leave_sender.input(RideScreenInput::RequestLeave));
+        let header = adw::HeaderBar::new();
+        header.pack_start(&leave);
+
         let toolbar = adw::ToolbarView::new();
-        toolbar.add_top_bar(&adw::HeaderBar::new());
+        toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&content));
         root.set_child(Some(&toolbar));
 
         let clock = init.clock.clone();
-        let mut trainer_readings = init.trainer.readings();
-        let input = sender.input_sender().clone();
-        let forward_clock = clock.clone();
-        let readings_task = relm4::spawn(async move {
-            loop {
-                match trainer_readings.recv().await {
-                    Ok(reading) => {
-                        let at = forward_clock.now();
-                        if input
-                            .send(RideScreenInput::Reading { at, reading })
-                            .is_err()
-                        {
-                            break;
-                        }
-                    }
-                    Err(RecvError::Lagged(_)) => {}
-                    Err(RecvError::Closed) => break,
-                }
+        let readings_task = forward_readings(init.trainer.as_ref(), clock.clone(), &sender);
+        let keys = gtk::EventControllerKey::new();
+        let key_sender = sender.clone();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                key_sender.input(RideScreenInput::RequestLeave);
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
             }
         });
+        root.add_controller(keys);
 
         let mut session = Session::new(init.ride, init.clock, CommandQueue::new(init.trainer));
         session.start();
@@ -329,7 +404,12 @@ impl SimpleComponent for RideScreen {
         let model = RideScreen {
             session,
             timer: Some(timer),
-            lost: false,
+            lost: None,
+            reconnected: false,
+            page: root.clone(),
+            asking: None,
+            keeper: init.screen_keeper,
+            awake: None,
             stack,
             controls,
             pause,
@@ -343,7 +423,7 @@ impl SimpleComponent for RideScreen {
             complete_elapsed,
             readings: LiveReadings::default(),
             clock,
-            readings_task: ReadingsTask(Some(readings_task)),
+            readings_task,
             intensity,
             workout_left,
             next,
@@ -365,23 +445,29 @@ impl SimpleComponent for RideScreen {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
-            RideScreenInput::Tick => self.session.tick(),
+            RideScreenInput::Tick => {
+                self.session.tick();
+                if self.awake.is_none() {
+                    self.awake = Some(self.keeper.keep_awake());
+                }
+                self.reconnect_if_due(&sender);
+            }
             RideScreenInput::TogglePause => match self.session.ride().state() {
-                RideState::Paused => self.session.resume(),
+                RideState::Paused => {
+                    self.reconnected = false;
+                    self.session.resume();
+                }
                 RideState::Countdown | RideState::Riding => self.session.pause(),
                 RideState::Ready | RideState::Complete | RideState::Stopped => {}
             },
-            RideScreenInput::Stop => {
-                self.session.stop();
-                let _ = sender.output(RideOutput::Leave);
-            }
-            RideScreenInput::TrainerLost => {
-                if matches!(
-                    self.session.ride().state(),
-                    RideState::Countdown | RideState::Riding | RideState::Paused
-                ) {
-                    self.session.pause();
-                    self.lost = true;
+            RideScreenInput::Stop => self.leave(&sender),
+            RideScreenInput::RequestLeave => {
+                if self.asking.is_none() {
+                    if self.in_progress() {
+                        self.ask(None, &sender);
+                    } else {
+                        self.leave(&sender);
+                    }
                 }
             }
             RideScreenInput::Reading { at, reading } => self.record(at, reading),
@@ -390,13 +476,60 @@ impl SimpleComponent for RideScreen {
             RideScreenInput::Harder => self.session.nudge_up(),
             RideScreenInput::GradeDown => self.session.grade_down(),
             RideScreenInput::GradeUp => self.session.grade_up(),
-            RideScreenInput::Flush(done) => {
-                self.session.stop();
-                let flushed = self.session.flushed();
-                glib::spawn_future_local(async move {
-                    let _ = flushed.await;
-                    let _ = done.send(());
-                });
+            RideScreenInput::Close(done) => {
+                if self.asking.is_none() {
+                    if self.in_progress() {
+                        self.ask(Some(done), &sender);
+                    } else {
+                        self.end_ride();
+                        self.flush(done);
+                    }
+                }
+            }
+            RideScreenInput::Answered(response) => {
+                if let Some(asking) = self.asking.take()
+                    && response == STOP
+                {
+                    self.end_ride();
+                    match asking.close {
+                        Some(done) => self.flush(done),
+                        None => {
+                            let _ = sender.output(RideOutput::Leave);
+                        }
+                    }
+                }
+            }
+            RideScreenInput::TrainerLost(device) => {
+                if self.in_progress() {
+                    self.session.pause();
+                    self.reconnected = false;
+                    self.lost = Some(Lost {
+                        device,
+                        failures: 0,
+                        next_attempt: self.session.now() + retry_delay(0),
+                        in_flight: false,
+                    });
+                }
+            }
+            RideScreenInput::TrainerConnected(trainer) => {
+                if self.lost.take().is_some() {
+                    let trainer = trainer.trainer();
+                    self.session
+                        .switch_trainer(CommandQueue::new(trainer.clone()));
+                    // The live readings follow the new trainer, so the old subscription stops first.
+                    self.readings_task.stop();
+                    self.readings_task =
+                        forward_readings(trainer.as_ref(), self.clock.clone(), &sender);
+                    self.reconnected = true;
+                }
+            }
+            RideScreenInput::ReconnectFailed => {
+                let now = self.session.now();
+                if let Some(lost) = self.lost.as_mut() {
+                    lost.failures += 1;
+                    lost.in_flight = false;
+                    lost.next_attempt = now + retry_delay(lost.failures);
+                }
             }
         }
         self.refresh();
@@ -407,11 +540,73 @@ impl SimpleComponent for RideScreen {
             timer.remove();
         }
         self.readings_task.stop();
+        self.awake.take();
         self.session.stop();
     }
 }
 
 impl RideScreen {
+    /// Whether the ride has started and not yet ended, so that leaving it would cut it short.
+    fn in_progress(&self) -> bool {
+        matches!(
+            self.session.ride().state(),
+            RideState::Countdown | RideState::Riding | RideState::Paused
+        )
+    }
+
+    /// Ends the ride and tells the workspace to go back to the library.
+    fn leave(&mut self, sender: &ComponentSender<Self>) {
+        self.end_ride();
+        let _ = sender.output(RideOutput::Leave);
+    }
+
+    /// Ends the ride, and drops any reconnect that is still waiting, so that no retry starts once the rider has left.
+    fn end_ride(&mut self) {
+        self.lost = None;
+        self.session.stop();
+    }
+
+    /// Asks the workspace to reconnect to the lost trainer once its wait is over. Only one reconnect is asked for at a time, and a trainer that the rider ended is never reconnected.
+    fn reconnect_if_due(&mut self, sender: &ComponentSender<Self>) {
+        let now = self.session.now();
+        let Some(lost) = self.lost.as_mut() else {
+            return;
+        };
+        let Some(device) = lost.device.clone() else {
+            return;
+        };
+        if lost.in_flight || now < lost.next_attempt {
+            return;
+        }
+        lost.in_flight = true;
+        let _ = sender.output(RideOutput::Reconnect(device));
+    }
+
+    /// Ends the ride once the trainer has taken its stop, and then sends `done`.
+    fn flush(&self, done: oneshot::Sender<()>) {
+        let flushed = self.session.flushed();
+        glib::spawn_future_local(async move {
+            let _ = flushed.await;
+            let _ = done.send(());
+        });
+    }
+
+    /// Opens the stop dialog over the ride page. `close` is the window's close that the dialog may finish.
+    fn ask(&mut self, close: Option<oneshot::Sender<()>>, sender: &ComponentSender<Self>) {
+        let dialog = adw::AlertDialog::new(Some(STOP_QUESTION), Some(STOP_BODY));
+        dialog.add_response(KEEP, "Keep riding");
+        dialog.add_response(STOP, "Stop ride");
+        dialog.set_response_appearance(STOP, adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some(KEEP));
+        dialog.set_close_response(KEEP);
+        let answers = sender.clone();
+        dialog.connect_response(None, move |_, response| {
+            answers.input(RideScreenInput::Answered(response.to_owned()));
+        });
+        dialog.present(Some(&self.page));
+        self.asking = Some(Asking { close });
+    }
+
     /// Shows the page that the ride is on, with its numbers, and the controls that it allows.
     fn refresh(&self) {
         let ride = self.session.ride();
@@ -473,8 +668,27 @@ impl RideScreen {
         let paused = ride.state() == RideState::Paused;
         self.pause
             .set_label(if paused { "Resume" } else { "Pause" });
-        self.pause.set_sensitive(!self.lost);
-        self.lost_message.set_visible(self.lost);
+        self.pause.set_sensitive(self.lost.is_none());
+        let notice = match &self.lost {
+            Some(Lost {
+                device: Some(_), ..
+            }) => Some(RECONNECTING),
+            Some(Lost { device: None, .. }) => Some(LOST),
+            None if self.reconnected => Some(RECONNECTED),
+            None => None,
+        };
+        match notice {
+            Some(text) => {
+                self.lost_message.set_label(text);
+                self.lost_message.set_visible(true);
+            }
+            None => self.lost_message.set_visible(false),
+        }
+        if self.lost.is_some() {
+            self.lost_message.add_css_class("error");
+        } else {
+            self.lost_message.remove_css_class("error");
+        }
         self.refresh_tuning(ride, over);
     }
 }

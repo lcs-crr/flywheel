@@ -27,8 +27,11 @@ const DISPLAY: &str = ":0";
 /// The ID of the application that the tests register. It is not the app's own ID, so a running Flywheel never meets it.
 const TEST_APP_ID: &str = "io.github.OWNER.Flywheel.Tests";
 
-/// How long a test waits for the GTK thread to answer, counted from when it asks, so the tests queued before it count too. The GTK thread runs one test at a time, and a test that waits longer than this is stuck inside GTK, so it fails here rather than hanging the run.
-const JOB_DEADLINE: Duration = Duration::from_secs(300);
+/// How long a test waits for the GTK thread to answer, counted from the moment the thread starts the test. A test that takes longer is stuck inside GTK, so it fails here rather than hanging the run.
+const JOB_DEADLINE: Duration = Duration::from_secs(60);
+
+/// How long a test waits in the queue for the GTK thread to start it. Tests share the one thread, so the wait grows with the number of tests, and it is not a sign of a stuck test.
+const QUEUE_DEADLINE: Duration = Duration::from_secs(600);
 
 /// How long the bus and the display may take to start accepting connections.
 const START_DEADLINE: Duration = Duration::from_secs(10);
@@ -71,8 +74,10 @@ pub struct Ui;
 
 /// Runs `test` on the GTK thread, with a harness for it, and returns what it returns. A panic in `test` fails the calling test.
 pub fn run<T: Send + 'static>(test: impl FnOnce(&Ui) -> T + Send + 'static) -> T {
+    let (started_tx, started) = mpsc::channel();
     let (answer, outcome) = mpsc::channel();
     let job: Job = Box::new(move || {
+        let _ = started_tx.send(());
         let result = panic::catch_unwind(AssertUnwindSafe(|| test(&Ui)));
         close_windows();
         let _ = answer.send(result);
@@ -80,6 +85,13 @@ pub fn run<T: Send + 'static>(test: impl FnOnce(&Ui) -> T + Send + 'static) -> T
     GTK.get_or_init(spawn_gtk_thread)
         .send(job)
         .expect("the GTK thread is running");
+    match started.recv_timeout(QUEUE_DEADLINE) {
+        Ok(()) => {}
+        Err(RecvTimeoutError::Timeout) => {
+            panic!("the GTK thread did not start the test within {QUEUE_DEADLINE:?}")
+        }
+        Err(RecvTimeoutError::Disconnected) => panic!("the GTK thread stopped before it started"),
+    }
     let result = match outcome.recv_timeout(JOB_DEADLINE) {
         Ok(result) => result,
         Err(RecvTimeoutError::Timeout) => {
