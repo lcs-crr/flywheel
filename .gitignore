@@ -21,3 +21,8 @@ target
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
+# Flatpak local build state: flatpak-builder state, build folder, local repo and bundles
+/.flatpak-builder/
+/build-dir/
+/repo/
+*.flatpak
