@@ -17,8 +17,8 @@ jobs:
       image: registry.fedoraproject.org/fedora:44
     steps:
       - name: Install build dependencies
-        # git and nodejs are for actions/checkout. util-linux provides runuser, which the cargo steps use.
-        run: dnf install -y --setopt=install_weak_deps=False cargo rust clippy rustfmt gtk4-devel libadwaita-devel git nodejs util-linux
+        # git and nodejs are for actions/checkout. util-linux provides runuser, which the cargo steps use. dbus-daemon runs the UI tests' private session bus, and gtk4 ships gtk4-broadwayd, the display they draw on.
+        run: dnf install -y --setopt=install_weak_deps=False cargo rust clippy rustfmt gtk4 gtk4-devel libadwaita-devel git nodejs util-linux dbus-daemon
 
       # The container runs as root, and root ignores file permissions, so a test that depends on them would pass for the wrong reason. Every cargo step runs as this user instead, as it would on a developer's account. Only the setup steps stay root.
       - name: Create the build user
