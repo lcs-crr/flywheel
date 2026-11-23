@@ -22,6 +22,14 @@ pub enum Command {
     Stop,
 }
 
+/// A request the fake has accepted, in the order it arrived: a run command, a target power, or a road grade in whole percent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sent {
+    Run(Command),
+    Target(u16),
+    Grade(i32),
+}
+
 #[derive(Debug, Default)]
 struct State {
     features: Features,
@@ -31,6 +39,7 @@ struct State {
     target_history: Vec<u16>,
     simulation_params: Option<SimulationParams>,
     commands: Vec<Command>,
+    sent: Vec<Sent>,
 }
 
 /// A scripted trainer. It checks requests the way a real trainer does: a connection is needed,
@@ -96,6 +105,11 @@ impl FakeTrainer {
         self.state().simulation_params
     }
 
+    /// Every target, grade and run command the trainer accepted, in order.
+    pub fn sent(&self) -> Vec<Sent> {
+        self.state().sent.clone()
+    }
+
     pub fn commands(&self) -> Vec<Command> {
         self.state().commands.clone()
     }
@@ -131,6 +145,14 @@ impl FakeTrainer {
         }
         Ok(state)
     }
+
+    /// Records a run command once control allows it.
+    fn run(&self, command: Command) -> Result<(), TrainerError> {
+        let mut state = self.require_control(None)?;
+        state.commands.push(command);
+        state.sent.push(Sent::Run(command));
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -161,6 +183,7 @@ impl Trainer for FakeTrainer {
         let mut state = self.require_control(Some(Feature::PowerTargetSetting))?;
         state.last_target_power = Some(watts);
         state.target_history.push(watts);
+        state.sent.push(Sent::Target(watts));
         Ok(())
     }
 
@@ -170,19 +193,23 @@ impl Trainer for FakeTrainer {
         Ok(())
     }
 
-    async fn start(&self) -> Result<(), TrainerError> {
-        self.require_control(None)?.commands.push(Command::Start);
+    async fn set_simulation_grade(&self, percent: i32) -> Result<(), TrainerError> {
+        let mut state = self.require_control(Some(Feature::SimulationParameters))?;
+        state.simulation_params = Some(SimulationParams::at_grade(percent as f32));
+        state.sent.push(Sent::Grade(percent));
         Ok(())
+    }
+
+    async fn start(&self) -> Result<(), TrainerError> {
+        self.run(Command::Start)
     }
 
     async fn pause(&self) -> Result<(), TrainerError> {
-        self.require_control(None)?.commands.push(Command::Pause);
-        Ok(())
+        self.run(Command::Pause)
     }
 
     async fn stop(&self) -> Result<(), TrainerError> {
-        self.require_control(None)?.commands.push(Command::Stop);
-        Ok(())
+        self.run(Command::Stop)
     }
 
     async fn disconnect(&self) -> Result<(), TrainerError> {
@@ -444,6 +471,46 @@ mod tests {
             trainer.commands(),
             vec![Command::Start, Command::Pause, Command::Stop]
         );
+    }
+
+    #[tokio::test]
+    async fn records_targets_grades_and_run_commands_in_the_order_sent() {
+        let trainer = power_trainer();
+        trainer.request_control().await.unwrap();
+
+        trainer.set_target_power(150).await.unwrap();
+        trainer.start().await.unwrap();
+        trainer.set_simulation_grade(3).await.unwrap();
+        trainer.set_target_power(200).await.unwrap();
+
+        assert_eq!(
+            trainer.sent(),
+            vec![
+                Sent::Target(150),
+                Sent::Run(Command::Start),
+                Sent::Grade(3),
+                Sent::Target(200),
+            ]
+        );
+        assert_eq!(
+            trainer.simulation_params(),
+            Some(SimulationParams::at_grade(3.0))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_grade_is_not_recorded() {
+        let trainer = power_trainer();
+        trainer.without_feature(Feature::SimulationParameters);
+        trainer.request_control().await.unwrap();
+
+        assert_eq!(
+            trainer.set_simulation_grade(3).await,
+            Err(TrainerError::FeatureNotSupported(
+                Feature::SimulationParameters
+            ))
+        );
+        assert_eq!(trainer.sent(), Vec::new());
     }
 
     #[tokio::test]

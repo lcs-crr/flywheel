@@ -2,6 +2,7 @@
 
 use adw::prelude::*;
 use flywheel_core::{Format, Ftp, Workout, format_total};
+use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
 use uuid::Uuid;
@@ -21,8 +22,8 @@ pub struct Library {
     unreadable: gtk::Label,
     /// The workouts that the list shows, kept so that the rows can be built again when the trainer or the FTP changes.
     workouts: Vec<Workout>,
-    /// Whether a trainer is connected.
-    trainer: bool,
+    /// The features of the connected trainer, or None when none is connected.
+    trainer: Option<Features>,
     /// The FTP, or None while it is unknown.
     ftp: Option<Ftp>,
 }
@@ -35,8 +36,8 @@ pub enum LibraryInput {
         workouts: Vec<Workout>,
         unreadable: usize,
     },
-    /// Whether a trainer is connected, so each Ride button is enabled or says why it is not.
-    TrainerConnected(bool),
+    /// The features of the connected trainer, or None when none is connected, so each Ride button is enabled or says why it is not.
+    TrainerConnected(Option<Features>),
     /// The FTP, or None while it is unknown, so each Ride button is enabled or says why it is not.
     SetFtp(Option<Ftp>),
 }
@@ -222,7 +223,7 @@ impl SimpleComponent for Library {
             stack,
             unreadable,
             workouts: Vec::new(),
-            trainer: false,
+            trainer: None,
             ftp: None,
         };
         ComponentParts { model, widgets: () }
@@ -245,8 +246,8 @@ impl SimpleComponent for Library {
                 self.unreadable.set_label(&unreadable_text(unreadable));
                 self.unreadable.set_visible(unreadable > 0);
             }
-            LibraryInput::TrainerConnected(connected) => {
-                self.trainer = connected;
+            LibraryInput::TrainerConnected(features) => {
+                self.trainer = features;
                 self.rebuild(&sender);
             }
             LibraryInput::SetFtp(ftp) => {

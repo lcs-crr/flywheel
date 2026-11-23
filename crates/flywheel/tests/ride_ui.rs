@@ -13,7 +13,7 @@ use common::ui::{Ui, run};
 use common::widgets::{click, descendants, find_action_row, find_button, find_label};
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{Block, Workout};
-use flywheel_trainer::fake::{Command, FakeBackend};
+use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
@@ -23,7 +23,8 @@ const TRAINER_A: &str = "Test Trainer A";
 const WORKOUT: &str = "Steady ride";
 
 const NO_TRAINER: &str = "Connect a trainer to ride this workout.";
-const NOT_RIDEABLE: &str = "This workout has a block that cannot be ridden yet.";
+const NO_SIMULATION: &str =
+    "This trainer cannot do simulation mode, which a free-ride block needs.";
 
 /// A clock that moves only when the test moves it, so a ride takes no real time.
 #[derive(Default)]
@@ -632,7 +633,7 @@ fn intervals_show_each_work_and_rest_part_and_send_its_target() {
 }
 
 #[test]
-fn a_free_ride_block_gives_the_not_rideable_reason_on_the_ride_button() {
+fn a_free_ride_on_a_trainer_without_simulation_gives_its_reason_on_the_ride_button() {
     run(|ui| {
         let free = Block::free_ride(600).expect("a valid free ride");
         let folder = folder_with_workout(&workout_with("Free ride", free));
@@ -650,9 +651,223 @@ fn a_free_ride_block_gives_the_not_rideable_reason_on_the_ride_button() {
         let ride = library_ride_button(&window, "Free ride").expect("the Ride button");
         assert!(
             !ride.is_sensitive(),
-            "Ride is enabled for a workout with a free-ride block"
+            "Ride is enabled for a free ride on a trainer that cannot simulate"
         );
-        assert_eq!(ride.tooltip_text().as_deref(), Some(NOT_RIDEABLE));
+        assert_eq!(ride.tooltip_text().as_deref(), Some(NO_SIMULATION));
+    });
+}
+
+/// Features of a trainer that can also simulate a road, which a free-ride block needs.
+fn simulating_features() -> Features {
+    Features {
+        simulation_parameters: true,
+        ..ride_features()
+    }
+}
+
+/// A backend with trainer A, which can ride and simulate a road.
+fn simulating_backend() -> Arc<FakeBackend> {
+    let backend = Arc::new(FakeBackend::new());
+    backend.add_trainer(TRAINER_A_ID, TRAINER_A, simulating_features());
+    backend
+}
+
+/// The text of the grade label for `percent`, with a true minus sign as the buttons have.
+fn grade_text(percent: i32) -> String {
+    if percent < 0 {
+        format!("Grade −{}%", percent.unsigned_abs())
+    } else {
+        format!("Grade {percent}%")
+    }
+}
+
+/// Presses the grade button `label`, then waits until the grade shows `percent`.
+fn press_grade(ui: &Ui, window: &impl IsA<gtk::Widget>, label: &str, percent: i32) {
+    click(&find_button(window, label).expect("the grade button"));
+    wait_for_label(ui, window, &grade_text(percent));
+}
+
+/// Waits until the trainer has been sent `expected`, in order, among its targets, grades and run commands.
+fn wait_for_sent(ui: &Ui, backend: &FakeBackend, expected: &[Sent]) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || backend
+            .last_connected()
+            .is_some_and(|fake| fake.sent() == expected)),
+        "the trainer did not receive {expected:?}; it received {:?}",
+        backend.last_connected().map(|fake| fake.sent())
+    );
+}
+
+#[test]
+fn a_free_ride_sends_its_grade_between_the_targets_in_order() {
+    run(|ui| {
+        let mut saved = workout(1, WORKOUT, &[(50, 60)]);
+        saved
+            .add_block(Block::free_ride(60).expect("a valid free ride"))
+            .expect("room for the block");
+        saved
+            .add_block(Block::steady(100, 60).expect("a valid block"))
+            .expect("room for the block");
+        let folder = folder_with_workout(&saved);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        assert!(
+            find_button(&window, "Grade +1%").is_none(),
+            "the grade buttons show in a steady block"
+        );
+
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Free ride");
+        wait_for_label(ui, &window, "Grade 0%");
+        wait_for_sent(
+            ui,
+            &backend,
+            &[Sent::Run(Command::Start), Sent::Target(100), Sent::Grade(0)],
+        );
+        press_grade(ui, &window, "Grade +1%", 1);
+        press_grade(ui, &window, "Grade +1%", 2);
+
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        wait_for_sent(
+            ui,
+            &backend,
+            &[
+                Sent::Run(Command::Start),
+                Sent::Target(100),
+                Sent::Grade(0),
+                Sent::Grade(1),
+                Sent::Grade(2),
+                Sent::Target(200),
+            ],
+        );
+    });
+}
+
+#[test]
+fn the_grade_goes_down_to_minus_ten_and_its_button_is_insensitive_there() {
+    run(|ui| {
+        let coast = workout_with("Coast", Block::free_ride(600).expect("a valid free ride"));
+        let folder = folder_with_workout(&coast);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Coast");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Grade 0%");
+        for percent in (-10..0).rev() {
+            press_grade(ui, &window, "Grade −1%", percent);
+        }
+        assert!(
+            !find_button(&window, "Grade −1%")
+                .expect("the Easier grade button")
+                .is_sensitive(),
+            "Easier is enabled at -10%"
+        );
+
+        let mut expected = vec![Sent::Run(Command::Start), Sent::Grade(0)];
+        expected.extend((-10..0).rev().map(Sent::Grade));
+        wait_for_sent(ui, &backend, &expected);
+    });
+}
+
+#[test]
+fn a_steady_block_shows_no_grade_buttons() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+
+        assert!(find_button(&window, "Grade +1%").is_none());
+        assert!(find_button(&window, "Grade −1%").is_none());
+    });
+}
+
+#[test]
+fn pausing_a_free_ride_and_resuming_starts_the_trainer_then_sends_the_grade() {
+    run(|ui| {
+        let coast = workout_with("Coast", Block::free_ride(600).expect("a valid free ride"));
+        let folder = folder_with_workout(&coast);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Coast");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Grade 0%");
+        press_grade(ui, &window, "Grade +1%", 1);
+
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+        press_grade(ui, &window, "Grade +1%", 2);
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+
+        wait_for_sent(
+            ui,
+            &backend,
+            &[
+                Sent::Run(Command::Start),
+                Sent::Grade(0),
+                Sent::Grade(1),
+                Sent::Run(Command::Pause),
+                Sent::Run(Command::Start),
+                Sent::Grade(2),
+            ],
+        );
+    });
+}
+
+#[test]
+fn skipping_out_of_a_free_ride_sends_the_next_target_and_harder_is_insensitive_during_it() {
+    run(|ui| {
+        let mut saved = workout_with("Coast", Block::free_ride(60).expect("a valid free ride"));
+        saved
+            .add_block(Block::steady(100, 60).expect("a valid block"))
+            .expect("room for the block");
+        let folder = folder_with_workout(&saved);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Coast");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Grade 0%");
+        press_grade(ui, &window, "Grade +1%", 1);
+        assert!(
+            !find_button(&window, "Intensity +5%")
+                .expect("the Harder button")
+                .is_sensitive(),
+            "Harder is enabled during a free ride"
+        );
+
+        click(&skip_button(&window));
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        wait_for_sent(
+            ui,
+            &backend,
+            &[
+                Sent::Run(Command::Start),
+                Sent::Grade(0),
+                Sent::Grade(1),
+                Sent::Target(200),
+            ],
+        );
     });
 }
 

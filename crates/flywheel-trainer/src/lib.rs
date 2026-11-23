@@ -112,6 +112,12 @@ pub trait Trainer: Send + Sync {
     async fn set_target_power(&self, watts: u16) -> Result<(), TrainerError>;
     /// Sets the indoor bike simulation parameters.
     async fn set_simulation_params(&self, params: SimulationParams) -> Result<(), TrainerError>;
+    /// Sets the road grade to `percent`, with no wind and a typical road bike's resistance. A trainer that
+    /// does not advertise simulation parameters refuses it.
+    async fn set_simulation_grade(&self, percent: i32) -> Result<(), TrainerError> {
+        self.set_simulation_params(SimulationParams::at_grade(percent as f32))
+            .await
+    }
     async fn start(&self) -> Result<(), TrainerError>;
     async fn pause(&self) -> Result<(), TrainerError>;
     async fn stop(&self) -> Result<(), TrainerError>;
@@ -137,6 +143,18 @@ pub struct SimulationParams {
     pub grade_percent: f32,
     pub crr: f32,
     pub cw_kg_per_m: f32,
+}
+
+impl SimulationParams {
+    /// The parameters for a road at `grade_percent`, with no wind and a typical road bike's resistance (Crr 0.004, Cw 0.51 kg/m).
+    pub fn at_grade(grade_percent: f32) -> Self {
+        Self {
+            wind_speed_mps: 0.0,
+            grade_percent,
+            crr: 0.004,
+            cw_kg_per_m: 0.51,
+        }
+    }
 }
 
 /// Why a trainer operation or a trainer message could not be used.

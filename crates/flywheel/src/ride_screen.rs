@@ -51,6 +51,10 @@ pub enum RideScreenInput {
     Easier,
     /// The rider pressed Intensity +5%.
     Harder,
+    /// The rider pressed Grade −1%, on a free ride.
+    GradeDown,
+    /// The rider pressed Grade +1%, on a free ride.
+    GradeUp,
     /// The window is closing. The trainer is told to stop, and `done` is sent once it has taken every command so far.
     Flush(oneshot::Sender<()>),
 }
@@ -92,6 +96,10 @@ pub struct RideScreen {
     easier: gtk::Button,
     harder: gtk::Button,
     skip: gtk::Button,
+    grade: gtk::Label,
+    grades: gtk::Box,
+    grade_down: gtk::Button,
+    grade_up: gtk::Button,
 }
 
 /// The task that forwards the trainer's readings to the page. It stops when the page is dropped.
@@ -145,6 +153,15 @@ fn column(children: &[&gtk::Widget]) -> gtk::Box {
     column
 }
 
+/// The road grade in words, with a true minus sign for a downhill, as the grade buttons have.
+fn grade_text(percent: i32) -> String {
+    if percent < 0 {
+        format!("Grade −{}%", percent.unsigned_abs())
+    } else {
+        format!("Grade {percent}%")
+    }
+}
+
 impl SimpleComponent for RideScreen {
     type Init = RideScreenInit;
     type Input = RideScreenInput;
@@ -169,6 +186,8 @@ impl SimpleComponent for RideScreen {
         let block = heading("");
         let part = detail("");
         let target = detail("");
+        let grade = detail("");
+        grade.set_visible(false);
         let time_left = detail("");
         let workout_left = detail("");
         let next = detail("");
@@ -187,6 +206,7 @@ impl SimpleComponent for RideScreen {
             block.upcast_ref(),
             part.upcast_ref(),
             target.upcast_ref(),
+            grade.upcast_ref(),
             time_left.upcast_ref(),
             workout_left.upcast_ref(),
             next.upcast_ref(),
@@ -247,6 +267,18 @@ impl SimpleComponent for RideScreen {
         tuning.append(&harder);
         tuning.append(&skip);
 
+        let grade_down = gtk::Button::with_label("Grade −1%");
+        let grade_down_sender = sender.clone();
+        grade_down.connect_clicked(move |_| grade_down_sender.input(RideScreenInput::GradeDown));
+        let grade_up = gtk::Button::with_label("Grade +1%");
+        let grade_up_sender = sender.clone();
+        grade_up.connect_clicked(move |_| grade_up_sender.input(RideScreenInput::GradeUp));
+        let grades = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        grades.set_halign(gtk::Align::Center);
+        grades.set_visible(false);
+        grades.append(&grade_down);
+        grades.append(&grade_up);
+
         let content = gtk::Box::new(gtk::Orientation::Vertical, 24);
         content.set_margin_top(24);
         content.set_margin_bottom(24);
@@ -255,6 +287,7 @@ impl SimpleComponent for RideScreen {
         content.append(&stack);
         content.append(&lost_message);
         content.append(&tuning);
+        content.append(&grades);
         content.append(&controls);
 
         let toolbar = adw::ToolbarView::new();
@@ -321,6 +354,10 @@ impl SimpleComponent for RideScreen {
             easier,
             harder,
             skip,
+            grade,
+            grades,
+            grade_down,
+            grade_up,
         };
         model.refresh();
         ComponentParts { model, widgets: () }
@@ -351,6 +388,8 @@ impl SimpleComponent for RideScreen {
             RideScreenInput::SkipBlock => self.session.skip_block(),
             RideScreenInput::Easier => self.session.nudge_down(),
             RideScreenInput::Harder => self.session.nudge_up(),
+            RideScreenInput::GradeDown => self.session.grade_down(),
+            RideScreenInput::GradeUp => self.session.grade_up(),
             RideScreenInput::Flush(done) => {
                 self.session.stop();
                 let flushed = self.session.flushed();
@@ -398,11 +437,21 @@ impl RideScreen {
                         }
                         None => self.part.set_visible(false),
                     }
-                    self.target.set_label(&format!(
-                        "Target {}% ({} W)",
-                        ride.target_percent().unwrap_or(0),
-                        ride.target_watts().unwrap_or(0)
-                    ));
+                    match ride.grade_percent() {
+                        Some(percent) => {
+                            self.target.set_label("Free ride");
+                            self.grade.set_label(&grade_text(percent));
+                            self.grade.set_visible(true);
+                        }
+                        None => {
+                            self.target.set_label(&format!(
+                                "Target {}% ({} W)",
+                                ride.target_percent().unwrap_or(0),
+                                ride.target_watts().unwrap_or(0)
+                            ));
+                            self.grade.set_visible(false);
+                        }
+                    }
                     let left = ride.time_left_in_block().unwrap_or_default();
                     self.time_left
                         .set_label(&format!("{} left in block", format_total(left.as_secs())));
@@ -483,12 +532,16 @@ impl RideScreen {
             .set_visible(self.readings.heart_rate_reported());
     }
 
-    /// Shows the intensity and skip buttons while the ride is on. Skip is allowed only while a block is being ridden, so not in the countdown, and the intensity buttons stop at their limits.
+    /// Shows the intensity and skip buttons while the ride is on. Skip is allowed only while a block is being ridden, so not in the countdown, and the intensity buttons stop at their limits and are off during a free ride. The grade buttons show only during a free ride, and stop at their limits.
     fn refresh_tuning(&self, ride: &Ride, over: bool) {
         self.tuning.set_visible(!over);
         self.skip
             .set_sensitive(ride.block_index().is_some() && !over);
         self.easier.set_sensitive(ride.can_nudge_down());
         self.harder.set_sensitive(ride.can_nudge_up());
+        self.grades
+            .set_visible(ride.grade_percent().is_some() && !over);
+        self.grade_down.set_sensitive(ride.can_grade_down());
+        self.grade_up.set_sensitive(ride.can_grade_up());
     }
 }

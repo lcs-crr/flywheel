@@ -9,6 +9,7 @@ use flywheel_core::{
     ExportError, Format, Ftp, Ride, Workout, WorkoutStore, export_workout, import_workout, plan,
     sort_workouts, unique_name,
 };
+use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
 use relm4::tokio::sync::oneshot;
@@ -135,7 +136,7 @@ impl Workspace {
             .forward(sender.input_sender(), |output| match output {
                 ComposerOutput::Ride(workout) => WorkspaceInput::RideFromComposer(workout),
             });
-        composer.emit(ComposerInput::TrainerConnected(self.trainer.is_some()));
+        composer.emit(ComposerInput::TrainerConnected(self.trainer_features()));
         let page = composer.widget().clone();
         self.navigation.push(&page);
         self.composer = Some(composer);
@@ -146,7 +147,7 @@ impl Workspace {
         if self.ride.is_some() {
             return;
         }
-        if let Some(reason) = blocked_reason(workout, self.trainer.is_some(), self.ftp) {
+        if let Some(reason) = blocked_reason(workout, self.trainer_features(), self.ftp) {
             self.toast(&reason);
             return;
         }
@@ -169,11 +170,18 @@ impl Workspace {
         self.ride = Some(controller);
     }
 
-    /// Tells the library and the open composer whether a trainer is connected, so their Ride buttons follow it.
-    fn set_trainer_connected(&self, connected: bool) {
-        self.library.emit(LibraryInput::TrainerConnected(connected));
+    /// The features of the connected trainer, or None when none is connected.
+    fn trainer_features(&self) -> Option<Features> {
+        self.trainer
+            .as_ref()
+            .map(|connected| connected.trainer().features())
+    }
+
+    /// Tells the library and the open composer whether a trainer is connected and what it can do, so their Ride buttons follow it.
+    fn set_trainer_connected(&self, features: Option<Features>) {
+        self.library.emit(LibraryInput::TrainerConnected(features));
         if let Some(composer) = &self.composer {
-            composer.emit(ComposerInput::TrainerConnected(connected));
+            composer.emit(ComposerInput::TrainerConnected(features));
         }
     }
 
@@ -432,14 +440,14 @@ impl SimpleComponent for Workspace {
             }
             WorkspaceInput::TrainerConnected(trainer) => {
                 self.trainer = Some(trainer);
-                self.set_trainer_connected(true);
+                self.set_trainer_connected(self.trainer_features());
             }
             WorkspaceInput::TrainerDisconnected => {
                 self.trainer = None;
                 if let Some(ride) = &self.ride {
                     ride.emit(RideScreenInput::TrainerLost);
                 }
-                self.set_trainer_connected(false);
+                self.set_trainer_connected(None);
             }
             WorkspaceInput::Close(done) => match &self.ride {
                 Some(ride) => ride.emit(RideScreenInput::Flush(done)),

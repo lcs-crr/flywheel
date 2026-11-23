@@ -6,6 +6,7 @@ use flywheel_core::{
     parse_block_duration, parse_repetitions, parse_rest_duration, parse_target_percent,
     parse_work_duration, target_watts,
 };
+use flywheel_trainer::Features;
 use relm4::prelude::*;
 
 use crate::chart::Chart;
@@ -90,8 +91,8 @@ pub enum ComposerInput {
     SetFtp(Ftp),
     /// The rider pressed Ride.
     Ride,
-    /// A trainer was connected or lost, so the Ride button is enabled or says why not.
-    TrainerConnected(bool),
+    /// A trainer was connected or lost, as the features of the connected trainer or None, so the Ride button is enabled or says why not.
+    TrainerConnected(Option<Features>),
 }
 
 /// What the composer reports to the workspace.
@@ -118,8 +119,8 @@ pub struct Composer {
     ride_button: gtk::Button,
     /// The reason the workout cannot be ridden yet, shown beside the Ride button while there is one.
     ride_reason: gtk::Label,
-    /// Whether a trainer is connected.
-    trainer: bool,
+    /// The features of the connected trainer, or None when none is connected.
+    trainer: Option<Features>,
 }
 
 /// The widgets of one block that change after it is built: its target fields, the message under its duration, and for an intervals block its own messages and length.
@@ -707,7 +708,7 @@ impl SimpleComponent for Composer {
             rows: Vec::new(),
             ride_button,
             ride_reason,
-            trainer: false,
+            trainer: None,
         };
         model.rebuild_blocks(&sender);
         model.chart.show(&model.workout, model.ftp);
@@ -859,7 +860,7 @@ impl SimpleComponent for Composer {
             ComposerInput::Ride => {
                 let _ = sender.output(ComposerOutput::Ride(self.workout.clone()));
             }
-            ComposerInput::TrainerConnected(connected) => self.trainer = connected,
+            ComposerInput::TrainerConnected(features) => self.trainer = features,
         }
         self.chart.show(&self.workout, self.ftp);
         self.refresh_ride();

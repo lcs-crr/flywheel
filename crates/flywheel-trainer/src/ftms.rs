@@ -326,6 +326,29 @@ mod tests {
     }
 
     #[test]
+    fn encodes_a_grade_with_no_wind_and_the_default_resistance() {
+        // Wind is 0, Crr 0.004 is 40 units (0x28) and Cw 0.51 kg/m is 51 units (0x33). The grade
+        // is in units of 0.01 %: 0 %, +5 % (500, 0x01F4), -3 % (-300, 0xFED4), +20 % (2000, 0x07D0)
+        // and -10 % (-1000, 0xFC18).
+        let cases = [
+            (0.0, [0x00, 0x00]),
+            (5.0, [0xF4, 0x01]),
+            (-3.0, [0xD4, 0xFE]),
+            (20.0, [0xD0, 0x07]),
+            (-10.0, [0x18, 0xFC]),
+        ];
+        for (grade, [lo, hi]) in cases {
+            assert_eq!(
+                encode_control_request(ControlRequest::SetSimulationParams(
+                    SimulationParams::at_grade(grade)
+                )),
+                vec![0x11, 0x00, 0x00, lo, hi, 0x28, 0x33],
+                "grade {grade} %"
+            );
+        }
+    }
+
+    #[test]
     fn rounds_simulation_parameters_to_the_nearest_spec_unit() {
         // Grade 6.126 % is 612.6 units, which rounds to 613 (0x0265).
         // Cw 0.517 kg/m is 51.7 units, which rounds to 52 (0x34).

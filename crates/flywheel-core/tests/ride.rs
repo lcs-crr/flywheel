@@ -6,7 +6,7 @@ use flywheel_core::{
     Block, Ftp, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState, Workout, plan,
 };
 
-use RideCommand::{Pause, Resume, SetTargetWatts, Start, Stop};
+use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
 
 fn s(secs: u64) -> Duration {
     Duration::from_secs(secs)
@@ -263,18 +263,209 @@ fn an_empty_workout_has_nothing_to_ride() {
     );
 }
 
+/// A ride of the given blocks at FTP 200, started and moved past its five-second countdown, so the first block is running.
+fn riding(blocks: &[Block]) -> Ride {
+    let mut ride = ride_of(blocks);
+    ride.start();
+    ride.advance(s(5));
+    ride
+}
+
 #[test]
-fn a_free_ride_block_cannot_be_ridden_yet() {
+fn a_free_ride_block_plans_as_one_part_with_no_target() {
     let mut free = workout(&[]);
     free.add_block(Block::free_ride(600).expect("a valid free ride"))
         .expect("room for the block");
 
-    let error = plan(&free).expect_err("a free ride has no plan yet");
+    let planned = plan(&free).expect("a free ride can be planned");
 
-    assert_eq!(
-        error.to_string(),
-        "This workout has a block that cannot be ridden yet."
+    assert_eq!(planned.blocks().len(), 1);
+    let parts = planned.blocks()[0].parts();
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].target, PartTarget::Free);
+    assert_eq!(parts[0].duration, s(600));
+    assert_eq!(parts[0].label, None);
+}
+
+#[test]
+fn only_a_plan_with_a_free_ride_needs_simulation() {
+    assert!(plan(&workout(&[(50, 60)])).is_ok());
+    assert!(!ride(&[(50, 60)]).plan().needs_simulation());
+    assert!(
+        ride_of(&[Block::free_ride(60).expect("a valid free ride")])
+            .plan()
+            .needs_simulation()
     );
+}
+
+#[test]
+fn a_free_ride_starts_at_grade_zero_when_its_countdown_ends() {
+    let mut ride = ride_of(&[Block::free_ride(600).expect("a valid free ride")]);
+
+    assert_eq!(ride.start(), vec![Start]);
+    assert_eq!(ride.advance(s(4)), Vec::new());
+    assert_eq!(ride.advance(s(1)), vec![SetSimulationGrade(0)]);
+    assert_eq!(ride.grade_percent(), Some(0));
+    assert_eq!(ride.target_watts(), None);
+    assert_eq!(ride.target_percent(), None);
+    assert_eq!(label_text(&ride), None);
+}
+
+#[test]
+fn the_grade_moves_in_whole_percent_and_stops_at_the_limits() {
+    let mut ride = riding(&[Block::free_ride(600).expect("a valid free ride")]);
+
+    for grade in (-10..0).rev() {
+        assert_eq!(ride.grade_down(), vec![SetSimulationGrade(grade)]);
+    }
+    assert!(!ride.can_grade_down());
+    assert_eq!(ride.grade_down(), Vec::new());
+    assert_eq!(ride.grade_percent(), Some(-10));
+
+    for grade in -9..=20 {
+        assert_eq!(ride.grade_up(), vec![SetSimulationGrade(grade)]);
+    }
+    assert!(!ride.can_grade_up());
+    assert_eq!(ride.grade_up(), Vec::new());
+    assert_eq!(ride.grade_percent(), Some(20));
+}
+
+#[test]
+fn a_grade_change_outside_a_free_ride_sends_nothing() {
+    let mut steady = riding(&[Block::steady(50, 60).expect("a valid block")]);
+
+    assert_eq!(steady.grade_percent(), None);
+    assert!(!steady.can_grade_up());
+    assert_eq!(steady.grade_up(), Vec::new());
+    assert_eq!(steady.grade_down(), Vec::new());
+}
+
+#[test]
+fn a_grade_change_while_paused_waits_for_the_resume() {
+    let mut ride = riding(&[Block::free_ride(600).expect("a valid free ride")]);
+    assert_eq!(ride.grade_up(), vec![SetSimulationGrade(1)]);
+    assert_eq!(ride.pause(), vec![Pause]);
+
+    assert_eq!(ride.grade_up(), Vec::new());
+    assert_eq!(ride.grade_percent(), Some(2));
+    assert_eq!(ride.resume(), vec![Resume, SetSimulationGrade(2)]);
+}
+
+#[test]
+fn a_second_free_ride_starts_at_grade_zero_again() {
+    let mut ride = riding(&[
+        Block::free_ride(10).expect("a valid free ride"),
+        Block::free_ride(10).expect("a valid free ride"),
+    ]);
+    for grade in 1..=3 {
+        assert_eq!(ride.grade_up(), vec![SetSimulationGrade(grade)]);
+    }
+
+    assert_eq!(ride.advance(s(10)), vec![SetSimulationGrade(0)]);
+    assert_eq!(ride.grade_percent(), Some(0));
+}
+
+#[test]
+fn a_steady_block_after_a_free_ride_sends_its_target() {
+    let mut ride = ride_of(&[
+        Block::free_ride(10).expect("a valid free ride"),
+        Block::steady(50, 10).expect("a valid block"),
+    ]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetSimulationGrade(0)]);
+    assert_eq!(ride.advance(s(10)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.grade_percent(), None);
+    assert_eq!(ride.target_watts(), Some(100));
+}
+
+#[test]
+fn resuming_a_free_ride_starts_the_trainer_then_sends_the_grade() {
+    let mut ride = riding(&[Block::free_ride(600).expect("a valid free ride")]);
+    assert_eq!(ride.grade_up(), vec![SetSimulationGrade(1)]);
+    assert_eq!(ride.grade_up(), vec![SetSimulationGrade(2)]);
+    assert_eq!(ride.pause(), vec![Pause]);
+
+    assert_eq!(ride.resume(), vec![Resume, SetSimulationGrade(2)]);
+}
+
+#[test]
+fn skipping_into_a_free_ride_starts_it_at_grade_zero_and_a_paused_skip_waits() {
+    let mut ride = riding(&[
+        Block::steady(50, 60).expect("a valid block"),
+        Block::free_ride(60).expect("a valid free ride"),
+    ]);
+    assert_eq!(ride.pause(), vec![Pause]);
+    assert_eq!(ride.skip_block(), Vec::new());
+    assert_eq!(ride.grade_up(), Vec::new());
+
+    assert_eq!(ride.resume(), vec![Resume, SetSimulationGrade(1)]);
+}
+
+#[test]
+fn skipping_into_a_free_ride_while_running_sends_grade_zero() {
+    let mut ride = riding(&[
+        Block::steady(50, 60).expect("a valid block"),
+        Block::free_ride(60).expect("a valid free ride"),
+    ]);
+
+    assert_eq!(ride.skip_block(), vec![SetSimulationGrade(0)]);
+    assert_eq!(ride.grade_percent(), Some(0));
+}
+
+#[test]
+fn skipping_out_of_a_free_ride_sends_the_next_target() {
+    let mut ride = riding(&[
+        Block::free_ride(60).expect("a valid free ride"),
+        Block::steady(50, 60).expect("a valid block"),
+    ]);
+    assert_eq!(ride.grade_up(), vec![SetSimulationGrade(1)]);
+
+    assert_eq!(ride.skip_block(), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.grade_percent(), None);
+}
+
+#[test]
+fn a_free_ride_that_ends_the_workout_sends_one_stop() {
+    let mut ride = ride_of(&[Block::free_ride(10).expect("a valid free ride")]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(15)), vec![SetSimulationGrade(0), Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+    assert_eq!(ride.stop(), Vec::new());
+}
+
+#[test]
+fn skipping_a_final_free_ride_sends_one_stop() {
+    let mut ride = riding(&[
+        Block::steady(50, 60).expect("a valid block"),
+        Block::free_ride(60).expect("a valid free ride"),
+    ]);
+    assert_eq!(ride.skip_block(), vec![SetSimulationGrade(0)]);
+
+    assert_eq!(ride.skip_block(), vec![Stop]);
+    assert_eq!(ride.skip_block(), Vec::new());
+}
+
+#[test]
+fn the_nudge_sends_nothing_during_a_free_ride_and_keeps_its_value() {
+    let mut ride = riding(&[Block::free_ride(60).expect("a valid free ride")]);
+
+    assert!(!ride.can_nudge_up());
+    assert_eq!(ride.nudge_up(), Vec::new());
+    assert_eq!(ride.nudge_percent(), 100);
+}
+
+#[test]
+fn the_next_line_and_the_time_left_treat_a_free_ride_as_a_block() {
+    let ride = riding(&[
+        Block::steady(50, 60).expect("a valid block"),
+        Block::free_ride(600).expect("a valid free ride"),
+    ]);
+
+    assert_eq!(ride.next_text().as_deref(), Some("Next: Free ride, 10:00"));
+    assert_eq!(ride.time_left_in_block(), Some(s(60)));
+    assert_eq!(ride.time_left_in_workout(), Some(s(660)));
 }
 
 #[test]

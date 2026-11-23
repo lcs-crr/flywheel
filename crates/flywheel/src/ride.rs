@@ -4,13 +4,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use flywheel_core::{Ftp, Ride, RideCommand, Workout, plan};
-use flywheel_trainer::{Trainer, TrainerError};
+use flywheel_trainer::{Feature, Features, Trainer, TrainerError};
 use relm4::tokio::sync::{mpsc, oneshot};
 
 /// The reason shown when no trainer is connected.
 pub const NO_TRAINER: &str = "Connect a trainer to ride this workout.";
 /// The reason shown when the FTP is not known yet.
 pub const NO_FTP: &str = "Set your FTP in Preferences to ride this workout.";
+/// The reason shown when the trainer cannot simulate a road, which a free-ride block needs.
+pub const NO_SIMULATION: &str =
+    "This trainer cannot do simulation mode, which a free-ride block needs.";
 
 /// Where a ride gets its time. The app reads the system's monotonic clock, and the tests move a clock by hand.
 pub trait RideClock: Send + Sync {
@@ -99,6 +102,7 @@ async fn send_command(trainer: &dyn Trainer, command: RideCommand) -> Result<(),
                 .set_target_power(u16::try_from(watts).unwrap_or(u16::MAX))
                 .await
         }
+        RideCommand::SetSimulationGrade(percent) => trainer.set_simulation_grade(percent).await,
         RideCommand::Pause => trainer.pause().await,
         RideCommand::Stop => trainer.stop().await,
     }
@@ -192,19 +196,37 @@ impl Session {
         let commands = self.ride.nudge_down();
         self.queue.send(commands);
     }
+
+    /// Raises the road grade of this free ride by 1%.
+    pub fn grade_up(&mut self) {
+        self.tick();
+        let commands = self.ride.grade_up();
+        self.queue.send(commands);
+    }
+
+    /// Lowers the road grade of this free ride by 1%.
+    pub fn grade_down(&mut self) {
+        self.tick();
+        let commands = self.ride.grade_down();
+        self.queue.send(commands);
+    }
 }
 
-/// Why a workout cannot be ridden, or None when it can. The trainer is checked first, then the plan of the workout, then the FTP.
+/// Why a workout cannot be ridden, or None when it can. The trainer is checked first, then the plan of the workout, then the simulation a free ride needs, then the FTP.
 pub fn blocked_reason(
     workout: &Workout,
-    trainer_connected: bool,
+    trainer: Option<Features>,
     ftp: Option<Ftp>,
 ) -> Option<String> {
-    if !trainer_connected {
+    let Some(features) = trainer else {
         return Some(NO_TRAINER.to_owned());
-    }
-    if let Err(error) = plan(workout) {
-        return Some(error.to_string());
+    };
+    let plan = match plan(workout) {
+        Ok(plan) => plan,
+        Err(error) => return Some(error.to_string()),
+    };
+    if plan.needs_simulation() && !features.supports(Feature::SimulationParameters) {
+        return Some(NO_SIMULATION.to_owned());
     }
     if ftp.is_none() {
         return Some(NO_FTP.to_owned());

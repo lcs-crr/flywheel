@@ -27,8 +27,8 @@ const DISPLAY: &str = ":0";
 /// The ID of the application that the tests register. It is not the app's own ID, so a running Flywheel never meets it.
 const TEST_APP_ID: &str = "io.github.OWNER.Flywheel.Tests";
 
-/// How long a test waits for the GTK thread to answer. A test that takes longer is stuck inside GTK, so it fails here rather than hanging the run.
-const JOB_DEADLINE: Duration = Duration::from_secs(60);
+/// How long a test waits for the GTK thread to answer, counted from when it asks, so the tests queued before it count too. The GTK thread runs one test at a time, and a test that waits longer than this is stuck inside GTK, so it fails here rather than hanging the run.
+const JOB_DEADLINE: Duration = Duration::from_secs(300);
 
 /// How long the bus and the display may take to start accepting connections.
 const START_DEADLINE: Duration = Duration::from_secs(10);

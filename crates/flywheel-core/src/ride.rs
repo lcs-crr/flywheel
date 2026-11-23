@@ -20,6 +20,10 @@ const NUDGE_MIN: u32 = 50;
 /// The highest intensity a ride can be nudged to, in percent.
 const NUDGE_MAX: u32 = 150;
 
+/// The road grade of a free ride, in whole percent: it starts at 0 and moves in steps of 1 within these limits.
+const GRADE_MIN: i32 = -10;
+const GRADE_MAX: i32 = 20;
+
 /// Which part of an intervals block a part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IntervalPart {
@@ -48,11 +52,12 @@ impl fmt::Display for PartLabel {
     }
 }
 
-/// How the target of a part is set: at one percent of FTP for the whole part, or moving in a straight line from a start percent to an end percent over it.
+/// How the target of a part is set: at one percent of FTP for the whole part, or moving in a straight line from a start percent to an end percent over it. A free-ride part has no target: the trainer simulates the road at the grade the rider sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartTarget {
     Hold(u32),
     Ramp { start: u32, end: u32 },
+    Free,
 }
 
 /// One part of a planned block: a span of the ride with its target, how long it lasts, and the label of an intervals part.
@@ -109,6 +114,14 @@ impl Plan {
         self.blocks.iter().map(|block| block.duration).sum()
     }
 
+    /// Whether the ride needs the trainer's simulation mode, which a free-ride block uses.
+    pub fn needs_simulation(&self) -> bool {
+        self.blocks
+            .iter()
+            .flat_map(|block| block.parts.iter())
+            .any(|part| part.target == PartTarget::Free)
+    }
+
     fn part(&self, block: usize, part: usize) -> &PlannedPart {
         &self.blocks[block].parts[part]
     }
@@ -130,11 +143,9 @@ impl Plan {
 pub enum PlanError {
     #[error("Nothing to ride: this workout has no blocks.")]
     Empty,
-    #[error("This workout has a block that cannot be ridden yet.")]
-    Unsupported,
 }
 
-/// The plan of a workout: its blocks as the ride runs them. A steady block is one part at its target, a ramp block is one part that moves from its start to its end, and an intervals block is a work part and a rest part for each repetition. A free-ride block has no plan yet, so a workout with one is refused as unsupported.
+/// The plan of a workout: its blocks as the ride runs them. A steady block is one part at its target, a ramp block is one part that moves from its start to its end, an intervals block is a work part and a rest part for each repetition, and a free-ride block is one part with no target.
 pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
     if workout.blocks.is_empty() {
         return Err(PlanError::Empty);
@@ -183,7 +194,14 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 rest_percent,
                 rest_secs,
             )),
-            Block::FreeRide { .. } => Err(PlanError::Unsupported),
+            Block::FreeRide { duration_secs } => Ok(PlannedBlock::new(
+                *block,
+                vec![PlannedPart {
+                    target: PartTarget::Free,
+                    duration: secs(duration_secs),
+                    label: None,
+                }],
+            )),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Plan { blocks })
@@ -230,6 +248,8 @@ fn intervals_block(
 pub enum RideCommand {
     Start,
     SetTargetWatts(u32),
+    /// Sets the road grade of a free ride, in whole percent.
+    SetSimulationGrade(i32),
     Pause,
     Resume,
     Stop,
@@ -283,6 +303,7 @@ pub struct Ride {
     phase: Phase,
     elapsed: Duration,
     nudge: u32,
+    grade: i32,
 }
 
 impl Ride {
@@ -294,6 +315,7 @@ impl Ride {
             phase: Phase::Ready,
             elapsed: Duration::ZERO,
             nudge: NUDGE_START,
+            grade: 0,
         }
     }
 
@@ -330,7 +352,7 @@ impl Ride {
                     return commands;
                 }
                 left -= to_go;
-                commands.push(self.command(0, 0, Duration::ZERO));
+                commands.push(self.enter(0, 0, Duration::ZERO));
                 (0, 0, Duration::ZERO)
             }
             Stage::Riding {
@@ -343,7 +365,7 @@ impl Ride {
             let current = *self.plan.part(block, part);
             let end = current.duration;
             let event = match current.target {
-                PartTarget::Hold(_) => end,
+                PartTarget::Hold(_) | PartTarget::Free => end,
                 PartTarget::Ramp { .. } => end.min(Duration::from_secs(into_part.as_secs() + 1)),
             };
             let step = event - into_part;
@@ -372,7 +394,7 @@ impl Ride {
             };
             (block, part) = (next_block, next_part);
             into_part = Duration::ZERO;
-            commands.push(self.command(block, part, into_part));
+            commands.push(self.enter(block, part, into_part));
         }
     }
 
@@ -527,14 +549,61 @@ impl Ride {
 
     /// The target being ridden, as a whole percent of FTP. A ramp's percent moves as the ramp does, and is rounded half up.
     pub fn target_percent(&self) -> Option<u32> {
-        let (part, into_part) = self.riding()?;
+        let (part, into_part) = self.riding_with_target()?;
         Some(self.resolve(&part, into_part).percent)
     }
 
-    /// The target being ridden, in whole watts at this ride's FTP.
+    /// The target being ridden, in whole watts at this ride's FTP. None in a free ride, which has no target.
     pub fn target_watts(&self) -> Option<u32> {
-        let (part, into_part) = self.riding()?;
+        let (part, into_part) = self.riding_with_target()?;
         Some(self.resolve(&part, into_part).watts)
+    }
+
+    /// The road grade of the free ride being ridden or paused in, in whole percent. None outside a free ride.
+    pub fn grade_percent(&self) -> Option<i32> {
+        self.in_free_ride().then_some(self.grade)
+    }
+
+    /// Whether the grade of the free ride can go up by a step. It is fixed once the ride is over.
+    pub fn can_grade_up(&self) -> bool {
+        self.in_free_ride() && self.grade < GRADE_MAX
+    }
+
+    /// Whether the grade of the free ride can go down by a step. It is fixed once the ride is over.
+    pub fn can_grade_down(&self) -> bool {
+        self.in_free_ride() && self.grade > GRADE_MIN
+    }
+
+    /// Raises the grade of the free ride by a step and sends it while the ride runs. Paused, the new grade waits for the resume. Outside a free ride or at the limit nothing changes and nothing is sent.
+    pub fn grade_up(&mut self) -> Vec<RideCommand> {
+        if !self.can_grade_up() {
+            return Vec::new();
+        }
+        self.grade += 1;
+        self.send_grade()
+    }
+
+    /// Lowers the grade of the free ride by a step and sends it while the ride runs. Paused, the new grade waits for the resume. Outside a free ride or at the limit nothing changes and nothing is sent.
+    pub fn grade_down(&mut self) -> Vec<RideCommand> {
+        if !self.can_grade_down() {
+            return Vec::new();
+        }
+        self.grade -= 1;
+        self.send_grade()
+    }
+
+    /// The grade as the trainer should now have it. Nothing is sent while paused, because the next resume sends it.
+    fn send_grade(&self) -> Vec<RideCommand> {
+        match self.phase {
+            Phase::Running(_) => vec![RideCommand::SetSimulationGrade(self.grade)],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The part being ridden with a target, and how far into it the ride is. None in a countdown, and in a free ride.
+    fn riding_with_target(&self) -> Option<(PlannedPart, Duration)> {
+        self.riding()
+            .filter(|(part, _)| part.target != PartTarget::Free)
     }
 
     /// The riding time so far. The countdown and the paused time do not count.
@@ -547,14 +616,14 @@ impl Ride {
         self.nudge
     }
 
-    /// Whether the intensity can go up by a step. It is fixed once the ride is over.
+    /// Whether the intensity can go up by a step. It is fixed once the ride is over, and during a free ride, which has no target to scale.
     pub fn can_nudge_up(&self) -> bool {
-        !self.is_over() && self.nudge < NUDGE_MAX
+        !self.is_over() && !self.in_free_ride() && self.nudge < NUDGE_MAX
     }
 
-    /// Whether the intensity can go down by a step. It is fixed once the ride is over.
+    /// Whether the intensity can go down by a step. It is fixed once the ride is over, and during a free ride, which has no target to scale.
     pub fn can_nudge_down(&self) -> bool {
-        !self.is_over() && self.nudge > NUDGE_MIN
+        !self.is_over() && !self.in_free_ride() && self.nudge > NUDGE_MIN
     }
 
     fn is_over(&self) -> bool {
@@ -608,9 +677,10 @@ impl Ride {
             part: 0,
             into_part: Duration::ZERO,
         };
+        let command = self.enter(next, 0, Duration::ZERO);
         if running {
             self.phase = Phase::Running(stage);
-            vec![self.command(next, 0, Duration::ZERO)]
+            vec![command]
         } else {
             self.phase = Phase::Paused(stage);
             Vec::new()
@@ -636,16 +706,35 @@ impl Ride {
         }
     }
 
-    /// The trainer command that sets the target of a part at `into_part` into it.
+    /// Enters the part at `block` and `part`, and returns the command that starts it. A free ride starts at grade 0, so every free ride begins there whatever the last one ended at.
+    fn enter(&mut self, block: usize, part: usize, into_part: Duration) -> RideCommand {
+        if self.plan.part(block, part).target == PartTarget::Free {
+            self.grade = 0;
+        }
+        self.command(block, part, into_part)
+    }
+
+    /// The trainer command that sets a part at `into_part` into it: its target watts, or for a free ride the grade.
     fn command(&self, block: usize, part: usize, into_part: Duration) -> RideCommand {
         let part = self.plan.part(block, part);
-        RideCommand::SetTargetWatts(self.resolve(part, into_part).watts)
+        match part.target {
+            PartTarget::Free => RideCommand::SetSimulationGrade(self.grade),
+            _ => RideCommand::SetTargetWatts(self.resolve(part, into_part).watts),
+        }
+    }
+
+    /// Whether the part being ridden, or paused in, is a free ride.
+    fn in_free_ride(&self) -> bool {
+        self.riding()
+            .is_some_and(|(part, _)| part.target == PartTarget::Free)
     }
 
     /// Works out the target of a part at `into` it. Every target the ride sends or shows goes through here, so the ride-wide intensity belongs here and nowhere else. The percent is the plan's, and the watts include the intensity.
     fn resolve(&self, part: &PlannedPart, into: Duration) -> Resolved {
         let (numerator, denominator) = match part.target {
             PartTarget::Hold(percent) => (u128::from(percent), 1),
+            // A free ride has no target, so callers never ask for its watts; this arm only keeps the match whole.
+            PartTarget::Free => (0, 1),
             PartTarget::Ramp { start, end } => {
                 let span = part.duration.as_nanos().max(1);
                 let into = into.as_nanos();
