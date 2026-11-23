@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.OWNER.Flywheel</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Flywheel</name>
+  <summary>Compose FTP-relative bike workouts and ride them on a Bluetooth trainer</summary>
+  <description>
+    <p>Flywheel is a GNOME app for composing time-based cycling workouts out of simple blocks, and for riding them on a Bluetooth bike trainer. Every power target is a percentage of your FTP, so a workout follows your FTP when it changes.</p>
+  </description>
+  <url type="homepage">https://github.com/OWNER/Flywheel</url>
+  <developer id="io.github.owner">
+    <name>OWNER</name>
+  </developer>
+
+  <launchable type="desktop-id">io.github.OWNER.Flywheel.desktop</launchable>
+  <provides>
+    <binary>flywheel</binary>
+  </provides>
+
+  <categories>
+    <category>Sports</category>
+  </categories>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" date="2026-11-23"/>
+  </releases>
+</component>

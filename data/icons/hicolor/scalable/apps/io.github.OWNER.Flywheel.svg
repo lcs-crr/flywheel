@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Spokes, drawn first so that their ends sit under the rim -->
+  <g fill="#b8c4cf">
+    <rect x="61" y="22" width="6" height="84" rx="3"/>
+    <rect x="61" y="22" width="6" height="84" rx="3" transform="rotate(60 64 64)"/>
+    <rect x="61" y="22" width="6" height="84" rx="3" transform="rotate(120 64 64)"/>
+  </g>
+  <!-- Rim: a ring with a thick band -->
+  <path fill="#3584e4" fill-rule="evenodd" d="M64 8a56 56 0 1 0 0 112A56 56 0 0 0 64 8zm0 14a42 42 0 1 1 0 84A42 42 0 0 1 64 22z"/>
+  <!-- Hub and axle -->
+  <circle cx="64" cy="64" r="14" fill="#2e3436"/>
+  <circle cx="64" cy="64" r="5" fill="#eeeeec"/>
+</svg>

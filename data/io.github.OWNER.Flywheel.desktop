@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Flywheel
+Comment=Compose FTP-relative bike workouts and ride them on a Bluetooth trainer
+Exec=flywheel
+Icon=io.github.OWNER.Flywheel
+Terminal=false
+Categories=GNOME;GTK;Sports;
+StartupNotify=true
