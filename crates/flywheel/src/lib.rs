@@ -39,8 +39,8 @@ use trainer_status::{
 };
 use workspace::{Workspace, WorkspaceInit, WorkspaceInput, WorkspaceOutput};
 
-/// The application ID, used wherever Flywheel needs one. It is a placeholder until the project settles on its reverse-DNS ID. The desktop entry, the metainfo and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
-pub const APP_ID: &str = "io.github.OWNER.Flywheel";
+/// The application ID, used wherever Flywheel needs one. It is the project's reverse-DNS ID, `io.github.lcs_crr.Flywheel`. The desktop entry, the metainfo, the GResource and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
+pub const APP_ID: &str = "io.github.lcs_crr.Flywheel";
 
 /// What the main window starts from.
 pub struct MainWindowInit {

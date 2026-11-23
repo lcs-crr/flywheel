@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/github/OWNER/Flywheel/icons">
-    <file>scalable/apps/io.github.OWNER.Flywheel.svg</file>
-    <file>symbolic/apps/io.github.OWNER.Flywheel-symbolic.svg</file>
+  <gresource prefix="/io/github/lcs_crr/Flywheel/icons">
+    <file>scalable/apps/io.github.lcs_crr.Flywheel.svg</file>
+    <file>symbolic/apps/io.github.lcs_crr.Flywheel-symbolic.svg</file>
   </gresource>
 </gresources>

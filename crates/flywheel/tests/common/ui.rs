@@ -25,7 +25,7 @@ use relm4::component::Connector;
 const DISPLAY: &str = ":0";
 
 /// The ID of the application that the tests register. It is not the app's own ID, so a running Flywheel never meets it.
-const TEST_APP_ID: &str = "io.github.OWNER.Flywheel.Tests";
+const TEST_APP_ID: &str = "io.github.lcs_crr.Flywheel.Tests";
 
 /// How long a test waits for the GTK thread to answer, counted from the moment the thread starts the test. A test that takes longer is stuck inside GTK, so it fails here rather than hanging the run.
 const JOB_DEADLINE: Duration = Duration::from_secs(60);

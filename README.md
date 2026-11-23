@@ -23,6 +23,8 @@ cargo test --locked
 
 ## App data
 
-The desktop entry, the metainfo file and the icons live in `data/`. The scalable and symbolic SVG icons are under `data/icons/hicolor/`, and `data/flywheel.gresource.xml` lists them. `build.rs` compiles them into the binary as a GResource, so the icons load the same in debug and release builds and nothing needs installing first. Validate the desktop entry and the metainfo with `desktop-file-validate data/io.github.OWNER.Flywheel.desktop` and `appstreamcli validate --no-net data/io.github.OWNER.Flywheel.metainfo.xml`.
+The desktop entry, the metainfo file and the icons live in `data/`. The scalable and symbolic SVG icons are under `data/icons/hicolor/`, and `data/flywheel.gresource.xml` lists them. `build.rs` compiles them into the binary as a GResource, so the icons load the same in debug and release builds and nothing needs installing first. Validate the desktop entry and the metainfo with `desktop-file-validate data/io.github.lcs_crr.Flywheel.desktop` and `appstreamcli validate --no-net data/io.github.lcs_crr.Flywheel.metainfo.xml`.
 
-The application ID is a placeholder, `io.github.OWNER.Flywheel`, until the project chooses its reverse-DNS ID. It is set once in `APP_ID` in `crates/flywheel/src/lib.rs`, and it also appears in the file names under `data/`, in the paths of `data/flywheel.gresource.xml` and inside those files. To change it, edit `APP_ID`, rename the files, replace the ID in their contents and in the GResource paths, and run `cargo test`: `crates/flywheel/tests/app_data.rs` fails until they all agree.
+The application ID is `io.github.lcs_crr.Flywheel`. It is set once in `APP_ID` in `crates/flywheel/src/lib.rs`, and it also appears in the file names under `data/`, in the paths of `data/flywheel.gresource.xml` and inside those files. To change it, edit `APP_ID`, rename the files, replace the ID in their contents and in the GResource paths, and run `cargo test`: `crates/flywheel/tests/app_data.rs` fails until they all agree.
+
+The metainfo homepage URL and developer name are placeholders, marked in the file, and they need real public values before any public release.
