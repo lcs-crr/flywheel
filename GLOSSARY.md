@@ -67,3 +67,6 @@ _Avoid_: Session, activity, run, play
 **FTP test**:
 A ride whose purpose is to estimate the rider's FTP and propose a new value. It is one of three protocols: the ramp test, the 20-minute test or the 8-minute test.
 _Avoid_: Benchmark, assessment
+
+**Effort**:
+The stretch of an FTP test's ride that is scored: for the 20-minute test, its one free-ride block after the warm-up.

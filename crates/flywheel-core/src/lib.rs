@@ -20,7 +20,8 @@ mod workout_store;
 pub use block::{Block, target_watts};
 pub use builtin::{
     BuiltIn, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
-    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, built_in_workouts,
+    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, TWENTY_EFFORT_SECS, TWENTY_MINUTE_TEST_ID,
+    TWENTY_WARM_UP, built_in_workouts,
 };
 pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use formats::{
@@ -29,7 +30,8 @@ pub use formats::{
 };
 pub use ftp::{Ftp, FtpError};
 pub use ftp_test::{
-    FtpTest, SHORTFALL_RATIO_PERCENT, SHORTFALL_SECONDS, STEP_GRACE_SECONDS, Shortfall,
+    Effort, FtpTest, SHORTFALL_RATIO_PERCENT, SHORTFALL_SECONDS, STEP_GRACE_SECONDS, Score,
+    Shortfall, TestOutcome,
 };
 pub use limits::{
     BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, REPETITIONS_MAX, REPETITIONS_MIN,

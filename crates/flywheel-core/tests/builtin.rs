@@ -12,7 +12,7 @@ fn ramp_test() -> flywheel_core::BuiltIn {
 #[test]
 fn the_built_ins_have_stable_ids_in_display_order() {
     let ids: Vec<&str> = built_in_workouts().iter().map(|built| built.id).collect();
-    assert_eq!(ids, ["ramp-test"]);
+    assert_eq!(ids, ["ramp-test", "twenty-minute-test"]);
 }
 
 #[test]

@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Ftp, FtpTest, LiveReadings, PowerLog, Ride, RideState, Shortfall, format_total, retry_delay,
+    Ftp, FtpTest, LiveReadings, PowerLog, Ride, RideState, Score, Shortfall, TestOutcome, Workout,
+    format_total, retry_delay,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -30,6 +31,11 @@ const KEEP: &str = "keep";
 const STOP: &str = "stop";
 const STOP_QUESTION: &str = "Stop the ride?";
 const STOP_BODY: &str = "The trainer will be told to stop and the ride cannot be resumed.";
+/// The response that leaves a voided test, and the one that begins it again.
+const ABORT: &str = "abort";
+const RESTART: &str = "restart";
+const VOID_QUESTION: &str = "The test is void";
+const VOID_BODY: &str = "The ride paused in the effort, which voids the test, so it gives no FTP. Restart begins the test again from its warm-up.";
 
 /// What the page says about the trainer: while a reconnect is due, when the trainer has no device to reconnect to, and once a reconnect has worked.
 const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
@@ -42,8 +48,8 @@ const SHORTFALL_NOTE: &str = "Power stayed below the target, so the test ended."
 
 /// What the ride page starts from.
 pub struct RideScreenInit {
-    /// The workout's name, which the page's title shows.
-    pub workout_name: String,
+    /// The workout that the ride is, whose name the page's title shows. An FTP test is scored from it.
+    pub workout: Workout,
     /// The ride, planned and at the FTP. An FTP test is made with `Ride::test`.
     pub ride: Ride,
     /// The trainer that the ride sends its commands to.
@@ -83,6 +89,8 @@ pub enum RideScreenInput {
     Close(oneshot::Sender<()>),
     /// The rider answered the stop dialog with this response.
     Answered(String),
+    /// The rider answered the void dialog of a paused effort with this response.
+    VoidAnswered(String),
     /// The trainer dropped the link, so the ride pauses. `Some` names the trainer that a reconnect is made to. `None` means the rider ended the link, so nothing is retried.
     TrainerLost(Option<DiscoveredTrainer>),
     /// A reconnect to the lost trainer worked, so the ride carries on with this trainer once the rider resumes.
@@ -100,6 +108,8 @@ pub enum RideOutput {
     Reconnect(DiscoveredTrainer),
     /// The rider chose to set the FTP to the score of the FTP test they finished.
     FtpChosen(Ftp),
+    /// The rider chose to restart a voided FTP test, so the workspace starts it again on a fresh ride, once the trainer has taken the stop of this one.
+    Restart(Workout, FtpTest),
 }
 
 /// A trainer the ride lost. `device` is the trainer a reconnect is made to, and None when the rider ended the link. `failures` counts the reconnects that failed, and `next_attempt` is the clock reading at which the next one is due. `in_flight` is set while a reconnect that was asked for has not been answered.
@@ -115,11 +125,13 @@ struct Asking {
     close: Option<oneshot::Sender<()>>,
 }
 
-/// An FTP test in progress: its kind, the power that it has scored so far, and the shortfall that would end it.
+/// An FTP test in progress: its kind and workout, the power that it has scored so far, the shortfall that would end it, and whether a pause in its effort has voided it.
 struct TestRun {
     kind: FtpTest,
+    workout: Workout,
     log: PowerLog,
     shortfall: Shortfall,
+    voided: bool,
 }
 
 /// How a ride ended, which says what the complete page shows.
@@ -283,7 +295,7 @@ impl SimpleComponent for RideScreen {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        root.set_title(&init.workout_name);
+        root.set_title(&init.workout.name);
         // The navigation view's own gesture and Escape would pop the page without asking, so the page takes those away and the back button and Escape below ask instead.
         root.set_can_pop(false);
 
@@ -428,8 +440,10 @@ impl SimpleComponent for RideScreen {
 
         let test = init.test.map(|kind| TestRun {
             kind,
+            workout: init.workout.clone(),
             log: PowerLog::new(),
             shortfall: Shortfall::new(),
+            voided: false,
         });
         let mut session = Session::new(init.ride, init.clock, CommandQueue::new(init.trainer));
         session.start();
@@ -498,7 +512,7 @@ impl SimpleComponent for RideScreen {
                     self.reconnected = false;
                     self.resume_ride();
                 }
-                RideState::Countdown | RideState::Riding => self.pause_ride(),
+                RideState::Countdown | RideState::Riding => self.pause_ride(&sender),
                 RideState::Ready | RideState::Complete | RideState::Stopped => {}
             },
             RideScreenInput::Stop => self.stop(&sender),
@@ -550,9 +564,23 @@ impl SimpleComponent for RideScreen {
                     }
                 }
             }
+            RideScreenInput::VoidAnswered(response) => {
+                // The voided test is over. Restart begins it again once the trainer has taken its stop; Abort leaves it without a score.
+                if let Some(test) = self.test.take() {
+                    self.end_ride();
+                    if response == RESTART {
+                        let restart = RideOutput::Restart(test.workout, test.kind);
+                        self.after_flush(move || {
+                            let _ = sender.output(restart);
+                        });
+                    } else {
+                        let _ = sender.output(RideOutput::Leave);
+                    }
+                }
+            }
             RideScreenInput::TrainerLost(device) => {
                 if self.in_progress() {
-                    self.pause_ride();
+                    self.pause_ride(&sender);
                     self.reconnected = false;
                     self.lost = Some(Lost {
                         device,
@@ -633,11 +661,18 @@ impl RideScreen {
         let _ = sender.output(RideOutput::Reconnect(device));
     }
 
-    /// Ends the ride once the trainer has taken its stop, and then sends `done`.
-    fn flush(&self, done: oneshot::Sender<()>) {
+    /// Runs `then` once the trainer has taken its stop, which the ride has asked for already.
+    fn after_flush(&self, then: impl FnOnce() + 'static) {
         let flushed = self.session.flushed();
         glib::spawn_future_local(async move {
             let _ = flushed.await;
+            then();
+        });
+    }
+
+    /// Ends the ride once the trainer has taken its stop, and then sends `done`.
+    fn flush(&self, done: oneshot::Sender<()>) {
+        self.after_flush(move || {
             let _ = done.send(());
         });
     }
@@ -746,10 +781,37 @@ impl RideScreen {
 
 /// The FTP test of the ride: its power log, its shortfall, and how it ends.
 impl RideScreen {
-    /// Pauses the ride and the trainer, and then starts the test's power log and shortfall again on resume.
-    fn pause_ride(&mut self) {
+    /// Pauses the ride and the trainer, and then starts the test's power log and shortfall again on resume. A pause in an FTP test's effort voids the test.
+    fn pause_ride(&mut self, sender: &ComponentSender<Self>) {
+        let in_effort = self.test.as_ref().is_some_and(|test| {
+            test.kind
+                .in_effort(&test.workout, self.session.ride().elapsed())
+        });
         self.session.pause();
         self.break_test_window();
+        if in_effort {
+            self.void_test(sender);
+        }
+    }
+
+    /// Asks what to do with a voided test: Abort leaves it without a score, and Restart begins it again. The dialog shows once per ride, so a second pause or a dropped trainer in the same effort adds nothing.
+    fn void_test(&mut self, sender: &ComponentSender<Self>) {
+        let Some(test) = self.test.as_mut() else {
+            return;
+        };
+        if test.voided {
+            return;
+        }
+        test.voided = true;
+        let dialog = adw::AlertDialog::new(Some(VOID_QUESTION), Some(VOID_BODY));
+        dialog.add_response(ABORT, "Abort");
+        dialog.add_response(RESTART, "Restart");
+        dialog.set_close_response(ABORT);
+        let answers = sender.clone();
+        dialog.connect_response(None, move |_, response| {
+            answers.input(RideScreenInput::VoidAnswered(response.to_owned()));
+        });
+        dialog.present(Some(&self.page));
     }
 
     /// Resumes the ride and the trainer, and starts the test's power log and shortfall again from here.
@@ -786,9 +848,13 @@ impl RideScreen {
         let ending = match ride.state() {
             RideState::Complete => Some(Ending::Completed),
             RideState::Riding => {
-                let step = ride
-                    .block_index()
-                    .filter(|&index| test.kind.scores_block(index));
+                // Only the ramp test ends on a shortfall. An effort test rides its warm-up and effort whatever the power.
+                let step = match test.kind {
+                    FtpTest::Ramp => ride
+                        .block_index()
+                        .filter(|&index| test.kind.scores_block(index)),
+                    FtpTest::TwentyMinute => None,
+                };
                 let target = ride.target_watts().unwrap_or(0);
                 let power = self
                     .readings
@@ -846,19 +912,38 @@ impl RideScreen {
         ));
         self.test_note.set_visible(ending == Ending::Shortfall);
         self.stack.set_visible_child_name(COMPLETE_PAGE);
-        match (test.kind.score(&test.log), test.log.best_minute()) {
-            (Some(ftp), Some(best)) => self.present_score(ftp, best, ride.ftp(), sender),
-            _ => self.present_no_result(),
+        let outcome = match ending {
+            Ending::Completed => TestOutcome::Ran {
+                elapsed: ride.elapsed(),
+            },
+            Ending::Stopped | Ending::Shortfall => TestOutcome::Stopped,
+        };
+        match test.kind.result(&test.workout, &test.log, outcome) {
+            Some(score) => self.present_score(score, test.kind, ride.ftp(), sender),
+            None => self.present_no_result(test.kind),
         }
     }
 
-    /// Asks whether to set the FTP to `ftp`, the score that the best minute of `best` watts gives, when the current FTP is `current`. Only the set response sends it, so keeping the FTP, or closing the dialog, changes nothing.
-    fn present_score(&self, ftp: Ftp, best: u32, current: Ftp, sender: &ComponentSender<Self>) {
+    /// Asks whether to set the FTP to the score's FTP, when the current FTP is `current`. The text names the power that the test measured: the best minute of the ramp test, or the average of the 20-minute test's effort. Only the set response sends it, so keeping the FTP, or closing the dialog, changes nothing.
+    fn present_score(
+        &self,
+        score: Score,
+        kind: FtpTest,
+        current: Ftp,
+        sender: &ComponentSender<Self>,
+    ) {
+        let ftp = score.ftp;
         let watts = ftp.watts();
+        let measured = match kind {
+            FtpTest::Ramp => "Your best minute averaged",
+            FtpTest::TwentyMinute => "Your effort averaged",
+        };
         let dialog = adw::AlertDialog::new(
             Some(&format!("Set your FTP to {watts} W?")),
             Some(&format!(
-                "Your best minute averaged {best} W, and 75% of that is {watts} W. Your current FTP is {} W.",
+                "{measured} {} W, and {}% of that is {watts} W. Your current FTP is {} W.",
+                score.measured,
+                kind.score_percent(),
                 current.watts()
             )),
         );
@@ -876,12 +961,13 @@ impl RideScreen {
         dialog.present(Some(&self.stack));
     }
 
-    /// Says that the test has no result, because the ride did not hold a full minute above the warm-up.
-    fn present_no_result(&self) {
-        let dialog = adw::AlertDialog::new(
-            Some("No FTP result"),
-            Some("The test needs at least one full minute of power above the warm-up."),
-        );
+    /// Says that the test has no result. The ramp test needs a full minute above the warm-up, and the 20-minute test needs its effort ridden to the end.
+    fn present_no_result(&self, kind: FtpTest) {
+        let body = match kind {
+            FtpTest::Ramp => "The test needs at least one full minute of power above the warm-up.",
+            FtpTest::TwentyMinute => "The test needs the whole effort to ride to its end.",
+        };
+        let dialog = adw::AlertDialog::new(Some("No FTP result"), Some(body));
         dialog.add_response("close", "Close");
         dialog.set_close_response("close");
         dialog.set_default_response(Some("close"));

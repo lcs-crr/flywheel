@@ -57,6 +57,8 @@ pub enum WorkspaceInput {
     RideFromLibrary(Uuid),
     /// The rider pressed Ride in the composer, with the workout as it is now.
     RideFromComposer(Workout),
+    /// The rider restarted a voided FTP test, so its ride starts again with this workout and test.
+    RestartRide(Workout, FtpTest),
     /// The rider pressed Ride on a built-in FTP test in the library, by its stable id.
     RideBuiltIn(&'static str),
     /// The rider pressed Duplicate on a built-in FTP test in the library, by its stable id. A plain, editable copy is saved, and nothing opens.
@@ -195,7 +197,7 @@ impl Workspace {
         };
         let controller = RideScreen::builder()
             .launch(RideScreenInit {
-                workout_name: workout.name.clone(),
+                workout: workout.clone(),
                 ride,
                 trainer: trainer.trainer(),
                 clock: self.clock.clone(),
@@ -206,6 +208,7 @@ impl Workspace {
                 RideOutput::Leave => WorkspaceInput::LeaveRide,
                 RideOutput::Reconnect(device) => WorkspaceInput::RideReconnect(device),
                 RideOutput::FtpChosen(ftp) => WorkspaceInput::FtpChosen(ftp),
+                RideOutput::Restart(workout, test) => WorkspaceInput::RestartRide(workout, test),
             });
         self.navigation.push(controller.widget());
         self.ride = Some(controller);
@@ -547,6 +550,12 @@ impl SimpleComponent for Workspace {
             }
             WorkspaceInput::RideReconnect(device) => {
                 let _ = sender.output(WorkspaceOutput::Reconnect(device));
+            }
+            WorkspaceInput::RestartRide(workout, test) => {
+                // The old ride has taken its stop, so its page leaves the stack and the test starts again on a fresh ride.
+                self.ride = None;
+                self.navigation.pop_to_page(&self.library_page);
+                self.start_ride(&workout, Some(test), &sender);
             }
             WorkspaceInput::Close(done) => match &self.ride {
                 Some(ride) => ride.emit(RideScreenInput::Close(done)),
