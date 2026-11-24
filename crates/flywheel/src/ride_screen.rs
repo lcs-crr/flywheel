@@ -848,12 +848,12 @@ impl RideScreen {
         let ending = match ride.state() {
             RideState::Complete => Some(Ending::Completed),
             RideState::Riding => {
-                // Only the ramp test ends on a shortfall. An effort test rides its warm-up and effort whatever the power.
+                // Only the ramp test ends on a shortfall. An effort test rides its warm-up, routine and efforts whatever the power.
                 let step = match test.kind {
                     FtpTest::Ramp => ride
                         .block_index()
                         .filter(|&index| test.kind.scores_block(index)),
-                    FtpTest::TwentyMinute => None,
+                    FtpTest::TwentyMinute | FtpTest::EightMinute => None,
                 };
                 let target = ride.target_watts().unwrap_or(0);
                 let power = self
@@ -920,11 +920,11 @@ impl RideScreen {
         };
         match test.kind.result(&test.workout, &test.log, outcome) {
             Some(score) => self.present_score(score, test.kind, ride.ftp(), sender),
-            None => self.present_no_result(test.kind),
+            None => self.present_no_result(test.kind, outcome),
         }
     }
 
-    /// Asks whether to set the FTP to the score's FTP, when the current FTP is `current`. The text names the power that the test measured: the best minute of the ramp test, or the average of the 20-minute test's effort. Only the set response sends it, so keeping the FTP, or closing the dialog, changes nothing.
+    /// Asks whether to set the FTP to the score's FTP, when the current FTP is `current`. The text names the power that the test measured: the best minute of the ramp test, the average of the 20-minute test's effort, or the better average of the 8-minute test's two efforts. Only the set response sends it, so keeping the FTP, or closing the dialog, changes nothing.
     fn present_score(
         &self,
         score: Score,
@@ -937,6 +937,7 @@ impl RideScreen {
         let measured = match kind {
             FtpTest::Ramp => "Your best minute averaged",
             FtpTest::TwentyMinute => "Your effort averaged",
+            FtpTest::EightMinute => "Your better effort averaged",
         };
         let dialog = adw::AlertDialog::new(
             Some(&format!("Set your FTP to {watts} W?")),
@@ -961,11 +962,17 @@ impl RideScreen {
         dialog.present(Some(&self.stack));
     }
 
-    /// Says that the test has no result. The ramp test needs a full minute above the warm-up, and the 20-minute test needs its effort ridden to the end.
-    fn present_no_result(&self, kind: FtpTest) {
-        let body = match kind {
-            FtpTest::Ramp => "The test needs at least one full minute of power above the warm-up.",
-            FtpTest::TwentyMinute => "The test needs the whole effort to ride to its end.",
+    /// Says that the test has no result. The ramp test needs a full minute above the warm-up, and the 20-minute test needs its effort ridden to the end. The 8-minute test needs both efforts ridden to the end, and when the ride got that far, its better average gave no valid FTP.
+    fn present_no_result(&self, kind: FtpTest, outcome: TestOutcome) {
+        let body = match (kind, outcome) {
+            (FtpTest::Ramp, _) => {
+                "The test needs at least one full minute of power above the warm-up."
+            }
+            (FtpTest::TwentyMinute, _) => "The test needs the whole effort to ride to its end.",
+            (FtpTest::EightMinute, TestOutcome::Ran { .. }) => {
+                "The efforts did not give a valid FTP."
+            }
+            (FtpTest::EightMinute, _) => "The test needs both efforts to ride to their end.",
         };
         let dialog = adw::AlertDialog::new(Some("No FTP result"), Some(body));
         dialog.add_response("close", "Close");

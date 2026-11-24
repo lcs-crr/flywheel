@@ -31,7 +31,10 @@ fn twenty_minute_test() -> BuiltIn {
 #[test]
 fn the_20_minute_test_is_built_in_after_the_ramp_test() {
     let ids: Vec<&str> = built_in_workouts().iter().map(|built| built.id).collect();
-    assert_eq!(ids, ["ramp-test", "twenty-minute-test"]);
+    assert_eq!(
+        ids,
+        ["ramp-test", "twenty-minute-test", "eight-minute-test"]
+    );
 }
 
 #[test]
