@@ -1,14 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- Spokes, drawn first so that their ends sit under the rim -->
-  <g fill="#b8c4cf">
-    <rect x="61" y="22" width="6" height="84" rx="3"/>
-    <rect x="61" y="22" width="6" height="84" rx="3" transform="rotate(60 64 64)"/>
-    <rect x="61" y="22" width="6" height="84" rx="3" transform="rotate(120 64 64)"/>
-  </g>
-  <!-- Rim: a ring with a thick band -->
-  <path fill="#3584e4" fill-rule="evenodd" d="M64 8a56 56 0 1 0 0 112A56 56 0 0 0 64 8zm0 14a42 42 0 1 1 0 84A42 42 0 0 1 64 22z"/>
-  <!-- Hub and axle -->
-  <circle cx="64" cy="64" r="14" fill="#2e3436"/>
-  <circle cx="64" cy="64" r="5" fill="#eeeeec"/>
+  <defs>
+    <linearGradient id="flywheel-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#deddda"/></linearGradient>
+  </defs>
+  <!-- Rear leg, folded out from the hinge: front profile, then top -->
+  <path d="M62.5 76.5L106.5 104.5" fill="none" stroke="#77767b" stroke-width="8" stroke-linecap="round"/>
+  <path d="M62.5 73.5L106.5 101.5" fill="none" stroke="#9a9996" stroke-width="8" stroke-linecap="round"/>
+  <!-- Foot pad at the end of the leg -->
+  <rect x="95.5" y="104.5" width="20.5" height="6" rx="3" fill="#77767b"/>
+  <rect x="95.5" y="100.5" width="20.5" height="6" rx="3" fill="#c0bfbc"/>
+  <!-- Body, leaning up to the bike mount: front profile, then a flat top face -->
+  <path d="M28 106.5L56 106.5L77.5 38L72 29.5L63.5 32.5Z" fill="#1a5fb4" stroke="#1a5fb4" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M28 102.5L56 102.5L77.5 34L72 25.5L63.5 28.5Z" fill="#3584e4" stroke="#3584e4" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Highlight along the body's left edge -->
+  <path d="M48.5 66L57 48" fill="none" stroke="#99c1f1" stroke-width="1.5" stroke-linecap="round" stroke-opacity=".6"/>
+  <!-- Status light -->
+  <path d="M57.5 63L60 56" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Hinge where the leg folds -->
+  <circle cx="62.5" cy="73.5" r="4" fill="#3d3846"/>
+  <circle cx="62.5" cy="73.5" r="2" fill="#77767b"/>
+  <!-- Cassette on the bike mount: front profile, teeth, face, cog edges, axle -->
+  <circle cx="70" cy="35" r="11.5" fill="#9a9996"/>
+  <circle cx="70" cy="33" r="10.5" fill="none" stroke="#c0bfbc" stroke-width="2.5" stroke-dasharray="2.36 2.36"/>
+  <circle cx="70" cy="33" r="9.5" fill="#f6f5f4"/>
+  <circle cx="70" cy="33" r="7" fill="none" stroke="#c0bfbc" stroke-width="1"/>
+  <circle cx="70" cy="33" r="4.5" fill="none" stroke="#c0bfbc" stroke-width="1"/>
+  <circle cx="70" cy="33" r="3" fill="#9a9996"/>
+  <circle cx="70" cy="33" r="1.5" fill="#5e5c64"/>
+  <!-- Flywheel: front profile, face, rim, blue ring, hub -->
+  <circle cx="31.5" cy="90.5" r="20" fill="#9a9996"/>
+  <circle cx="31.5" cy="86.5" r="20" fill="url(#flywheel-face)"/>
+  <circle cx="31.5" cy="86.5" r="18.75" fill="none" stroke="#9a9996" stroke-width="2.5"/>
+  <circle cx="31.5" cy="86.5" r="12" fill="none" stroke="#3584e4" stroke-width="3.5"/>
+  <circle cx="31.5" cy="86.5" r="4.5" fill="#c0bfbc"/>
+  <circle cx="31.5" cy="86.5" r="2" fill="#5e5c64"/>
 </svg>
