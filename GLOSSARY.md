@@ -47,8 +47,23 @@ A block that holds one target power for its duration.
 _Avoid_: Constant block, flat block
 
 **Ramp block**:
-A block that moves linearly from a start target power to an end target power over its duration. A warm-up or cool-down is a ramp block, not a separate kind.
-_Avoid_: Warm-up block, cool-down block, progression
+A block that moves linearly from a start target power to an end target power over its duration.
+_Avoid_: Progression
+
+**Warm-up**:
+The portion intended to prepare the rider for the workout, with a steady or gradually increasing target power.
+
+**Active block**:
+A block intended for the work portion of a workout.
+
+**Recovery block**:
+A low-power block intended for recovery between efforts.
+
+**Cool-down**:
+A steady block intended for low-power riding at the end of a workout.
+
+**Stepped ramp**:
+A progression in which target power increases or decreases in distinct steps.
 
 **Intervals block**:
 A block that repeats a work part and a rest part a set number of times, each part with its own duration and target power.
