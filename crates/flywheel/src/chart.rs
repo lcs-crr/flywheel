@@ -9,7 +9,7 @@ use gtk::{cairo, gdk, glib};
 
 use flywheel_core::{
     Ftp, Profile, Shape, Workout, axis_max_percent, format_axis_time, level_ticks, profile,
-    summary, target_watts, time_ticks,
+    summary, target_watts, time_ticks_between,
 };
 
 /// The height of the chart in pixels.
@@ -37,11 +37,26 @@ struct Palette {
     accent: gdk::RGBA,
 }
 
-/// What the chart shows: the profile of the workout and the FTP that gives its watts.
-#[derive(Default)]
+/// What the chart shows: the profile of the workout, the FTP that gives its watts, the stretch of time to draw and the top of the vertical scale.
 struct Drawing {
     profile: Profile,
     ftp: Option<Ftp>,
+    /// The start and end of the stretch to draw, in seconds from the start of the workout.
+    window: (u64, u64),
+    /// The top of the vertical scale in percent of FTP.
+    axis_percent: u32,
+}
+
+impl Default for Drawing {
+    /// The drawing of an empty workout: no stretch of time, and a scale that tops out at 100%.
+    fn default() -> Self {
+        Self {
+            profile: Profile::default(),
+            ftp: None,
+            window: (0, 0),
+            axis_percent: 100,
+        }
+    }
 }
 
 /// The rectangle the segments are drawn in, inside the margins.
@@ -146,7 +161,10 @@ impl Chart {
         {
             let imp = self.imp();
             let mut drawing = imp.drawing.borrow_mut();
-            drawing.profile = profile(workout);
+            let profile = profile(workout);
+            drawing.window = (0, profile.total_secs());
+            drawing.axis_percent = axis_max_percent(&profile);
+            drawing.profile = profile;
             drawing.ftp = ftp;
         }
         self.update_property(&[gtk::accessible::Property::Description(&text)]);
@@ -197,13 +215,13 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
         return;
     }
 
-    let total = profile.total_secs().max(1) as f64;
-    let axis_percent = axis_max_percent(profile);
-    let axis_max = f64::from(axis_percent);
-    let x = |secs: u64| plot.left + secs as f64 / total * plot.width();
+    let (window_start, window_end) = drawing.window;
+    let span = window_end.saturating_sub(window_start).max(1) as f64;
+    let axis_max = f64::from(drawing.axis_percent);
+    let x = |secs: u64| plot.left + (secs as f64 - window_start as f64) / span * plot.width();
     let y = |percent: u32| plot.bottom - f64::from(percent) / axis_max * plot.height();
 
-    let ticks = level_ticks(axis_percent);
+    let ticks = level_ticks(drawing.axis_percent);
     let tick_ys: Vec<f64> = ticks.iter().map(|&percent| y(percent)).collect();
     let labelled = labelled_marks(&tick_ys, LABEL_GAP_PX);
     for ((&percent, &tick_y), labelled) in ticks.iter().zip(&tick_ys).zip(labelled) {
@@ -228,8 +246,17 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
     }
 
     for segment in profile.segments() {
+        if segment.end_secs <= window_start || segment.start_secs >= window_end {
+            continue;
+        }
         let left = x(segment.start_secs);
         let right = x(segment.end_secs);
+        let _ = cr.save();
+        // A segment that the window cuts is clipped to the plot. One inside the window is drawn whole, so its outline on the edge of the plot is not halved.
+        if segment.start_secs < window_start || segment.end_secs > window_end {
+            cr.rectangle(plot.left, plot.top, plot.width(), plot.height());
+            cr.clip();
+        }
         match segment.shape {
             Shape::Level {
                 start_percent,
@@ -241,11 +268,15 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
                 plot.bottom,
                 (y(start_percent), y(end_percent)),
             ),
-            Shape::Free => hatch_band(cr, palette.ink, (left, right), plot.bottom),
+            Shape::Free => {
+                let visible = (left.max(plot.left), right.min(plot.right));
+                hatch_band(cr, palette.ink, (left, right), plot.bottom, visible);
+            }
         }
+        let _ = cr.restore();
     }
 
-    for secs in time_ticks(profile.total_secs()) {
+    for secs in time_ticks_between(window_start, window_end) {
         let label = format_axis_time(u64::from(secs));
         let label_width = text_width(cr, &label);
         let start =
@@ -277,9 +308,16 @@ fn level_shape(
     let _ = cr.stroke();
 }
 
-/// Draws a free-ride band from `span` (left and right) on the baseline at `bottom`: a fixed-height box with diagonal hatching and a dashed outline. It is not a level, so it is not filled like one.
-fn hatch_band(cr: &cairo::Context, ink: gdk::RGBA, span: (f64, f64), bottom: f64) {
+/// Draws a free-ride band from `span` (left and right) on the baseline at `bottom`: a fixed-height box with diagonal hatching and a dashed outline. It is not a level, so it is not filled like one. The hatch lines are spaced from the band's own left edge, so they stay put as the stretch moves, and only those that reach `visible` (the part of the band on the plot) are drawn.
+fn hatch_band(
+    cr: &cairo::Context,
+    ink: gdk::RGBA,
+    span: (f64, f64),
+    bottom: f64,
+    visible: (f64, f64),
+) {
     let (left, right) = span;
+    let (visible_left, visible_right) = visible;
     let top = bottom - FREE_BAND_PX;
     let _ = cr.save();
     cr.rectangle(left, top, right - left, FREE_BAND_PX);
@@ -287,7 +325,12 @@ fn hatch_band(cr: &cairo::Context, ink: gdk::RGBA, span: (f64, f64), bottom: f64
     set_color(cr, ink, 0.5);
     cr.set_line_width(1.0);
     let mut start = left - FREE_BAND_PX;
-    while start < right {
+    // The lines that end before the visible part are skipped, so a band that starts far off the plot costs no more than one that starts on it.
+    let skipped = ((visible_left - FREE_BAND_PX - start) / HATCH_PX)
+        .floor()
+        .max(0.0);
+    start += skipped * HATCH_PX;
+    while start < visible_right {
         cr.move_to(start, bottom);
         cr.line_to(start + FREE_BAND_PX, top);
         start += HATCH_PX;
@@ -340,6 +383,19 @@ fn labelled_marks(ys: &[f64], min_gap: f64) -> Vec<bool> {
 mod tests {
     use super::*;
     use flywheel_core::Block;
+    use std::ops::RangeInclusive;
+
+    fn steady(percent: u32, secs: u32) -> Block {
+        Block::steady(percent, secs).expect("a valid steady block")
+    }
+
+    fn ramp(start: u32, end: u32, secs: u32) -> Block {
+        Block::ramp(start, end, secs).expect("a valid ramp block")
+    }
+
+    fn free_ride(secs: u32) -> Block {
+        Block::free_ride(secs).expect("a valid free-ride block")
+    }
 
     fn palette() -> Palette {
         Palette {
@@ -358,16 +414,39 @@ mod tests {
         }
     }
 
-    /// Draws `blocks` at `ftp` into a `width` by `height` image and checks that cairo did not fail.
-    fn render(blocks: &[Block], ftp: Option<Ftp>, width: i32, height: i32) {
+    /// The profile of `blocks`, built the way the composer builds one.
+    fn profile_of(blocks: &[Block]) -> Profile {
         let mut workout = Workout::new("Chart").expect("the name is valid");
         for &block in blocks {
             workout.add_block(block).expect("the block fits");
         }
-        let drawing = Drawing {
-            profile: profile(&workout),
+        profile(&workout)
+    }
+
+    /// The drawing of `blocks` as the composer shows it: the whole workout on its own scale.
+    fn whole_workout(blocks: &[Block], ftp: Option<Ftp>) -> Drawing {
+        let profile = profile_of(blocks);
+        Drawing {
+            window: (0, profile.total_secs()),
+            axis_percent: axis_max_percent(&profile),
+            profile,
             ftp,
-        };
+        }
+    }
+
+    /// The drawing of `blocks` with no FTP, showing the stretch from `window` on a scale that tops out at `axis_percent`.
+    fn drawing_of(blocks: &[Block], window: (u64, u64), axis_percent: u32) -> Drawing {
+        Drawing {
+            profile: profile_of(blocks),
+            ftp: None,
+            window,
+            axis_percent,
+        }
+    }
+
+    /// Draws `blocks` at `ftp` into a `width` by `height` image and checks that cairo did not fail.
+    fn render(blocks: &[Block], ftp: Option<Ftp>, width: i32, height: i32) {
+        let drawing = whole_workout(blocks, ftp);
         let surface = cairo::ImageSurface::create(cairo::Format::ARgb32, width, height)
             .expect("the image is created");
         let cr = cairo::Context::new(&surface).expect("the context is created");
@@ -382,6 +461,211 @@ mod tests {
         assert!(
             status.is_ok(),
             "cairo failed drawing {width} by {height}: {status:?}"
+        );
+    }
+
+    /// The size of the images the pixel tests paint, in pixels.
+    const IMAGE_WIDTH: i32 = 600;
+    const IMAGE_HEIGHT: i32 = 160;
+    /// The plot of a chart of that size with no FTP, in pixels: it runs from x 44 to 588 and from y 10 to 136.
+    const PLOT_LEFT: i32 = 44;
+    const PLOT_RIGHT: i32 = 588;
+    const PLOT_TOP: i32 = 10;
+    const PLOT_BOTTOM: i32 = 136;
+
+    /// One pixel of a painted image, with its channels as cairo stores them: premultiplied by alpha.
+    #[derive(Clone, Copy)]
+    struct Pixel {
+        red: u8,
+        blue: u8,
+        alpha: u8,
+    }
+
+    impl Pixel {
+        /// Whether anything was drawn on this pixel, by a line, a hatch or a fill.
+        fn is_drawn(self) -> bool {
+            self.alpha > 0
+        }
+
+        /// Whether the accent fill of a level covers this pixel. The lines and hatching are grey ink, so a drawn pixel that is bluer than it is red is accent.
+        fn is_accent(self) -> bool {
+            self.is_drawn() && self.blue > self.red.saturating_add(16)
+        }
+    }
+
+    /// A chart painted into an image, read back one pixel at a time.
+    struct Painted {
+        stride: usize,
+        data: Vec<u8>,
+    }
+
+    impl Painted {
+        fn pixel(&self, x: i32, y: i32) -> Pixel {
+            let offset = usize::try_from(y).expect("the row is on the image") * self.stride
+                + usize::try_from(x).expect("the column is on the image") * 4;
+            let word = u32::from_ne_bytes(
+                self.data[offset..offset + 4]
+                    .try_into()
+                    .expect("a pixel is four bytes"),
+            );
+            Pixel {
+                red: (word >> 16) as u8,
+                blue: word as u8,
+                alpha: (word >> 24) as u8,
+            }
+        }
+
+        /// The first row from the top whose pixel in column `x` is accent, or None when no row is.
+        fn accent_top(&self, x: i32) -> Option<i32> {
+            (0..IMAGE_HEIGHT).find(|&y| self.pixel(x, y).is_accent())
+        }
+
+        fn any_accent(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
+            rows.clone()
+                .any(|y| columns.clone().any(|x| self.pixel(x, y).is_accent()))
+        }
+
+        fn any_drawn(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
+            rows.clone()
+                .any(|y| columns.clone().any(|x| self.pixel(x, y).is_drawn()))
+        }
+    }
+
+    /// Draws `drawing` into a transparent image of the test size and reads the image back.
+    fn paint(drawing: &Drawing) -> Painted {
+        let mut surface =
+            cairo::ImageSurface::create(cairo::Format::ARgb32, IMAGE_WIDTH, IMAGE_HEIGHT)
+                .expect("the image is created");
+        {
+            let cr = cairo::Context::new(&surface).expect("the context is created");
+            cr.set_operator(cairo::Operator::Clear);
+            let _ = cr.paint();
+            cr.set_operator(cairo::Operator::Over);
+            draw(
+                &cr,
+                f64::from(IMAGE_WIDTH),
+                f64::from(IMAGE_HEIGHT),
+                drawing,
+                palette(),
+            );
+            let status = cr.status();
+            assert!(status.is_ok(), "cairo failed drawing: {status:?}");
+        }
+        surface.flush();
+        let stride = usize::try_from(surface.stride()).expect("the stride is positive");
+        let data = surface.data().expect("the image can be read").to_vec();
+        Painted { stride, data }
+    }
+
+    #[test]
+    fn a_steady_block_at_the_whole_workouts_scale_fills_the_plot_from_its_start_to_its_end() {
+        let painted = paint(&whole_workout(&[steady(100, 600)], None));
+        assert!(painted.pixel(PLOT_LEFT + 2, 131).is_accent());
+        assert!(painted.pixel(PLOT_RIGHT - 2, PLOT_TOP + 2).is_accent());
+        assert!(!painted.pixel(PLOT_LEFT - 4, 60).is_drawn());
+        assert!(!painted.pixel(PLOT_RIGHT + 2, 60).is_drawn());
+        assert!(!painted.pixel(PLOT_LEFT + 100, PLOT_TOP - 3).is_drawn());
+    }
+
+    #[test]
+    fn the_outline_of_a_level_on_the_edge_of_the_plot_is_drawn_whole_when_the_window_does_not_cut_it()
+     {
+        let painted = paint(&whole_workout(&[steady(100, 600)], None));
+        assert!(
+            painted.pixel(PLOT_LEFT - 1, 60).is_drawn(),
+            "the outer half of the left outline is cut off"
+        );
+        assert!(
+            painted.pixel(PLOT_LEFT + 100, PLOT_TOP - 1).is_drawn(),
+            "the outer half of the top outline is cut off"
+        );
+    }
+
+    #[test]
+    fn a_stretch_of_only_a_free_ride_band_draws_its_hatching_and_no_level() {
+        let blocks = [steady(100, 300), free_ride(300), ramp(50, 100, 300)];
+        let painted = paint(&drawing_of(&blocks, (300, 600), 100));
+        assert!(
+            painted.any_drawn(PLOT_LEFT..=PLOT_RIGHT, PLOT_BOTTOM - 14..=PLOT_BOTTOM - 2),
+            "the free-ride band is not hatched"
+        );
+        assert!(
+            !painted.any_accent(PLOT_LEFT..=PLOT_RIGHT, PLOT_TOP..=PLOT_BOTTOM),
+            "a level is filled outside its stretch"
+        );
+    }
+
+    #[test]
+    fn a_free_ride_band_that_starts_before_the_stretch_is_hatched_only_from_the_left_edge_of_the_plot()
+     {
+        let blocks = [free_ride(300), steady(100, 300)];
+        let painted = paint(&drawing_of(&blocks, (200, 400), 100));
+        assert!(
+            painted.any_drawn(PLOT_LEFT..=300, PLOT_BOTTOM - 14..=PLOT_BOTTOM - 2),
+            "the visible part of the free-ride band is not hatched"
+        );
+        assert!(
+            !painted.any_accent(PLOT_LEFT..=310, PLOT_TOP..=PLOT_BOTTOM),
+            "the steady block is filled before its start"
+        );
+        assert!(painted.pixel(PLOT_RIGHT - 2, 60).is_accent());
+    }
+
+    #[test]
+    fn a_stretch_that_ends_inside_a_steady_block_fills_it_to_the_right_edge_of_the_plot() {
+        let painted = paint(&drawing_of(&[steady(100, 300)], (0, 150), 100));
+        assert!(painted.pixel(PLOT_LEFT + 2, 60).is_accent());
+        assert!(painted.pixel(PLOT_RIGHT - 2, 60).is_accent());
+        assert!(!painted.pixel(PLOT_RIGHT + 2, 60).is_drawn());
+    }
+
+    #[test]
+    fn a_stretch_that_starts_inside_a_ramp_draws_the_ramp_at_its_interpolated_height_on_the_left_edge()
+     {
+        let blocks = [steady(100, 300), free_ride(300), ramp(50, 100, 300)];
+        let painted = paint(&drawing_of(&blocks, (750, 900), 100));
+        let left_row = painted
+            .accent_top(PLOT_LEFT + 1)
+            .expect("the ramp is filled at its left edge");
+        let expected_row = f64::from(PLOT_BOTTOM) - 0.75 * f64::from(PLOT_BOTTOM - PLOT_TOP);
+        assert!(
+            (f64::from(left_row) - expected_row).abs() <= 1.5,
+            "the ramp starts at row {left_row}, not at its interpolated row {expected_row}"
+        );
+        let right_row = painted
+            .accent_top(PLOT_RIGHT - 2)
+            .expect("the ramp is filled at its right edge");
+        assert!(
+            (f64::from(right_row) - f64::from(PLOT_TOP)).abs() <= 2.0,
+            "the ramp ends at row {right_row}, not at the top of the plot"
+        );
+    }
+
+    #[test]
+    fn a_level_keeps_its_height_whichever_stretch_is_drawn_on_the_scale_of_the_whole_workout() {
+        let blocks = [steady(100, 300), steady(200, 300)];
+        let whole_scale = axis_max_percent(&profile_of(&blocks));
+        let first = paint(&drawing_of(&blocks, (0, 300), whole_scale));
+        let second = paint(&drawing_of(&blocks, (100, 200), whole_scale));
+        let first_row = first
+            .accent_top(PLOT_LEFT + 1)
+            .expect("the level is filled");
+        let second_row = second
+            .accent_top(PLOT_LEFT + 1)
+            .expect("the level is filled");
+        assert_eq!(first_row, second_row);
+        let half_way = f64::from(PLOT_BOTTOM) - 0.5 * f64::from(PLOT_BOTTOM - PLOT_TOP);
+        assert!(
+            (f64::from(second_row) - half_way).abs() <= 1.5,
+            "a 100% level is at row {second_row}, not half way up the plot at {half_way}"
+        );
+    }
+
+    #[test]
+    fn the_time_labels_of_a_stretch_are_the_marks_of_that_stretch() {
+        assert_eq!(
+            time_ticks_between(600, 1_200),
+            [600, 720, 840, 960, 1_080, 1_200]
         );
     }
 

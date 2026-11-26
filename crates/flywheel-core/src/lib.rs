@@ -42,7 +42,7 @@ pub use limits::{
 pub use power_log::PowerLog;
 pub use profile::{
     Profile, Segment, Shape, axis_max_percent, format_axis_time, level_ticks, profile, summary,
-    time_ticks,
+    time_ticks, time_ticks_between,
 };
 pub use readings::LiveReadings;
 pub use reconnect::retry_delay;

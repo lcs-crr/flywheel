@@ -2,7 +2,7 @@
 
 use flywheel_core::{
     Block, Ftp, Segment, Shape, Workout, axis_max_percent, format_axis_time, level_ticks, profile,
-    summary, time_ticks,
+    summary, time_ticks, time_ticks_between,
 };
 use uuid::Uuid;
 
@@ -165,6 +165,59 @@ fn time_ticks_are_round_marks_from_zero_within_the_total() {
         assert!(ticks.windows(2).all(|pair| pair[0] < pair[1]));
         let last = ticks.last().expect("there is a last mark");
         assert!(u64::from(*last) <= total, "{total} s gives {ticks:?}");
+    }
+}
+
+#[test]
+fn a_stretch_that_does_not_start_at_zero_includes_marks_exactly_on_either_edge() {
+    assert_eq!(
+        time_ticks_between(600, 1_200),
+        [600, 720, 840, 960, 1_080, 1_200]
+    );
+}
+
+#[test]
+fn a_stretch_gets_multiples_of_its_step_from_the_first_one_inside_it() {
+    assert_eq!(
+        time_ticks_between(595, 1_000),
+        [600, 660, 720, 780, 840, 900, 960]
+    );
+}
+
+#[test]
+fn time_ticks_of_a_workout_are_the_time_ticks_of_the_stretch_from_zero() {
+    for total in [0, 1, 60, 600, 2_700, 21_600] {
+        assert_eq!(time_ticks(total), time_ticks_between(0, total), "{total} s");
+    }
+}
+
+#[test]
+fn a_stretch_with_no_width_has_no_time_ticks() {
+    assert!(time_ticks_between(600, 600).is_empty());
+    assert!(time_ticks_between(1_200, 600).is_empty());
+}
+
+#[test]
+fn a_stretch_never_has_more_than_eight_time_ticks_and_they_stay_inside_it() {
+    for (start, end) in [
+        (1, 61),
+        (595, 1_000),
+        (3_590, 7_300),
+        (4_000, 25_000),
+        (7, 8),
+    ] {
+        let ticks = time_ticks_between(start, end);
+        assert!(
+            (1..=8).contains(&ticks.len()),
+            "{start} to {end} gives {ticks:?}"
+        );
+        assert!(
+            ticks
+                .iter()
+                .all(|&tick| u64::from(tick) >= start && u64::from(tick) <= end),
+            "{start} to {end} gives {ticks:?}"
+        );
+        assert!(ticks.windows(2).all(|pair| pair[0] < pair[1]));
     }
 }
 

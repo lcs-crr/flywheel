@@ -146,15 +146,23 @@ pub fn axis_max_percent(profile: &Profile) -> u32 {
 
 /// The marks on the time axis for a workout of `total_secs`, in seconds: the zero mark and then multiples of the finest step that keeps the marks to at most eight.
 pub fn time_ticks(total_secs: u64) -> Vec<u32> {
-    if total_secs == 0 {
+    time_ticks_between(0, total_secs)
+}
+
+/// The marks on the time axis for the stretch from `start_secs` to `end_secs`, in seconds: the multiples of the finest step that keeps the marks in the stretch to at most eight, the step being chosen from the stretch's width. The marks include either edge when it falls on a multiple, and the list is empty when the stretch has no width.
+pub fn time_ticks_between(start_secs: u64, end_secs: u64) -> Vec<u32> {
+    if end_secs <= start_secs {
         return Vec::new();
     }
+    let width = end_secs - start_secs;
     let step = TIME_STEPS_SECS
         .into_iter()
-        .find(|step| total_secs / step < TIME_TICKS_MAX)
-        .unwrap_or(total_secs);
-    (0..=total_secs / step)
-        .filter_map(|index| u32::try_from(index * step).ok())
+        .find(|step| width / step < TIME_TICKS_MAX)
+        .unwrap_or(width);
+    let first = start_secs.div_ceil(step) * step;
+    (first..=end_secs)
+        .step_by(usize::try_from(step).unwrap_or(usize::MAX))
+        .filter_map(|secs| u32::try_from(secs).ok())
         .collect()
 }
 
