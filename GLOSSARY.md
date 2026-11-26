@@ -58,11 +58,31 @@ _Avoid_: Repeat, set, interval training
 A block with a duration but no target power: the trainer leaves ERG mode and the rider chooses their own effort.
 _Avoid_: Open block, free effort, no-target block
 
+**Profile**:
+A workout's blocks laid out as target power over time, with each free-ride block as a band that has no level. On the ride screen it shows the targets as the trainer was or will be sent them, at the intensity then in force.
+_Avoid_: Graph, chart, plot
+
 ## Riding
 
 **Ride**:
 One execution of a workout on a trainer, stepping through its blocks in order.
 _Avoid_: Session, activity, run, play
+
+**Intensity**:
+A ride-wide percentage that scales every target power the trainer is sent. It starts at 100% and the rider nudges it up or down during a ride, except in an FTP test.
+_Avoid_: Difficulty, scale, offset
+
+**Now marker**:
+The line on the profile that shows where the ride is.
+_Avoid_: Playhead, cursor, position
+
+**Viewport**:
+The stretch of the profile that the ride screen shows at one time. It follows the now marker until the rider scrolls it away.
+_Avoid_: Window, zoom, scroll area
+
+**Power trace**:
+The line of the rider's actual power over time, drawn on the profile for the part of the ride already ridden. It breaks at a pause and wherever the reading is missing, instead of joining across the gap.
+_Avoid_: Power curve, power graph, history
 
 **FTP test**:
 A ride whose purpose is to estimate the rider's FTP and propose a new value. It is one of three protocols: the ramp test, the 20-minute test or the 8-minute test.
