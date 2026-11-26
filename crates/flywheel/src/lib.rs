@@ -403,7 +403,12 @@ pub fn add_icon_theme_path() {
 
 /// The application, with the ID [`APP_ID`]. GApplication makes an ID unique on the session bus, so a second launch becomes an `activate` on the running instance rather than a second process. relm4 only shows its window on `activate`, which leaves a window that is already open behind other windows, so this presents it. Ctrl+, opens Preferences.
 pub fn application() -> adw::Application {
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    application_with_id(APP_ID)
+}
+
+/// The application with the ID `app_id`, set up as [`application`] is. The replay example uses it to run beside an installed Flywheel without handing its launch to that one.
+pub fn application_with_id(app_id: &str) -> adw::Application {
+    let app = adw::Application::builder().application_id(app_id).build();
     app.set_accels_for_action("win.preferences", &["<Ctrl>comma"]);
     app.connect_activate(|app| {
         for window in app.windows() {
@@ -413,28 +418,57 @@ pub fn application() -> adw::Application {
     app
 }
 
-/// Starts the application, which opens the main window on the settings file in the user's config folder. A second launch hands its activation to the running instance and returns.
-pub fn run() {
+/// What a launch of the app starts from. [`run`] fills it in for the real app, and the replay example fills it in for a preview.
+pub struct RunOptions {
+    /// The application ID. GApplication makes it unique on the session bus.
+    pub app_id: String,
+    /// The settings file that holds the FTP and the remembered trainer.
+    pub settings_path: PathBuf,
+    /// The folder of the workout files.
+    pub workouts_dir: PathBuf,
+    /// Finds and connects to trainers.
+    pub trainer_backend: Arc<dyn TrainerBackend>,
+    /// The clock that a ride reads its time from.
+    pub ride_clock: Arc<dyn RideClock>,
+}
+
+/// The app with its main window set up to open when it starts, which does not run it yet.
+fn app_for(options: RunOptions) -> adw::Application {
     register_resources();
-    let app = application();
-    let settings_path = glib::user_config_dir()
-        .join("flywheel")
-        .join("settings.json");
-    let workouts_dir = glib::user_data_dir().join("flywheel").join("workouts");
+    let app = application_with_id(&options.app_id);
     // The window is launched here instead of by relm4's `run`, which would block on an empty main loop after a remote launch. GLib's `run` forwards the activation to a running instance and returns.
     app.connect_startup(move |app| {
         add_icon_theme_path();
         let mut window = ComponentBuilder::<MainWindow>::default()
             .launch(MainWindowInit {
-                settings_path: settings_path.clone(),
-                workouts_dir: workouts_dir.clone(),
-                trainer_backend: Arc::new(BluezBackend::new()),
-                ride_clock: Arc::new(MonotonicClock::new()),
+                settings_path: options.settings_path.clone(),
+                workouts_dir: options.workouts_dir.clone(),
+                trainer_backend: Arc::clone(&options.trainer_backend),
+                ride_clock: Arc::clone(&options.ride_clock),
                 screen_keeper: Rc::new(IdleInhibit::new(app.clone().upcast())),
             })
             .detach();
         app.add_window(window.widget().upcast_ref::<gtk::Window>());
         window.detach_runtime();
     });
-    app.run();
+    app
+}
+
+/// Starts the application, which opens the main window on the settings file in the user's config folder. A second launch hands its activation to the running instance and returns.
+pub fn run() {
+    app_for(RunOptions {
+        app_id: APP_ID.to_owned(),
+        settings_path: glib::user_config_dir()
+            .join("flywheel")
+            .join("settings.json"),
+        workouts_dir: glib::user_data_dir().join("flywheel").join("workouts"),
+        trainer_backend: Arc::new(BluezBackend::new()),
+        ride_clock: Arc::new(MonotonicClock::new()),
+    })
+    .run();
+}
+
+/// Starts the application as [`run`] does, on the given options. GLib is handed only the program name, never the rest of the command line, so a program that parses its own flags can call this without GLib refusing them.
+pub fn run_with(options: RunOptions) {
+    app_for(options).run_with_args(&["flywheel"]);
 }

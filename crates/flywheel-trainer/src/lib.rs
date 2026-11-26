@@ -1,9 +1,10 @@
-//! Control of a Bluetooth bike trainer. Flywheel finds trainers through a [`TrainerBackend`] and talks to a connected trainer through the [`Trainer`] trait. The BlueZ backend does both over FTMS, and the fake backend does both for tests.
+//! Control of a Bluetooth bike trainer. Flywheel finds trainers through a [`TrainerBackend`] and talks to a connected trainer through the [`Trainer`] trait. The BlueZ backend does both over FTMS, and the fake backend does both for tests. The replay backend, built on the fake, plays a recorded ride so the interface can be previewed without a trainer.
 
 pub mod backend;
 pub mod bluez;
 pub mod fake;
 pub mod ftms;
+pub mod replay;
 
 use std::fmt;
 

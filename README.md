@@ -21,6 +21,22 @@ cargo test --locked
 
 `cargo test` runs each test binary through `dev/test-run.sh`, which gives it temporary XDG data, cache and config folders and a session bus that does not exist. Tests therefore never read or write your own data, settings or keyring. The UI tests then start their own session bus and a Broadway display (`gtk4-broadwayd`, from the gtk4 package), so they need no screen and never reach your desktop.
 
+## Previewing a ride without a trainer
+
+To see the ride screen without sitting on the bike, run the replay example. It starts the real app with a replay trainer in place of a Bluetooth one, so you connect through the trainer dialog as usual and pick "Replay trainer":
+
+```sh
+cargo run --example replay -- [--replay RECORDING.csv] [--speed FACTOR]
+```
+
+The trainer plays a recording once the ride starts, whatever power the ride asks of it. A pause holds the recording where it was, a stop rewinds it, and when it ends it starts again. Without `--replay` it plays `crates/flywheel/examples/replay/sample.csv`, ten synthetic minutes around a 200 W FTP that include a gap in the readings. `--speed` runs the ride and the recording faster than real time, up to 1000, and the default is 1.
+
+A recording is a CSV file with the header `seconds,power_w,cadence_rpm,speed_kmh,heart_rate_bpm`, with one reading per row. An empty cell means the trainer sent no value for that field, a second with no row is a gap, and blank lines and lines that start with `#` are ignored. Keep recordings of your own rides outside the repository, because everything committed here is public.
+
+The preview has its own application ID, `io.github.lcs_crr.Flywheel.Replay`, so it runs beside an installed Flywheel without handing its launch to that one. It also keeps its own settings and workouts in `flywheel-replay` folders under your user config and data folders, and it starts a new preview with an FTP of 200 W. Your own settings and workouts are never read or written. Delete those folders to start over.
+
+The ride screen redraws every 100 ms of real time, so at a high speed its marker for the current time moves in jumps: at 30 times real time each redraw is about 3 seconds of the ride.
+
 ## App data
 
 The desktop entry, the metainfo file and the icons live in `data/`. The scalable and symbolic SVG icons are under `data/icons/hicolor/`, and `data/flywheel.gresource.xml` lists them. `build.rs` compiles them into the binary as a GResource, so the icons load the same in debug and release builds and nothing needs installing first. Validate the desktop entry and the metainfo with `desktop-file-validate data/io.github.lcs_crr.Flywheel.desktop` and `appstreamcli validate --no-net data/io.github.lcs_crr.Flywheel.metainfo.xml`.
