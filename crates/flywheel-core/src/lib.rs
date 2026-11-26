@@ -14,6 +14,7 @@ mod reconnect;
 mod ride;
 mod settings;
 mod store;
+mod viewport;
 mod workout;
 mod workout_store;
 
@@ -52,5 +53,6 @@ pub use ride::{
 };
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
+pub use viewport::Viewport;
 pub use workout::{Workout, WorkoutError, sort_workouts};
 pub use workout_store::{LoadedWorkouts, SaveError, SkippedWorkout, WorkoutStore};

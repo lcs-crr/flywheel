@@ -45,6 +45,44 @@ impl Profile {
     pub fn peak_percent(&self) -> u32 {
         self.peak_percent
     }
+
+    /// This profile with every level scaled to `percent` of its targets, so the ride screen can draw the targets at the intensity then in force. Each scaled percent rounds half up to a whole percent, and a scale of 100 leaves the profile unchanged. Free bands stay free, the length does not change, and the peak is taken from the scaled levels.
+    pub fn at_intensity(&self, percent: u32) -> Profile {
+        let scale = |target: u32| (target * percent + 50) / 100;
+        let segments: Vec<Segment> = self
+            .segments
+            .iter()
+            .map(|segment| Segment {
+                shape: match segment.shape {
+                    Shape::Level {
+                        start_percent,
+                        end_percent,
+                    } => Shape::Level {
+                        start_percent: scale(start_percent),
+                        end_percent: scale(end_percent),
+                    },
+                    Shape::Free => Shape::Free,
+                },
+                ..*segment
+            })
+            .collect();
+        let peak_percent = segments
+            .iter()
+            .filter_map(|segment| match segment.shape {
+                Shape::Level {
+                    start_percent,
+                    end_percent,
+                } => Some(start_percent.max(end_percent)),
+                Shape::Free => None,
+            })
+            .max()
+            .unwrap_or(0);
+        Profile {
+            segments,
+            total_secs: self.total_secs,
+            peak_percent,
+        }
+    }
 }
 
 /// The profile of `workout`.

@@ -8,8 +8,8 @@ use gtk::subclass::prelude::*;
 use gtk::{cairo, gdk, glib};
 
 use flywheel_core::{
-    Ftp, Profile, Shape, Workout, axis_max_percent, format_axis_time, level_ticks, profile,
-    summary, target_watts, time_ticks_between,
+    Ftp, Profile, Shape, Viewport, Workout, axis_max_percent, format_axis_time, level_ticks,
+    profile, summary, target_watts, time_ticks_between,
 };
 
 /// The height of the chart in pixels.
@@ -25,6 +25,8 @@ const MARGIN_BOTTOM: f64 = 24.0;
 const FREE_BAND_PX: f64 = 16.0;
 /// The distance between the hatch lines of a free-ride band.
 const HATCH_PX: f64 = 6.0;
+/// The width of the Now marker in pixels.
+const NOW_WIDTH_PX: f64 = 2.0;
 const FONT_PX: f64 = 11.0;
 /// The least gap in pixels between two level labels, so that their text does not overlap.
 const LABEL_GAP_PX: f64 = FONT_PX + 2.0;
@@ -37,7 +39,7 @@ struct Palette {
     accent: gdk::RGBA,
 }
 
-/// What the chart shows: the profile of the workout, the FTP that gives its watts, the stretch of time to draw and the top of the vertical scale.
+/// What the chart shows: the profile of the workout, the FTP that gives its watts, the stretch of time to draw, the top of the vertical scale and the Now marker.
 struct Drawing {
     profile: Profile,
     ftp: Option<Ftp>,
@@ -45,16 +47,19 @@ struct Drawing {
     window: (u64, u64),
     /// The top of the vertical scale in percent of FTP.
     axis_percent: u32,
+    /// The moment the Now marker marks, in seconds from the start of the workout, or `None` when there is no marker.
+    now_secs: Option<f64>,
 }
 
 impl Default for Drawing {
-    /// The drawing of an empty workout: no stretch of time, and a scale that tops out at 100%.
+    /// The drawing of an empty workout: no stretch of time, a scale that tops out at 100%, and no Now marker.
     fn default() -> Self {
         Self {
             profile: Profile::default(),
             ftp: None,
             window: (0, 0),
             axis_percent: 100,
+            now_secs: None,
         }
     }
 }
@@ -115,11 +120,28 @@ mod imp {
         }
 
         fn properties() -> &'static [glib::ParamSpec] {
-            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 1]> =
+            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 5]> =
                 std::sync::LazyLock::new(|| {
-                    [glib::ParamSpecString::builder("summary")
-                        .read_only()
-                        .build()]
+                    [
+                        glib::ParamSpecString::builder("summary")
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecUInt64::builder("view-start")
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecUInt64::builder("view-end")
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecDouble::builder("now-secs")
+                            .minimum(-1.0)
+                            .maximum(f64::MAX)
+                            .default_value(-1.0)
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecUInt::builder("axis-percent")
+                            .read_only()
+                            .build(),
+                    ]
                 });
             PROPERTIES.as_slice()
         }
@@ -127,6 +149,10 @@ mod imp {
         fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
             match pspec.name() {
                 "summary" => self.summary.borrow().to_value(),
+                "view-start" => self.drawing.borrow().window.0.to_value(),
+                "view-end" => self.drawing.borrow().window.1.to_value(),
+                "now-secs" => self.drawing.borrow().now_secs.unwrap_or(-1.0).to_value(),
+                "axis-percent" => self.drawing.borrow().axis_percent.to_value(),
                 other => unimplemented!("the chart has no property {other}"),
             }
         }
@@ -155,21 +181,66 @@ impl Chart {
         chart
     }
 
-    /// Shows `workout` at `ftp`: the chart is redrawn, and the sentence that screen readers read and the `summary` property are updated.
+    /// Shows `workout` at `ftp` on the whole of its length, with no Now marker: the chart is redrawn, and the sentence that screen readers read and the `summary` property are updated.
     pub fn show(&self, workout: &Workout, ftp: Option<Ftp>) {
+        let profile = profile(workout);
+        let window = (0, profile.total_secs());
         let text = summary(workout, ftp);
-        {
-            let imp = self.imp();
+        self.present(profile, ftp, window, None, &text);
+    }
+
+    /// Shows `profile` at `ftp` through `view`, with the Now marker at `now_secs` when it is `Some` and none when it is `None`. The vertical scale comes from the whole of `profile`, so the caller passes the profile of the whole workout. `summary` is the sentence that screen readers read, and the chart redraws and updates its `summary` property with it.
+    pub fn show_view(
+        &self,
+        profile: Profile,
+        ftp: Option<Ftp>,
+        view: Viewport,
+        now_secs: Option<f64>,
+        summary: &str,
+    ) {
+        let window = (view.start_secs(), view.end_secs());
+        self.present(profile, ftp, window, now_secs, summary);
+    }
+
+    /// Sets what the chart draws and notifies each of the view properties whose value changed, then redraws. The vertical scale is taken from `profile`.
+    fn present(
+        &self,
+        profile: Profile,
+        ftp: Option<Ftp>,
+        window: (u64, u64),
+        now_secs: Option<f64>,
+        text: &str,
+    ) {
+        let imp = self.imp();
+        let axis_percent = axis_max_percent(&profile);
+        let (previous_window, previous_now_secs, previous_axis_percent) = {
             let mut drawing = imp.drawing.borrow_mut();
-            let profile = profile(workout);
-            drawing.window = (0, profile.total_secs());
-            drawing.axis_percent = axis_max_percent(&profile);
+            let previous = (drawing.window, drawing.now_secs, drawing.axis_percent);
             drawing.profile = profile;
             drawing.ftp = ftp;
+            drawing.window = window;
+            drawing.now_secs = now_secs;
+            drawing.axis_percent = axis_percent;
+            previous
+        };
+        if previous_window.0 != window.0 {
+            self.notify("view-start");
         }
-        self.update_property(&[gtk::accessible::Property::Description(&text)]);
-        self.imp().summary.replace(text);
-        self.notify("summary");
+        if previous_window.1 != window.1 {
+            self.notify("view-end");
+        }
+        if previous_now_secs != now_secs {
+            self.notify("now-secs");
+        }
+        if previous_axis_percent != axis_percent {
+            self.notify("axis-percent");
+        }
+        // The ride page shows the chart on every tick with the same sentence, so screen readers are told only when it changes.
+        if *imp.summary.borrow() != text {
+            self.update_property(&[gtk::accessible::Property::Description(text)]);
+            imp.summary.replace(text.to_owned());
+            self.notify("summary");
+        }
         self.queue_draw();
     }
 }
@@ -218,7 +289,8 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
     let (window_start, window_end) = drawing.window;
     let span = window_end.saturating_sub(window_start).max(1) as f64;
     let axis_max = f64::from(drawing.axis_percent);
-    let x = |secs: u64| plot.left + (secs as f64 - window_start as f64) / span * plot.width();
+    let at = |secs: f64| plot.left + (secs - window_start as f64) / span * plot.width();
+    let x = |secs: u64| at(secs as f64);
     let y = |percent: u32| plot.bottom - f64::from(percent) / axis_max * plot.height();
 
     let ticks = level_ticks(drawing.axis_percent);
@@ -274,6 +346,21 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
             }
         }
         let _ = cr.restore();
+    }
+
+    // The Now marker is drawn over the segments, and only when the stretch shows the moment it marks.
+    let now_secs = drawing
+        .now_secs
+        .filter(|&now| now >= window_start as f64 && now <= window_end as f64);
+    if let Some(now_secs) = now_secs {
+        set_color(cr, palette.ink, 0.9);
+        cr.rectangle(
+            at(now_secs) - NOW_WIDTH_PX / 2.0,
+            plot.top,
+            NOW_WIDTH_PX,
+            plot.height(),
+        );
+        let _ = cr.fill();
     }
 
     for secs in time_ticks_between(window_start, window_end) {
@@ -431,6 +518,7 @@ mod tests {
             axis_percent: axis_max_percent(&profile),
             profile,
             ftp,
+            now_secs: None,
         }
     }
 
@@ -441,6 +529,7 @@ mod tests {
             ftp: None,
             window,
             axis_percent,
+            now_secs: None,
         }
     }
 
@@ -676,6 +765,58 @@ mod tests {
             labelled_marks(&[100.0, 89.5, 79.0, 68.5], 13.0),
             [true, false, true, false]
         );
+    }
+
+    /// A row above the level of a steady 50% block on a 100% scale and clear of every gridline, so only the Now marker can be drawn on it.
+    const CLEAR_ROW: i32 = PLOT_TOP + 5;
+
+    /// The drawing of a steady 50% block on a 100% scale, shown through `window` with the Now marker at `now_secs`.
+    fn drawing_with_now(window: (u64, u64), now_secs: Option<f64>) -> Drawing {
+        Drawing {
+            now_secs,
+            ..drawing_of(&[steady(50, 1_200)], window, 100)
+        }
+    }
+
+    #[test]
+    fn the_now_marker_is_drawn_from_the_top_to_the_bottom_of_the_plot_at_its_place_in_the_window() {
+        // Over the whole of 600 seconds the plot is 544 pixels wide from x 44, so 300 seconds is x 316.
+        let painted = paint(&drawing_with_now((0, 600), Some(300.0)));
+        assert!(painted.pixel(315, CLEAR_ROW).is_drawn());
+        assert!(painted.pixel(316, CLEAR_ROW).is_drawn());
+        assert!(painted.pixel(316, PLOT_TOP + 1).is_drawn());
+        assert!(!painted.pixel(PLOT_LEFT + 100, CLEAR_ROW).is_drawn());
+    }
+
+    #[test]
+    fn the_now_marker_moves_with_the_window_it_is_drawn_in() {
+        // Through 150 to 750 seconds, 300 seconds is 136 pixels into the plot, so x 180.
+        let painted = paint(&drawing_with_now((150, 750), Some(300.0)));
+        assert!(painted.pixel(179, CLEAR_ROW).is_drawn());
+        assert!(painted.pixel(180, CLEAR_ROW).is_drawn());
+        assert!(!painted.pixel(316, CLEAR_ROW).is_drawn());
+    }
+
+    #[test]
+    fn the_now_marker_is_drawn_at_the_left_and_right_edges_of_the_window() {
+        let at_start = paint(&drawing_with_now((0, 600), Some(0.0)));
+        assert!(at_start.pixel(PLOT_LEFT, CLEAR_ROW).is_drawn());
+        let at_end = paint(&drawing_with_now((0, 600), Some(600.0)));
+        assert!(at_end.pixel(PLOT_RIGHT, CLEAR_ROW).is_drawn());
+    }
+
+    #[test]
+    fn the_now_marker_is_not_drawn_when_it_lies_outside_the_window() {
+        let before = paint(&drawing_with_now((300, 900), Some(100.0)));
+        assert!(!before.any_drawn(PLOT_LEFT..=PLOT_RIGHT, CLEAR_ROW..=CLEAR_ROW));
+        let after = paint(&drawing_with_now((300, 900), Some(1_000.0)));
+        assert!(!after.any_drawn(PLOT_LEFT..=PLOT_RIGHT, CLEAR_ROW..=CLEAR_ROW));
+    }
+
+    #[test]
+    fn the_now_marker_is_not_drawn_when_there_is_no_now() {
+        let painted = paint(&drawing_with_now((0, 600), None));
+        assert!(!painted.any_drawn(PLOT_LEFT..=PLOT_RIGHT, CLEAR_ROW..=CLEAR_ROW));
     }
 
     #[test]

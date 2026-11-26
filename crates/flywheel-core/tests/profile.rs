@@ -288,3 +288,79 @@ fn an_empty_workout_asks_for_a_block() {
     assert_eq!(summary(&workout(&[]), Some(ftp(200))), expected);
     assert_eq!(summary(&workout(&[]), None), expected);
 }
+
+#[test]
+fn scaling_to_100_percent_keeps_every_level_free_band_and_the_peak() {
+    let original = profile(&workout(&[
+        steady(90, 300),
+        ramp(50, 100, 600),
+        free_ride(60),
+    ]));
+    assert_eq!(original.at_intensity(100), original);
+}
+
+#[test]
+fn scaling_a_steady_level_multiplies_it_and_moves_the_peak() {
+    let scaled = profile(&workout(&[steady(90, 300)])).at_intensity(50);
+    assert_eq!(scaled.segments(), &[level(0, 300, 45, 45)]);
+    assert_eq!(scaled.total_secs(), 300);
+    assert_eq!(scaled.peak_percent(), 45);
+}
+
+#[test]
+fn scaling_a_ramp_multiplies_both_of_its_ends() {
+    let scaled = profile(&workout(&[ramp(50, 100, 600)])).at_intensity(80);
+    assert_eq!(scaled.segments(), &[level(0, 600, 40, 80)]);
+    assert_eq!(scaled.peak_percent(), 80);
+}
+
+#[test]
+fn scaling_rounds_each_level_half_up_to_a_whole_percent() {
+    let up = profile(&workout(&[steady(50, 60), ramp(10, 30, 60)])).at_intensity(105);
+    assert_eq!(
+        up.segments(),
+        &[level(0, 60, 53, 53), level(60, 120, 11, 32)]
+    );
+
+    let down = profile(&workout(&[steady(50, 60)])).at_intensity(95);
+    assert_eq!(down.segments(), &[level(0, 60, 48, 48)]);
+}
+
+#[test]
+fn scaling_keeps_free_bands_free_and_takes_the_peak_from_the_scaled_levels() {
+    let scaled = profile(&workout(&[
+        steady(90, 60),
+        ramp(50, 130, 60),
+        free_ride(60),
+    ]))
+    .at_intensity(50);
+    assert_eq!(
+        scaled.segments(),
+        &[level(0, 60, 45, 45), level(60, 120, 25, 65), free(120, 180)]
+    );
+    assert_eq!(scaled.total_secs(), 180);
+    assert_eq!(scaled.peak_percent(), 65);
+}
+
+#[test]
+fn scaling_a_workout_of_only_free_rides_keeps_its_peak_at_zero() {
+    let scaled = profile(&workout(&[free_ride(60)])).at_intensity(150);
+    assert_eq!(scaled.segments(), &[free(0, 60)]);
+    assert_eq!(scaled.peak_percent(), 0);
+}
+
+#[test]
+fn scaling_intervals_scales_each_work_and_rest_part_and_keeps_the_total() {
+    let scaled = profile(&workout(&[intervals(2, 120, 30, 50, 20)])).at_intensity(50);
+    assert_eq!(
+        scaled.segments(),
+        &[
+            level(0, 30, 60, 60),
+            level(30, 50, 25, 25),
+            level(50, 80, 60, 60),
+            level(80, 100, 25, 25),
+        ]
+    );
+    assert_eq!(scaled.total_secs(), 100);
+    assert_eq!(scaled.peak_percent(), 60);
+}

@@ -1,13 +1,14 @@
 //! The ride page: the countdown, the block that the ride is in, the pause and stop buttons, the complete page, the message when the trainer is lost, and the question that a ride in progress asks before it is left. An FTP test is ridden here too, with its intensity and skipping refused, and it ends with a dialog that offers the FTP it scored. The page owns the ride's session, and it reads the clock on a timer while it is open.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Ftp, FtpTest, LiveReadings, PowerLog, Ride, RideState, Score, Shortfall, TestOutcome, Workout,
-    format_total, retry_delay,
+    Ftp, FtpTest, LiveReadings, PowerLog, Profile, Ride, RideState, Score, Shortfall, TestOutcome,
+    Viewport, Workout, format_total, profile, retry_delay, summary,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -15,12 +16,15 @@ use relm4::prelude::*;
 use relm4::tokio::sync::broadcast::error::RecvError;
 use relm4::tokio::sync::oneshot;
 
+use crate::chart::Chart;
 use crate::ride::{CommandQueue, RideClock, Session};
 use crate::screen_keeper::{ScreenHold, ScreenKeeper};
 use crate::trainer_status::ConnectedTrainer;
 
 /// How often the page reads the clock, so its labels are at most this late.
 const TICK: Duration = Duration::from_millis(100);
+/// The height of the profile on the ride page in pixels, a little shorter than the composer's.
+const GRAPH_HEIGHT_PX: i32 = 140;
 
 const COUNTDOWN_PAGE: &str = "countdown";
 const RIDING_PAGE: &str = "riding";
@@ -161,6 +165,12 @@ pub struct RideScreen {
     /// The FTP test that is running, or None for an ordinary ride and once a test has ended.
     test: Option<TestRun>,
     stack: gtk::Stack,
+    /// The profile of the workout as it was planned, built once, and the summary sentence that the chart reads to screen readers.
+    base_profile: Profile,
+    graph_summary: String,
+    graph: Chart,
+    /// The view, the place in the workout and the intensity that the chart was last shown at, so that it is redrawn only when one of them changes.
+    graph_key: Cell<Option<(Viewport, Duration, u32)>>,
     controls: gtk::Box,
     pause: gtk::Button,
     lost_message: gtk::Label,
@@ -296,6 +306,8 @@ impl SimpleComponent for RideScreen {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         root.set_title(&init.workout.name);
+        let base_profile = profile(&init.workout);
+        let graph_summary = summary(&init.workout, Some(init.ride.ftp()));
         // The navigation view's own gesture and Escape would pop the page without asking, so the page takes those away and the back button and Escape below ask instead.
         root.set_can_pop(false);
 
@@ -401,12 +413,18 @@ impl SimpleComponent for RideScreen {
         grades.append(&grade_down);
         grades.append(&grade_up);
 
+        let graph = Chart::new();
+        graph.set_widget_name("ride-profile");
+        graph.set_content_height(GRAPH_HEIGHT_PX);
+        graph.update_property(&[gtk::accessible::Property::Label("Ride profile")]);
+
         let content = gtk::Box::new(gtk::Orientation::Vertical, 24);
         content.set_margin_top(24);
         content.set_margin_bottom(24);
         content.set_margin_start(12);
         content.set_margin_end(12);
         content.append(&stack);
+        content.append(&graph);
         content.append(&lost_message);
         content.append(&tuning);
         content.append(&grades);
@@ -465,6 +483,10 @@ impl SimpleComponent for RideScreen {
             awake: None,
             test,
             stack,
+            base_profile,
+            graph_summary,
+            graph,
+            graph_key: Cell::new(None),
             controls,
             pause,
             lost_message,
@@ -751,6 +773,10 @@ impl RideScreen {
         }
         let over = matches!(ride.state(), RideState::Complete | RideState::Stopped);
         self.controls.set_visible(!over);
+        self.graph.set_visible(!over);
+        if !over {
+            self.refresh_graph(ride);
+        }
         let paused = ride.state() == RideState::Paused;
         self.pause
             .set_label(if paused { "Resume" } else { "Pause" });
@@ -996,6 +1022,26 @@ impl RideScreen {
         if let Some(bpm) = reading.heart_rate_bpm {
             self.readings.record_heart_rate(at, bpm);
         }
+    }
+
+    /// Shows the profile at the ride's intensity through the viewport that follows the ride, with the Now marker at the ride's place in the workout. The chart is redrawn only when the view, the place or the intensity has changed since it was last shown.
+    fn refresh_graph(&self, ride: &Ride) {
+        let position = ride.position();
+        let intensity = ride.nudge_percent();
+        let view = Viewport::following(position.as_secs(), self.base_profile.total_secs());
+        let key = (view, position, intensity);
+        if self.graph_key.get() == Some(key) {
+            return;
+        }
+        self.graph_key.set(Some(key));
+        let shown = self.base_profile.at_intensity(intensity);
+        self.graph.show_view(
+            shown,
+            Some(ride.ftp()),
+            view,
+            Some(position.as_secs_f64()),
+            &self.graph_summary,
+        );
     }
 
     /// The labels of a riding page that change while the ride runs: the intensity, the time left in the workout, the next block, and the live readings. A dash stands for a reading that is missing or stale, and the heart rate is shown only once the trainer has reported one.

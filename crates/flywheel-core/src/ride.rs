@@ -628,6 +628,30 @@ impl Ride {
         self.elapsed
     }
 
+    /// The ride's place in the workout: the time into the workout at the part being ridden, which is the time of the blocks and parts before it plus the time into it. It is zero before the countdown ends and after a stop, where there is no place to show, and the plan's total once the ride is complete. It does not move while paused, and a skip moves it to the start of the next block. Unlike `elapsed`, it counts the blocks a skip jumps over.
+    pub fn position(&self) -> Duration {
+        match self.stage() {
+            Some(Stage::Riding {
+                block,
+                part,
+                into_part,
+            }) => {
+                let blocks: Duration = self.plan.blocks[..block]
+                    .iter()
+                    .map(|earlier| earlier.duration)
+                    .sum();
+                let parts: Duration = self.plan.blocks[block].parts()[..part]
+                    .iter()
+                    .map(|earlier| earlier.duration)
+                    .sum();
+                blocks + parts + into_part
+            }
+            Some(Stage::Countdown { .. }) => Duration::ZERO,
+            None if self.phase == Phase::Complete => self.plan.total(),
+            None => Duration::ZERO,
+        }
+    }
+
     /// The ride-wide intensity, in whole percent of every target. It starts at 100 and moves in steps of 5 within 50 to 150.
     pub fn nudge_percent(&self) -> u32 {
         self.nudge

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use flywheel_core::{
     Block, Ftp, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState, Workout, plan,
+    profile,
 };
 
 use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
@@ -1231,4 +1232,101 @@ fn a_normal_ride_can_skip_its_last_block() {
     ride.start();
     ride.advance(s(5));
     assert!(ride.can_skip());
+}
+
+#[test]
+fn the_position_is_zero_before_the_ride_starts_and_through_the_countdown() {
+    let mut ride = ride(&[(50, 60)]);
+    assert_eq!(ride.position(), s(0));
+
+    ride.start();
+    ride.advance(s(4));
+    assert_eq!(ride.position(), s(0));
+}
+
+#[test]
+fn the_position_is_the_time_into_the_first_block_once_it_starts() {
+    let mut ride = ride(&[(50, 60), (100, 30)]);
+    ride.start();
+    ride.advance(s(5 + 25));
+    assert_eq!(ride.position(), s(25));
+}
+
+#[test]
+fn the_position_in_a_later_block_counts_the_blocks_before_it() {
+    let mut ride = ride(&[(50, 60), (100, 120)]);
+    ride.start();
+    ride.advance(s(5 + 60 + 30));
+    assert_eq!(ride.position(), s(90));
+}
+
+#[test]
+fn the_position_in_an_intervals_block_counts_the_parts_before_it() {
+    // The first block is 60 s. The intervals block is work 30 s, rest 20 s, work 30 s, rest 20 s.
+    let mut ride = ride_of(&[
+        Block::steady(50, 60).expect("a valid block"),
+        intervals(2, 120, 30, 50, 20),
+    ]);
+    ride.start();
+    ride.advance(s(5 + 60 + 30 + 20 + 10));
+    assert_eq!(label_text(&ride).as_deref(), Some("Work 2 of 2"));
+    assert_eq!(ride.position(), s(120));
+}
+
+#[test]
+fn the_position_does_not_move_while_paused() {
+    let mut ride = ride(&[(50, 60), (100, 120)]);
+    ride.start();
+    ride.advance(s(5 + 70));
+    ride.pause();
+    ride.advance(s(30));
+    assert_eq!(ride.position(), s(70));
+}
+
+#[test]
+fn a_skip_moves_the_position_to_the_start_of_the_next_block() {
+    let mut ride = ride(&[(50, 60), (100, 120), (80, 60)]);
+    ride.start();
+    ride.advance(s(5 + 10));
+    ride.skip_block();
+    assert_eq!(ride.position(), s(60));
+
+    ride.advance(s(20));
+    assert_eq!(ride.position(), s(80));
+}
+
+#[test]
+fn the_position_is_the_plans_total_once_the_ride_is_complete() {
+    let mut ride = ride(&[(50, 60), (100, 30)]);
+    ride.start();
+    ride.advance(s(5 + 90));
+    assert_eq!(ride.state(), RideState::Complete);
+    assert_eq!(ride.position(), s(90));
+}
+
+#[test]
+fn the_position_is_zero_after_a_stop() {
+    let mut ride = ride(&[(50, 60)]);
+    ride.start();
+    ride.advance(s(5 + 20));
+    ride.stop();
+    assert_eq!(ride.position(), s(0));
+}
+
+#[test]
+fn the_plan_of_every_kind_of_block_runs_for_the_same_time_as_its_profile() {
+    let mut workout = Workout::new("Every kind").expect("a valid name");
+    for block in [
+        Block::steady(50, 60).expect("a valid block"),
+        ramp(50, 100, 30),
+        Block::free_ride(45).expect("a valid free ride"),
+        intervals(2, 120, 10, 50, 5),
+    ] {
+        workout.add_block(block).expect("room for the block");
+    }
+
+    let planned = plan(&workout).expect("a rideable workout");
+
+    assert_eq!(planned.total(), s(165));
+    assert_eq!(profile(&workout).total_secs(), planned.total().as_secs());
 }
