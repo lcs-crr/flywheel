@@ -16,7 +16,10 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::{Ftp, Workout, summary};
+use flywheel_core::{
+    Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
+    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Workout, summary,
+};
 use flywheel_trainer::Features;
 use flywheel_trainer::fake::FakeBackend;
 use relm4::{ComponentController, Controller};
@@ -268,6 +271,39 @@ fn view(window: &impl IsA<gtk::Widget>) -> Option<(u64, u64)> {
             graph.property::<u64>("view-end"),
         )
     })
+}
+
+/// The segments the graph draws, as its `segments` property reads them, or None while no graph is shown.
+fn segments(window: &impl IsA<gtk::Widget>) -> Option<String> {
+    shown_graph(window).map(|graph| graph.property::<String>("segments"))
+}
+
+/// Waits until the graph draws the segments `expected`.
+fn wait_for_segments(ui: &Ui, window: &impl IsA<gtk::Widget>, expected: &str) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || segments(window).as_deref()
+            == Some(expected)),
+        "the graph draws {:?}, not {expected:?}",
+        segments(window)
+    );
+}
+
+/// Presses the Intensity button with the given label, such as "Intensity +5%".
+fn press_intensity(window: &impl IsA<gtk::Widget>, label: &str) {
+    let button = find_button(window, label).expect("the intensity button is on the ride page");
+    click(&button);
+}
+
+/// The segments of the built-in ramp test as written: its warm-up, then one block of a minute for each step from the first percent to the last.
+fn ramp_test_segments() -> String {
+    let mut parts = vec![format!("0-{RAMP_WARM_UP_SECS} {RAMP_WARM_UP_PERCENT}%")];
+    let mut start = RAMP_WARM_UP_SECS;
+    for percent in (RAMP_START_PERCENT..=RAMP_END_PERCENT).step_by(RAMP_STEP_PERCENT as usize) {
+        let end = start + RAMP_STEP_SECS;
+        parts.push(format!("{start}-{end} {percent}%"));
+        start = end;
+    }
+    parts.join(";")
 }
 
 /// The top of the vertical axis in percent of FTP, or None while no graph is shown.
@@ -669,5 +705,90 @@ fn the_ride_graph_is_hidden_once_an_ftp_test_is_stopped_from_the_back_button() {
             shown_graph(&window).is_none(),
             "the ride graph is still shown after the FTP test is stopped"
         );
+    });
+}
+
+#[test]
+fn an_intensity_change_splits_the_profile_at_the_ride_place_and_keeps_the_parts_already_ridden() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 1200), (100, 1200)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        wait_for_segments(ui, &window, "0-1200 100%;1200-2400 100%");
+        assert_eq!(
+            axis_percent(&window),
+            Some(100),
+            "the axis at 100% is not 100%"
+        );
+
+        advance(ui, &clock, secs(1200));
+        wait_for_now(ui, &window, 1200.0);
+        press_intensity(&window, "Intensity +5%");
+        wait_for_label(ui, &window, "Intensity 105%");
+        wait_for_segments(ui, &window, "0-1200 100%;1200-2400 105%");
+
+        press_intensity(&window, "Intensity +5%");
+        wait_for_label(ui, &window, "Intensity 110%");
+        wait_for_segments(ui, &window, "0-1200 100%;1200-2400 110%");
+        assert_eq!(
+            axis_percent(&window),
+            Some(125),
+            "the axis does not fit the 110% part ahead"
+        );
+
+        advance(ui, &clock, secs(300));
+        wait_for_now(ui, &window, 1500.0);
+        press_intensity(&window, "Intensity −5%");
+        wait_for_label(ui, &window, "Intensity 105%");
+        wait_for_segments(ui, &window, "0-1200 100%;1200-1500 110%;1500-2400 105%");
+        assert_eq!(
+            axis_percent(&window),
+            Some(125),
+            "the axis dropped although the 110% part already ridden is still drawn"
+        );
+
+        advance(ui, &clock, secs(100));
+        wait_for_now(ui, &window, 1600.0);
+        assert_eq!(
+            segments(&window).as_deref(),
+            Some("0-1200 100%;1200-1500 110%;1500-2400 105%"),
+            "the clock moved on without a press and the drawn parts changed"
+        );
+        assert_eq!(
+            axis_percent(&window),
+            Some(125),
+            "the axis changed when the clock moved on"
+        );
+    });
+}
+
+#[test]
+fn an_ftp_test_draws_its_plan_as_written_and_its_intensity_buttons_are_disabled() {
+    run(|ui| {
+        let folder = folder_with_nothing();
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ramp_test(ui, &window, &backend);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 31");
+        wait_for_now(ui, &window, 0.0);
+        wait_for_segments(ui, &window, &ramp_test_segments());
+        for label in ["Intensity −5%", "Intensity +5%"] {
+            let button =
+                find_button(&window, label).expect("the intensity button is on the ride page");
+            assert!(
+                !button.is_sensitive(),
+                "{label:?} is enabled during an FTP test"
+            );
+        }
     });
 }

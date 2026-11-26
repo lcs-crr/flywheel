@@ -1,8 +1,10 @@
 //! The drawable profile of a workout: its segments in time order, the axis and ticks the chart labels, and the text summary that screen readers read. Everything here is whole seconds and whole percents, so it is tested without GTK.
 
+use std::time::Duration;
+
 use flywheel_core::{
-    Block, Ftp, Segment, Shape, Workout, axis_max_percent, format_axis_time, level_ticks, profile,
-    summary, time_ticks, time_ticks_between,
+    Block, Ftp, IntensityChange, Segment, Shape, Workout, axis_max_percent, format_axis_time,
+    level_ticks, profile, summary, time_ticks, time_ticks_between,
 };
 use uuid::Uuid;
 
@@ -289,51 +291,68 @@ fn an_empty_workout_asks_for_a_block() {
     assert_eq!(summary(&workout(&[]), None), expected);
 }
 
+/// An intensity history from (position in milliseconds, percent) pairs, in the order the ride recorded them.
+fn history(changes: &[(u64, u32)]) -> Vec<IntensityChange> {
+    changes
+        .iter()
+        .map(|&(millis, percent)| IntensityChange {
+            position: Duration::from_millis(millis),
+            percent,
+        })
+        .collect()
+}
+
 #[test]
-fn scaling_to_100_percent_keeps_every_level_free_band_and_the_peak() {
+fn as_sent_at_100_percent_keeps_every_level_free_band_and_the_peak() {
     let original = profile(&workout(&[
         steady(90, 300),
         ramp(50, 100, 600),
         free_ride(60),
     ]));
-    assert_eq!(original.at_intensity(100), original);
+    assert_eq!(original.as_sent(&history(&[(0, 100)])), original);
 }
 
 #[test]
-fn scaling_a_steady_level_multiplies_it_and_moves_the_peak() {
-    let scaled = profile(&workout(&[steady(90, 300)])).at_intensity(50);
+fn an_empty_history_leaves_the_profile_as_it_is() {
+    let original = profile(&workout(&[steady(90, 300), ramp(50, 100, 600)]));
+    assert_eq!(original.as_sent(&[]), original);
+}
+
+#[test]
+fn a_single_entry_scales_a_steady_level_and_moves_the_peak() {
+    let scaled = profile(&workout(&[steady(90, 300)])).as_sent(&history(&[(0, 50)]));
     assert_eq!(scaled.segments(), &[level(0, 300, 45, 45)]);
     assert_eq!(scaled.total_secs(), 300);
     assert_eq!(scaled.peak_percent(), 45);
 }
 
 #[test]
-fn scaling_a_ramp_multiplies_both_of_its_ends() {
-    let scaled = profile(&workout(&[ramp(50, 100, 600)])).at_intensity(80);
+fn a_single_entry_scales_both_ends_of_a_ramp() {
+    let scaled = profile(&workout(&[ramp(50, 100, 600)])).as_sent(&history(&[(0, 80)]));
     assert_eq!(scaled.segments(), &[level(0, 600, 40, 80)]);
     assert_eq!(scaled.peak_percent(), 80);
 }
 
 #[test]
-fn scaling_rounds_each_level_half_up_to_a_whole_percent() {
-    let up = profile(&workout(&[steady(50, 60), ramp(10, 30, 60)])).at_intensity(105);
+fn a_single_entry_rounds_each_level_half_up_to_a_whole_percent() {
+    let up = profile(&workout(&[steady(50, 60), ramp(10, 30, 60)])).as_sent(&history(&[(0, 105)]));
     assert_eq!(
         up.segments(),
         &[level(0, 60, 53, 53), level(60, 120, 11, 32)]
     );
 
-    let down = profile(&workout(&[steady(50, 60)])).at_intensity(95);
+    let down = profile(&workout(&[steady(50, 60)])).as_sent(&history(&[(0, 95)]));
     assert_eq!(down.segments(), &[level(0, 60, 48, 48)]);
 }
 
 #[test]
-fn scaling_keeps_free_bands_free_and_takes_the_peak_from_the_scaled_levels() {
+fn a_single_entry_keeps_free_bands_free_and_takes_the_peak_from_the_scaled_levels() {
     let scaled = profile(&workout(&[
         steady(90, 60),
         ramp(50, 130, 60),
         free_ride(60),
     ]))
-    .at_intensity(50);
+    .as_sent(&history(&[(0, 50)]));
     assert_eq!(
         scaled.segments(),
         &[level(0, 60, 45, 45), level(60, 120, 25, 65), free(120, 180)]
@@ -343,15 +362,15 @@ fn scaling_keeps_free_bands_free_and_takes_the_peak_from_the_scaled_levels() {
 }
 
 #[test]
-fn scaling_a_workout_of_only_free_rides_keeps_its_peak_at_zero() {
-    let scaled = profile(&workout(&[free_ride(60)])).at_intensity(150);
+fn a_single_entry_of_a_workout_of_only_free_rides_keeps_its_peak_at_zero() {
+    let scaled = profile(&workout(&[free_ride(60)])).as_sent(&history(&[(0, 150)]));
     assert_eq!(scaled.segments(), &[free(0, 60)]);
     assert_eq!(scaled.peak_percent(), 0);
 }
 
 #[test]
-fn scaling_intervals_scales_each_work_and_rest_part_and_keeps_the_total() {
-    let scaled = profile(&workout(&[intervals(2, 120, 30, 50, 20)])).at_intensity(50);
+fn a_single_entry_scales_each_work_and_rest_part_of_intervals_and_keeps_the_total() {
+    let scaled = profile(&workout(&[intervals(2, 120, 30, 50, 20)])).as_sent(&history(&[(0, 50)]));
     assert_eq!(
         scaled.segments(),
         &[
@@ -363,4 +382,119 @@ fn scaling_intervals_scales_each_work_and_rest_part_and_keeps_the_total() {
     );
     assert_eq!(scaled.total_secs(), 100);
     assert_eq!(scaled.peak_percent(), 60);
+}
+
+#[test]
+fn a_change_splits_a_steady_level_at_its_second_and_each_piece_keeps_its_own_percent() {
+    let scaled =
+        profile(&workout(&[steady(100, 2400)])).as_sent(&history(&[(0, 100), (1_200_000, 110)]));
+    assert_eq!(
+        scaled.segments(),
+        &[level(0, 1200, 100, 100), level(1200, 2400, 110, 110)]
+    );
+    assert_eq!(scaled.total_secs(), 2400);
+    assert_eq!(scaled.peak_percent(), 110);
+}
+
+#[test]
+fn a_later_change_leaves_every_earlier_piece_as_it_was() {
+    let scaled = profile(&workout(&[steady(100, 2400)])).as_sent(&history(&[
+        (0, 100),
+        (1_200_000, 110),
+        (1_800_000, 95),
+    ]));
+    assert_eq!(
+        scaled.segments(),
+        &[
+            level(0, 1200, 100, 100),
+            level(1200, 1800, 110, 110),
+            level(1800, 2400, 95, 95),
+        ]
+    );
+}
+
+#[test]
+fn several_changes_in_one_level_each_split_it_in_turn() {
+    let scaled = profile(&workout(&[steady(100, 1200)])).as_sent(&history(&[
+        (0, 100),
+        (600_000, 110),
+        (900_000, 90),
+    ]));
+    assert_eq!(
+        scaled.segments(),
+        &[
+            level(0, 600, 100, 100),
+            level(600, 900, 110, 110),
+            level(900, 1200, 90, 90),
+        ]
+    );
+}
+
+#[test]
+fn a_change_inside_a_ramp_keeps_its_slope_and_scales_each_piece_from_its_exact_level() {
+    let scaled =
+        profile(&workout(&[ramp(50, 100, 600)])).as_sent(&history(&[(0, 100), (300_000, 120)]));
+    assert_eq!(
+        scaled.segments(),
+        &[level(0, 300, 50, 75), level(300, 600, 90, 120)]
+    );
+    assert_eq!(scaled.peak_percent(), 120);
+}
+
+#[test]
+fn two_changes_in_the_same_whole_second_leave_one_cut_holding_the_later_percent() {
+    let scaled = profile(&workout(&[steady(100, 1200)])).as_sent(&history(&[
+        (0, 100),
+        (600_100, 110),
+        (600_400, 90),
+    ]));
+    assert_eq!(
+        scaled.segments(),
+        &[level(0, 600, 100, 100), level(600, 1200, 90, 90)]
+    );
+}
+
+#[test]
+fn a_change_inside_a_free_ride_splits_the_band_and_leaves_both_pieces_free() {
+    let scaled =
+        profile(&workout(&[free_ride(300)])).as_sent(&history(&[(0, 100), (120_000, 110)]));
+    assert_eq!(scaled.segments(), &[free(0, 120), free(120, 300)]);
+    assert_eq!(scaled.peak_percent(), 0);
+}
+
+#[test]
+fn a_change_exactly_on_a_segment_boundary_splits_nothing() {
+    let scaled = profile(&workout(&[steady(100, 600), steady(90, 600)]))
+        .as_sent(&history(&[(0, 100), (600_000, 110)]));
+    assert_eq!(
+        scaled.segments(),
+        &[level(0, 600, 100, 100), level(600, 1200, 99, 99)]
+    );
+}
+
+#[test]
+fn changes_at_or_past_the_end_split_nothing() {
+    let original = profile(&workout(&[steady(100, 2400)]));
+
+    let at_end = original.as_sent(&history(&[(0, 100), (2_400_000, 110)]));
+    assert_eq!(at_end.segments(), &[level(0, 2400, 100, 100)]);
+
+    let past_end = original.as_sent(&history(&[(0, 100), (2_500_000, 110), (3_000_000, 90)]));
+    assert_eq!(past_end.segments(), &[level(0, 2400, 100, 100)]);
+}
+
+#[test]
+fn the_peak_and_the_axis_follow_the_highest_piece_as_drawn() {
+    let up = profile(&workout(&[steady(100, 1200)])).as_sent(&history(&[(0, 100), (600_000, 125)]));
+    assert_eq!(
+        up.segments(),
+        &[level(0, 600, 100, 100), level(600, 1200, 125, 125)]
+    );
+    assert_eq!(up.peak_percent(), 125);
+    assert_eq!(axis_max_percent(&up), 125);
+
+    let down =
+        profile(&workout(&[steady(100, 1200)])).as_sent(&history(&[(0, 100), (600_000, 50)]));
+    assert_eq!(down.peak_percent(), 100);
+    assert_eq!(axis_max_percent(&down), 100);
 }

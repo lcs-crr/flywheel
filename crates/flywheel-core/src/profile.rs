@@ -1,6 +1,6 @@
 //! The drawable profile of a workout: where each piece of power sits on the time axis, plus the axis labels and the sentence that describes the workout to a screen reader. Everything is whole seconds and whole percents; only the app turns these into pixels.
 
-use crate::{Block, Ftp, Workout, format_total, target_watts};
+use crate::{Block, Ftp, IntensityChange, Workout, format_total, target_watts};
 
 /// What a segment of the profile draws: a level in percent of FTP, or a free-ride band with no level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,26 +46,47 @@ impl Profile {
         self.peak_percent
     }
 
-    /// This profile with every level scaled to `percent` of its targets, so the ride screen can draw the targets at the intensity then in force. Each scaled percent rounds half up to a whole percent, and a scale of 100 leaves the profile unchanged. Free bands stay free, the length does not change, and the peak is taken from the scaled levels.
-    pub fn at_intensity(&self, percent: u32) -> Profile {
-        let scale = |target: u32| (target * percent + 50) / 100;
-        let segments: Vec<Segment> = self
-            .segments
-            .iter()
-            .map(|segment| Segment {
-                shape: match segment.shape {
+    /// This profile as the trainer was sent its targets. Each intensity change applies from its position, floored to whole seconds, until the next change, and the last one applies to the end, so an empty history leaves the profile as it is. A level that a change cuts is split at the change's second, and each piece is scaled by the percent of its own stretch; a ramp keeps its slope, so the level at the cut is the base ramp's value at that second, taken exactly before scaling. A free band that a change cuts is split too and stays free. Scaled levels round half up to a whole percent, the length does not change, and the peak is the highest level of any piece as drawn.
+    pub fn as_sent(&self, history: &[IntensityChange]) -> Profile {
+        let cuts = whole_second_cuts(history);
+        if cuts.is_empty() {
+            return self.clone();
+        }
+        let mut segments = Vec::new();
+        for segment in &self.segments {
+            let mut bounds = vec![segment.start_secs];
+            bounds.extend(
+                cuts.iter()
+                    .map(|&(at, _)| at)
+                    .filter(|&at| segment.start_secs < at && at < segment.end_secs),
+            );
+            bounds.push(segment.end_secs);
+            for pair in bounds.windows(2) {
+                let (from, to) = (pair[0], pair[1]);
+                let percent = percent_at(&cuts, from);
+                let shape = match segment.shape {
                     Shape::Level {
                         start_percent,
                         end_percent,
                     } => Shape::Level {
-                        start_percent: scale(start_percent),
-                        end_percent: scale(end_percent),
+                        start_percent: scaled_level(
+                            segment,
+                            start_percent,
+                            end_percent,
+                            from,
+                            percent,
+                        ),
+                        end_percent: scaled_level(segment, start_percent, end_percent, to, percent),
                     },
                     Shape::Free => Shape::Free,
-                },
-                ..*segment
-            })
-            .collect();
+                };
+                segments.push(Segment {
+                    start_secs: from,
+                    end_secs: to,
+                    shape,
+                });
+            }
+        }
         let peak_percent = segments
             .iter()
             .filter_map(|segment| match segment.shape {
@@ -310,4 +331,46 @@ fn target_text(percent: u32, ftp: Option<Ftp>) -> String {
         Some(ftp) => format!("{percent}% ({} W)", target_watts(ftp, percent)),
         None => format!("{percent}%"),
     }
+}
+
+/// The history as (whole second, percent) cuts in order. An entry in the same whole second as the one before replaces it, so the later change in that second wins and no piece has zero width.
+fn whole_second_cuts(history: &[IntensityChange]) -> Vec<(u64, u32)> {
+    let mut cuts: Vec<(u64, u32)> = Vec::new();
+    for change in history {
+        let at = change.position.as_secs();
+        match cuts.last_mut() {
+            Some(last) if last.0 == at => last.1 = change.percent,
+            _ => cuts.push((at, change.percent)),
+        }
+    }
+    cuts
+}
+
+/// The percent in force at whole second `at`: the last cut at or before it, or the first cut when none is before it. The cuts must not be empty.
+fn percent_at(cuts: &[(u64, u32)], at: u64) -> u32 {
+    cuts.iter()
+        .take_while(|cut| cut.0 <= at)
+        .last()
+        .unwrap_or(&cuts[0])
+        .1
+}
+
+/// The level at whole second `at` of a level that runs from `start_percent` to `end_percent` across `segment`, scaled to `percent` and rounded half up. The level comes from the exact fraction of the way along the segment, so a cut inside a ramp keeps the ramp's slope.
+fn scaled_level(
+    segment: &Segment,
+    start_percent: u32,
+    end_percent: u32,
+    at: u64,
+    percent: u32,
+) -> u32 {
+    let start = u128::from(start_percent);
+    let end = u128::from(end_percent);
+    let percent = u128::from(percent);
+    let span = u128::from(segment.end_secs - segment.start_secs);
+    if span == 0 {
+        return u32::try_from((2 * start * percent + 100) / 200).unwrap_or(u32::MAX);
+    }
+    let into = u128::from(at - segment.start_secs);
+    let numerator = start * (span - into) + end * into;
+    u32::try_from((2 * numerator * percent + 100 * span) / (200 * span)).unwrap_or(u32::MAX)
 }

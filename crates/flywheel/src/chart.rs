@@ -91,6 +91,7 @@ mod imp {
         /// Shared with the draw function, which is set when the widget is built.
         pub(super) drawing: Rc<RefCell<Drawing>>,
         pub(super) summary: RefCell<String>,
+        pub(super) segments: RefCell<String>,
     }
 
     #[glib::object_subclass]
@@ -120,10 +121,13 @@ mod imp {
         }
 
         fn properties() -> &'static [glib::ParamSpec] {
-            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 5]> =
+            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 6]> =
                 std::sync::LazyLock::new(|| {
                     [
                         glib::ParamSpecString::builder("summary")
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecString::builder("segments")
                             .read_only()
                             .build(),
                         glib::ParamSpecUInt64::builder("view-start")
@@ -149,6 +153,7 @@ mod imp {
         fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
             match pspec.name() {
                 "summary" => self.summary.borrow().to_value(),
+                "segments" => self.segments.borrow().to_value(),
                 "view-start" => self.drawing.borrow().window.0.to_value(),
                 "view-end" => self.drawing.borrow().window.1.to_value(),
                 "now-secs" => self.drawing.borrow().now_secs.unwrap_or(-1.0).to_value(),
@@ -213,6 +218,7 @@ impl Chart {
     ) {
         let imp = self.imp();
         let axis_percent = axis_max_percent(&profile);
+        let segments = segments_text(&profile);
         let (previous_window, previous_now_secs, previous_axis_percent) = {
             let mut drawing = imp.drawing.borrow_mut();
             let previous = (drawing.window, drawing.now_secs, drawing.axis_percent);
@@ -240,6 +246,10 @@ impl Chart {
             self.update_property(&[gtk::accessible::Property::Description(text)]);
             imp.summary.replace(text.to_owned());
             self.notify("summary");
+        }
+        if *imp.segments.borrow() != segments {
+            imp.segments.replace(segments);
+            self.notify("segments");
         }
         self.queue_draw();
     }
@@ -308,11 +318,10 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
             continue;
         }
         set_color(cr, palette.ink, 0.8);
-        let label = format!("{percent}%");
+        let (label, watts) = tick_labels(percent, drawing.ftp);
         let label_x = plot.left - 6.0 - text_width(cr, &label);
         show_text(cr, &label, label_x, tick_y + FONT_PX / 3.0);
-        if let Some(ftp) = drawing.ftp {
-            let watts = format!("{} W", target_watts(ftp, percent));
+        if let Some(watts) = watts {
             show_text(cr, &watts, plot.right + 6.0, tick_y + FONT_PX / 3.0);
         }
     }
@@ -431,6 +440,37 @@ fn hatch_band(
     cr.rectangle(left, top, right - left, FREE_BAND_PX);
     let _ = cr.stroke();
     cr.set_dash(&[], 0.0);
+}
+
+/// The labels of a level tick: its percent of FTP, and the watts of that percent when the FTP is known.
+fn tick_labels(percent: u32, ftp: Option<Ftp>) -> (String, Option<String>) {
+    (
+        format!("{percent}%"),
+        ftp.map(|ftp| format!("{} W", target_watts(ftp, percent))),
+    )
+}
+
+/// The text of the `segments` property: one entry per segment of `profile` in time order, each `<start>-<end> <level>` with the seconds of its ends, joined with `;`. A level reads as one percent when its ends are equal and as `<start>%-><end>%` when it is a ramp, and a free-ride band reads `free`.
+fn segments_text(profile: &Profile) -> String {
+    profile
+        .segments()
+        .iter()
+        .map(|segment| {
+            let level = match segment.shape {
+                Shape::Level {
+                    start_percent,
+                    end_percent,
+                } if start_percent == end_percent => format!("{start_percent}%"),
+                Shape::Level {
+                    start_percent,
+                    end_percent,
+                } => format!("{start_percent}%->{end_percent}%"),
+                Shape::Free => "free".to_owned(),
+            };
+            format!("{}-{} {}", segment.start_secs, segment.end_secs, level)
+        })
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 fn set_color(cr: &cairo::Context, color: gdk::RGBA, alpha: f64) {
@@ -840,5 +880,51 @@ mod tests {
                 render(blocks, ftp, width, height);
             }
         }
+    }
+
+    #[test]
+    fn segments_text_lists_each_segment_with_its_seconds_and_level_in_order() {
+        let text = segments_text(&profile_of(&[steady(100, 1200), steady(110, 1200)]));
+        assert_eq!(text, "0-1200 100%;1200-2400 110%");
+    }
+
+    #[test]
+    fn segments_text_reads_a_ramp_from_its_start_to_its_end_and_a_free_ride_as_free() {
+        let text = segments_text(&profile_of(&[ramp(50, 100, 600), free_ride(60)]));
+        assert_eq!(text, "0-600 50%->100%;600-660 free");
+    }
+
+    #[test]
+    fn segments_text_of_an_empty_workout_is_empty() {
+        assert_eq!(segments_text(&profile_of(&[])), "");
+    }
+
+    #[test]
+    fn a_tick_is_labelled_with_its_percent_and_with_the_watts_of_that_percent_when_the_ftp_is_known()
+     {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        assert_eq!(
+            tick_labels(100, Some(ftp)),
+            ("100%".to_owned(), Some("200 W".to_owned()))
+        );
+        assert_eq!(tick_labels(50, None), ("50%".to_owned(), None));
+    }
+
+    #[test]
+    fn a_110_percent_level_at_an_ftp_of_200_is_drawn_at_110_percent_of_the_axis_height() {
+        let drawing = whole_workout(
+            &[steady(110, 600)],
+            Some(Ftp::new(200).expect("a valid FTP")),
+        );
+        assert_eq!(drawing.axis_percent, 125);
+        let painted = paint(&drawing);
+        let top = painted
+            .accent_top(PLOT_LEFT + 2)
+            .expect("the level is filled");
+        let expected = f64::from(PLOT_BOTTOM) - 110.0 / 125.0 * f64::from(PLOT_BOTTOM - PLOT_TOP);
+        assert!(
+            (f64::from(top) - expected).abs() <= 1.5,
+            "a 110% level is at row {top}, not at {expected:.1} on a 125% axis"
+        );
     }
 }

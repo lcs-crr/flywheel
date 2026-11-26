@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Ftp, FtpTest, LiveReadings, PowerLog, Profile, Ride, RideState, Score, Shortfall, TestOutcome,
-    Viewport, Workout, format_total, profile, retry_delay, summary,
+    Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, Profile, Ride, RideState, Score,
+    Shortfall, TestOutcome, Viewport, Workout, format_total, profile, retry_delay, summary,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -169,8 +169,8 @@ pub struct RideScreen {
     base_profile: Profile,
     graph_summary: String,
     graph: Chart,
-    /// The view, the place in the workout and the intensity that the chart was last shown at, so that it is redrawn only when one of them changes.
-    graph_key: Cell<Option<(Viewport, Duration, u32)>>,
+    /// The view, the place in the workout, and the length and last entry of the intensity history that the chart was last shown with, so that it is redrawn only when one of them changes.
+    graph_key: Cell<Option<(Viewport, Duration, usize, IntensityChange)>>,
     controls: gtk::Box,
     pause: gtk::Button,
     lost_message: gtk::Label,
@@ -1024,17 +1024,20 @@ impl RideScreen {
         }
     }
 
-    /// Shows the profile at the ride's intensity through the viewport that follows the ride, with the Now marker at the ride's place in the workout. The chart is redrawn only when the view, the place or the intensity has changed since it was last shown.
+    /// Shows the profile as the trainer was sent its targets, through the viewport that follows the ride, with the Now marker at the ride's place in the workout. Parts already ridden keep the targets they were sent, and only the parts ahead follow a later change of intensity. The chart is redrawn only when the view, the place or the intensity history has changed since it was last shown. The history only grows by appending or by replacing its last entry, so its length and last entry say whether it changed.
     fn refresh_graph(&self, ride: &Ride) {
         let position = ride.position();
-        let intensity = ride.nudge_percent();
+        let history = ride.intensity_history();
+        let latest = *history
+            .last()
+            .expect("a ride starts with its intensity in the history");
         let view = Viewport::following(position.as_secs(), self.base_profile.total_secs());
-        let key = (view, position, intensity);
+        let key = (view, position, history.len(), latest);
         if self.graph_key.get() == Some(key) {
             return;
         }
         self.graph_key.set(Some(key));
-        let shown = self.base_profile.at_intensity(intensity);
+        let shown = self.base_profile.as_sent(history);
         self.graph.show_view(
             shown,
             Some(ride.ftp()),

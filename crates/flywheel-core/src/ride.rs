@@ -295,6 +295,13 @@ struct Resolved {
     percent: u32,
 }
 
+/// The moment the ride's intensity was set to a percent, in the ride's position in the workout. The position is the one `Ride::position` reports when the intensity changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IntensityChange {
+    pub position: Duration,
+    pub percent: u32,
+}
+
 /// A ride through a plan at an FTP. Its clock only moves when `advance` is called, and does not move while paused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ride {
@@ -306,6 +313,8 @@ pub struct Ride {
     grade: i32,
     /// Whether this is an FTP test, which refuses the intensity and skipping so that the rider rides the plan as written.
     locked: bool,
+    /// Every change of intensity, in the order the ride made them, starting with the intensity it began at. The positions are strictly increasing.
+    history: Vec<IntensityChange>,
 }
 
 impl Ride {
@@ -328,6 +337,10 @@ impl Ride {
             nudge: NUDGE_START,
             grade: 0,
             locked,
+            history: vec![IntensityChange {
+                position: Duration::ZERO,
+                percent: NUDGE_START,
+            }],
         }
     }
 
@@ -657,6 +670,11 @@ impl Ride {
         self.nudge
     }
 
+    /// Every change of the intensity so far, in order, starting with the intensity the ride began at at position zero. A change made at the same position as the last one replaces it, so the positions are strictly increasing. An FTP test keeps its one starting entry.
+    pub fn intensity_history(&self) -> &[IntensityChange] {
+        &self.history
+    }
+
     /// Whether the intensity can go up by a step. It is fixed once the ride is over, during a free ride, which has no target to scale, and throughout an FTP test.
     pub fn can_nudge_up(&self) -> bool {
         !self.locked && !self.is_over() && !self.in_free_ride() && self.nudge < NUDGE_MAX
@@ -682,6 +700,7 @@ impl Ride {
             return Vec::new();
         }
         self.nudge += NUDGE_STEP;
+        self.record_intensity();
         self.resend_target()
     }
 
@@ -691,7 +710,20 @@ impl Ride {
             return Vec::new();
         }
         self.nudge -= NUDGE_STEP;
+        self.record_intensity();
         self.resend_target()
+    }
+
+    /// Records the intensity as it now is at the ride's position. A change at the same position as the last one replaces it, so the history keeps strictly increasing positions.
+    fn record_intensity(&mut self) {
+        let change = IntensityChange {
+            position: self.position(),
+            percent: self.nudge,
+        };
+        match self.history.last_mut() {
+            Some(last) if last.position == change.position => *last = change,
+            _ => self.history.push(change),
+        }
     }
 
     /// The active part's target, as the trainer should now have it. Nothing is sent in the countdown, after the end, or while paused, because the next resume sends it.

@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState, Workout, plan,
-    profile,
+    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState,
+    Workout, plan, profile,
 };
 
 use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
@@ -1329,4 +1329,248 @@ fn the_plan_of_every_kind_of_block_runs_for_the_same_time_as_its_profile() {
 
     assert_eq!(planned.total(), s(165));
     assert_eq!(profile(&workout).total_secs(), planned.total().as_secs());
+}
+
+#[test]
+fn a_new_ride_has_one_intensity_change_at_the_start_at_100_percent() {
+    let ride = ride(&[(100, 60)]);
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[IntensityChange {
+            position: s(0),
+            percent: 100,
+        }]
+    );
+}
+
+#[test]
+fn a_nudge_mid_block_records_its_position_and_percent() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+    ride.advance(s(5 + 120));
+
+    ride.nudge_up();
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(120),
+                percent: 105,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_second_nudge_later_in_the_ride_is_added_after_the_first() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+    ride.advance(s(5 + 120));
+    ride.nudge_up();
+    ride.advance(s(180));
+
+    ride.nudge_down();
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(120),
+                percent: 105,
+            },
+            IntensityChange {
+                position: s(300),
+                percent: 100,
+            },
+        ]
+    );
+}
+
+#[test]
+fn two_nudges_at_one_position_leave_one_entry_holding_the_last_percent() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+    ride.advance(s(5 + 120));
+    ride.nudge_up();
+
+    ride.nudge_up();
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(120),
+                percent: 110,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_nudge_in_the_countdown_replaces_the_starting_entry_at_position_zero() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+
+    ride.nudge_down();
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[IntensityChange {
+            position: s(0),
+            percent: 95,
+        }]
+    );
+}
+
+#[test]
+fn a_nudge_refused_at_a_limit_records_nothing() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+    ride.advance(s(5 + 30));
+    for _ in 0..10 {
+        ride.nudge_up();
+    }
+    let at_limit = ride.intensity_history().to_vec();
+    assert_eq!(ride.nudge_percent(), 150);
+    assert_eq!(
+        at_limit,
+        vec![
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(30),
+                percent: 150,
+            },
+        ]
+    );
+
+    ride.nudge_up();
+
+    assert_eq!(ride.intensity_history(), at_limit.as_slice());
+}
+
+#[test]
+fn a_nudge_refused_in_a_free_ride_or_an_ftp_test_records_nothing() {
+    let mut free = riding(&[Block::free_ride(60).expect("a valid free ride")]);
+    free.nudge_up();
+    assert_eq!(
+        free.intensity_history(),
+        &[IntensityChange {
+            position: s(0),
+            percent: 100,
+        }]
+    );
+
+    let mut test = test_ride(&[(100, 60)]);
+    test.start();
+    test.advance(s(5));
+    test.nudge_up();
+    test.nudge_down();
+    assert_eq!(
+        test.intensity_history(),
+        &[IntensityChange {
+            position: s(0),
+            percent: 100,
+        }]
+    );
+}
+
+#[test]
+fn pausing_and_skipping_do_not_change_the_intensity_history() {
+    let mut ride = ride(&[(100, 120), (100, 120)]);
+    ride.start();
+    ride.advance(s(5 + 60));
+    ride.nudge_up();
+    let before = ride.intensity_history().to_vec();
+
+    ride.pause();
+    ride.resume();
+    ride.skip_block();
+
+    assert_eq!(ride.intensity_history(), before.as_slice());
+}
+
+#[test]
+fn the_intensity_history_is_still_there_once_the_ride_is_complete() {
+    let mut ride = ride(&[(100, 60)]);
+    ride.start();
+    ride.advance(s(5 + 30));
+    ride.nudge_up();
+    ride.advance(s(60));
+    assert_eq!(ride.state(), RideState::Complete);
+
+    assert_eq!(
+        ride.intensity_history(),
+        &[
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(30),
+                percent: 105,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_nudge_refused_at_the_lower_limit_records_nothing() {
+    let mut ride = ride(&[(100, 600)]);
+    ride.start();
+    ride.advance(s(5 + 30));
+    for _ in 0..10 {
+        ride.nudge_down();
+    }
+    let at_limit = ride.intensity_history().to_vec();
+    assert_eq!(ride.nudge_percent(), 50);
+    assert_eq!(
+        at_limit,
+        vec![
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(30),
+                percent: 50,
+            },
+        ]
+    );
+
+    ride.nudge_down();
+
+    assert_eq!(ride.intensity_history(), at_limit.as_slice());
+}
+
+#[test]
+fn a_nudge_after_the_ride_is_complete_records_nothing() {
+    let mut ride = ride(&[(100, 60)]);
+    ride.start();
+    ride.advance(s(5 + 30));
+    ride.nudge_up();
+    ride.advance(s(60));
+    assert_eq!(ride.state(), RideState::Complete);
+    let at_completion = ride.intensity_history().to_vec();
+
+    ride.nudge_up();
+    ride.nudge_down();
+
+    assert_eq!(ride.intensity_history(), at_completion.as_slice());
 }

@@ -48,8 +48,8 @@ pub use profile::{
 pub use readings::LiveReadings;
 pub use reconnect::retry_delay;
 pub use ride::{
-    IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock, PlannedPart, Ride,
-    RideCommand, RideState, plan,
+    IntensityChange, IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock,
+    PlannedPart, Ride, RideCommand, RideState, plan,
 };
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
