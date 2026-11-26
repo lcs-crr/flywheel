@@ -17,11 +17,11 @@ use common::widgets::{
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{
-    Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
+    Block, Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
     RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Workout, summary,
 };
-use flywheel_trainer::Features;
 use flywheel_trainer::fake::FakeBackend;
+use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -32,6 +32,8 @@ const RAMP: &str = "Ramp test";
 const GRAPH: &str = "ride-profile";
 const STOP_QUESTION: &str = "Stop the ride?";
 const STOP_RIDE: &str = "Stop ride";
+const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
+const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 
 /// A clock that moves only when the test moves it, so a ride takes no real time.
 #[derive(Default)]
@@ -790,5 +792,340 @@ fn an_ftp_test_draws_its_plan_as_written_and_its_intensity_buttons_are_disabled(
                 "{label:?} is enabled during an FTP test"
             );
         }
+    });
+}
+
+/// A reading with only power in it.
+fn power(watts: i16) -> Reading {
+    Reading {
+        power_watts: Some(watts),
+        ..Reading::default()
+    }
+}
+
+/// Features of a trainer that can also simulate a road, which a free-ride block needs.
+fn simulating_features() -> Features {
+    Features {
+        simulation_parameters: true,
+        ..ride_features()
+    }
+}
+
+/// A backend with trainer A, which can ride and simulate a road.
+fn simulating_backend() -> Arc<FakeBackend> {
+    let backend = Arc::new(FakeBackend::new());
+    backend.add_trainer(TRAINER_A_ID, TRAINER_A, simulating_features());
+    backend
+}
+
+/// The runs of the power trace, as (first second, last second, lowest watts, highest watts), read from the `power-runs` property, or None while no graph is shown.
+fn trace_runs(window: &impl IsA<gtk::Widget>) -> Option<Vec<(u64, u64, u32, u32)>> {
+    let text = shown_graph(window)?.property::<String>("power-runs");
+    Some(
+        text.split(';')
+            .filter(|run| !run.is_empty())
+            .map(parse_run)
+            .collect(),
+    )
+}
+
+/// Reads one run of the `power-runs` text, which is "start-end min..max".
+fn parse_run(run: &str) -> (u64, u64, u32, u32) {
+    let (seconds, watts) = run
+        .split_once(' ')
+        .expect("a run is \"start-end min..max\"");
+    let (start, end) = seconds
+        .split_once('-')
+        .expect("a run has a start and an end");
+    let (lowest, highest) = watts
+        .split_once("..")
+        .expect("a run has a lowest and a highest");
+    (
+        start.parse().expect("a whole second"),
+        end.parse().expect("a whole second"),
+        lowest.parse().expect("whole watts"),
+        highest.parse().expect("whole watts"),
+    )
+}
+
+/// Whether the power trace ends at `second` and the Now marker is at `second` too, so the trace has caught up with the ride.
+fn trace_ends_at(window: &impl IsA<gtk::Widget>, second: u64) -> bool {
+    now_secs(window) == Some(second as f64)
+        && trace_runs(window).and_then(|runs| runs.last().map(|run| run.1)) == Some(second)
+}
+
+/// Rides on until the Now marker reads `to` seconds. At each whole second it injects `watts` on the trainer, then waits until the power trace ends at that second before it moves on. The ride must be shown already.
+fn ride_with_power(
+    ui: &Ui,
+    window: &impl IsA<gtk::Widget>,
+    clock: &ManualClock,
+    backend: &FakeBackend,
+    to: u64,
+    watts: i16,
+) {
+    let fake = backend.last_connected().expect("the trainer");
+    let from = now_secs(window).expect("the graph shows the ride") as u64;
+    for second in from..=to {
+        if second > from {
+            advance(ui, clock, secs(1));
+        }
+        fake.inject_reading(power(watts));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trace_ends_at(window, second)),
+            "the trace does not end at {second} s; it is {:?} and the Now marker is {:?}",
+            trace_runs(window),
+            now_secs(window)
+        );
+    }
+}
+
+#[test]
+fn the_power_trace_ends_at_the_now_marker_and_its_watts_are_the_power_the_readout_shows() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        // The power is steady, so the readout's average and the trace's are both 180 W wherever the trace is sampled.
+        ride_with_power(ui, &window, &clock, &backend, 10, 180);
+        wait_for_label(ui, &window, "180 W");
+
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(runs.len(), 1, "a steady ride is one run");
+        assert_eq!(
+            (runs[0].0, runs[0].1),
+            (0, 10),
+            "the run runs from the start of the ride to the Now marker"
+        );
+        assert_eq!(
+            (runs[0].2, runs[0].3),
+            (180, 180),
+            "the trace shows the 180 W that the readout shows"
+        );
+    });
+}
+
+#[test]
+fn a_pause_and_resume_leave_two_runs_and_the_second_starts_where_the_ride_resumes() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        ride_with_power(ui, &window, &clock, &backend, 5, 200);
+        let paused = now_secs(&window).expect("the graph shows the ride") as u64;
+
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+        let trace_when_paused = trace_runs(&window);
+        let fake = backend.last_connected().expect("the trainer");
+        for _ in 0..3 {
+            advance(ui, &clock, secs(1));
+            fake.inject_reading(power(200));
+        }
+        assert_eq!(
+            now_secs(&window),
+            Some(paused as f64),
+            "the Now marker does not move while paused"
+        );
+        assert_eq!(
+            trace_runs(&window),
+            trace_when_paused,
+            "nothing is recorded while paused"
+        );
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        ride_with_power(ui, &window, &clock, &backend, 8, 200);
+
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(runs.len(), 2, "the pause leaves a break in the trace");
+        assert_eq!(
+            runs[0].1, paused,
+            "the first run ends where the ride paused"
+        );
+        assert!(
+            runs[1].0 >= paused,
+            "the second run starts at or after the pause"
+        );
+        assert_eq!(runs[1].1, 8, "the second run runs to the Now marker");
+    });
+}
+
+#[test]
+fn a_trainer_lost_and_found_again_leaves_a_break_in_the_power_trace() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        ride_with_power(ui, &window, &clock, &backend, 5, 200);
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .drop_connection();
+        wait_for_label(ui, &window, RECONNECTING);
+        advance(ui, &clock, secs(1));
+        wait_for_label(ui, &window, RECONNECTED);
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        ride_with_power(ui, &window, &clock, &backend, 8, 200);
+
+        // The break comes from the pause that losing the trainer causes, as well as from the missing readings.
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(
+            runs.len(),
+            2,
+            "losing the trainer leaves a break in the trace"
+        );
+        assert_eq!(
+            runs[0].1, 5,
+            "the first run ends where the trainer was lost"
+        );
+        assert!(
+            runs[1].0 >= 5,
+            "the second run starts at or after the place where the trainer was lost"
+        );
+        assert_eq!(runs[1].1, 8, "the second run runs to the Now marker");
+    });
+}
+
+#[test]
+fn a_free_ride_block_and_a_ramp_are_one_power_trace_across_the_block_boundary() {
+    run(|ui| {
+        let mut saved = Workout::new("Free ride and ramp").expect("a valid name");
+        saved
+            .add_block(Block::free_ride(10).expect("a valid free ride"))
+            .expect("room for the free ride");
+        saved
+            .add_block(Block::ramp(50, 100, 10).expect("a valid ramp"))
+            .expect("room for the ramp");
+        let folder = folder_with_workout(&saved);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Free ride and ramp");
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        ride_with_power(ui, &window, &clock, &backend, 14, 200);
+
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(
+            runs.len(),
+            1,
+            "the trace does not break at the block boundary"
+        );
+        assert_eq!(
+            (runs[0].0, runs[0].1),
+            (0, 14),
+            "the run spans the free ride and the ramp"
+        );
+    });
+}
+
+#[test]
+fn power_far_above_the_top_of_the_scale_does_not_change_the_axis_of_the_graph() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        ride_with_power(ui, &window, &clock, &backend, 2, 200);
+        let axis = axis_percent(&window).expect("the graph shows its axis");
+
+        // 1000 W is 500% of the FTP of 200 W. The average is 1000 W once the window holds only that power.
+        ride_with_power(ui, &window, &clock, &backend, 8, 1000);
+
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(
+            runs.last().map(|run| run.3),
+            Some(1000),
+            "the trace shows the power above the scale"
+        );
+        assert_eq!(
+            axis_percent(&window),
+            Some(axis),
+            "the axis comes from the workout, not from the power"
+        );
+    });
+}
+
+#[test]
+fn an_ftp_test_ride_records_a_power_trace_too() {
+    run(|ui| {
+        let folder = folder_with_nothing();
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ramp_test(ui, &window, &backend);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 31");
+        wait_for_now(ui, &window, 0.0);
+        ride_with_power(ui, &window, &clock, &backend, 3, 200);
+
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(runs.len(), 1, "the FTP test's ride is one run");
+        assert_eq!((runs[0].0, runs[0].1), (0, 3));
+    });
+}
+
+#[test]
+fn no_power_trace_is_recorded_during_the_countdown() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        let fake = backend.last_connected().expect("the trainer");
+        for _ in 0..4 {
+            advance(ui, &clock, secs(1));
+            fake.inject_reading(power(200));
+        }
+        wait_for_label(ui, &window, "Starting in 1");
+        assert_eq!(
+            now_secs(&window),
+            Some(0.0),
+            "the ride is still in its countdown"
+        );
+        assert_eq!(
+            trace_runs(&window),
+            Some(Vec::new()),
+            "nothing is recorded during the countdown"
+        );
+
+        // Once the ride starts, the same power is recorded, so the empty trace above is not a trace that never records.
+        advance(ui, &clock, secs(1));
+        ride_with_power(ui, &window, &clock, &backend, 2, 200);
+        let runs = trace_runs(&window).expect("the graph shows the ride");
+        assert_eq!(runs.len(), 1);
+        assert_eq!((runs[0].0, runs[0].1), (0, 2));
     });
 }

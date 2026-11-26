@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, Profile, Ride, RideState, Score,
-    Shortfall, TestOutcome, Viewport, Workout, format_total, profile, retry_delay, summary,
+    Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, PowerTrace, Profile, Ride, RideState,
+    Score, Shortfall, TestOutcome, TracePoint, Viewport, Workout, format_total, profile,
+    retry_delay, summary,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -149,6 +150,16 @@ enum Ending {
     Shortfall,
 }
 
+/// What the chart was last shown with: the view, the place in the workout, the length and last entry of the intensity history, and the number of power runs and their last point.
+type GraphKey = (
+    Viewport,
+    Duration,
+    usize,
+    IntensityChange,
+    usize,
+    Option<TracePoint>,
+);
+
 /// The ride page. It keeps the session, and the labels and buttons that change while the ride runs.
 pub struct RideScreen {
     session: Session,
@@ -169,8 +180,8 @@ pub struct RideScreen {
     base_profile: Profile,
     graph_summary: String,
     graph: Chart,
-    /// The view, the place in the workout, and the length and last entry of the intensity history that the chart was last shown with, so that it is redrawn only when one of them changes.
-    graph_key: Cell<Option<(Viewport, Duration, usize, IntensityChange)>>,
+    /// The key that the chart was last shown with, so that it is redrawn only when one of its parts changes.
+    graph_key: Cell<Option<GraphKey>>,
     controls: gtk::Box,
     pause: gtk::Button,
     lost_message: gtk::Label,
@@ -186,6 +197,8 @@ pub struct RideScreen {
     readings: LiveReadings,
     clock: Arc<dyn RideClock>,
     readings_task: ReadingsTask,
+    /// The rider's power over this ride, sampled on each tick, which the graph draws over the ridden part of the profile.
+    power_trace: PowerTrace,
     intensity: gtk::Label,
     workout_left: gtk::Label,
     next: gtk::Label,
@@ -501,6 +514,7 @@ impl SimpleComponent for RideScreen {
             readings: LiveReadings::default(),
             clock,
             readings_task,
+            power_trace: PowerTrace::default(),
             intensity,
             workout_left,
             next,
@@ -524,6 +538,9 @@ impl SimpleComponent for RideScreen {
         match message {
             RideScreenInput::Tick => {
                 self.sync(&sender);
+                // The trace samples the ride after sync has brought it up to date, and at the same clock time as the Power readout.
+                self.power_trace
+                    .sample(self.session.ride(), &self.readings, self.clock.now());
                 if self.awake.is_none() {
                     self.awake = Some(self.keeper.keep_awake());
                 }
@@ -556,7 +573,11 @@ impl SimpleComponent for RideScreen {
                     self.record_power_sample(power);
                 }
             }
-            RideScreenInput::SkipBlock => self.session.skip_block(),
+            RideScreenInput::SkipBlock => {
+                self.session.skip_block();
+                // A skip moves the ride on by a block, which can be within the join gap of the last point, so the run is ended here.
+                self.power_trace.end_run();
+            }
             RideScreenInput::Easier => self.session.nudge_down(),
             RideScreenInput::Harder => self.session.nudge_up(),
             RideScreenInput::GradeDown => self.session.grade_down(),
@@ -814,6 +835,7 @@ impl RideScreen {
                 .in_effort(&test.workout, self.session.ride().elapsed())
         });
         self.session.pause();
+        self.power_trace.end_run();
         self.break_test_window();
         if in_effort {
             self.void_test(sender);
@@ -843,6 +865,7 @@ impl RideScreen {
     /// Resumes the ride and the trainer, and starts the test's power log and shortfall again from here.
     fn resume_ride(&mut self) {
         self.session.resume();
+        self.power_trace.end_run();
         self.break_test_window();
     }
 
@@ -1024,7 +1047,7 @@ impl RideScreen {
         }
     }
 
-    /// Shows the profile as the trainer was sent its targets, through the viewport that follows the ride, with the Now marker at the ride's place in the workout. Parts already ridden keep the targets they were sent, and only the parts ahead follow a later change of intensity. The chart is redrawn only when the view, the place or the intensity history has changed since it was last shown. The history only grows by appending or by replacing its last entry, so its length and last entry say whether it changed.
+    /// Shows the profile as the trainer was sent its targets, through the viewport that follows the ride, with the Now marker at the ride's place in the workout. Parts already ridden keep the targets they were sent, and only the parts ahead follow a later change of intensity. The power trace is shown with it, and the chart is redrawn only when the view, the place, the intensity history or the power trace has changed since it was last shown. The history only grows by appending or by replacing its last entry, so its length and last entry say whether it changed, and the trace's run count and last point say the same for it.
     fn refresh_graph(&self, ride: &Ride) {
         let position = ride.position();
         let history = ride.intensity_history();
@@ -1032,7 +1055,16 @@ impl RideScreen {
             .last()
             .expect("a ride starts with its intensity in the history");
         let view = Viewport::following(position.as_secs(), self.base_profile.total_secs());
-        let key = (view, position, history.len(), latest);
+        let runs = self.power_trace.runs();
+        let last_point = runs.last().and_then(|run| run.last()).copied();
+        let key = (
+            view,
+            position,
+            history.len(),
+            latest,
+            runs.len(),
+            last_point,
+        );
         if self.graph_key.get() == Some(key) {
             return;
         }
@@ -1045,6 +1077,7 @@ impl RideScreen {
             Some(position.as_secs_f64()),
             &self.graph_summary,
         );
+        self.graph.show_power(&self.power_trace);
     }
 
     /// The labels of a riding page that change while the ride runs: the intensity, the time left in the workout, the next block, and the live readings. A dash stands for a reading that is missing or stale, and the heart rate is shown only once the trainer has reported one.

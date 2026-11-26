@@ -8,8 +8,8 @@ use gtk::subclass::prelude::*;
 use gtk::{cairo, gdk, glib};
 
 use flywheel_core::{
-    Ftp, Profile, Shape, Viewport, Workout, axis_max_percent, format_axis_time, level_ticks,
-    profile, summary, target_watts, time_ticks_between,
+    Ftp, PowerTrace, Profile, Shape, TracePoint, Viewport, Workout, axis_max_percent,
+    format_axis_time, level_ticks, profile, summary, target_watts, time_ticks_between,
 };
 
 /// The height of the chart in pixels.
@@ -27,19 +27,21 @@ const FREE_BAND_PX: f64 = 16.0;
 const HATCH_PX: f64 = 6.0;
 /// The width of the Now marker in pixels.
 const NOW_WIDTH_PX: f64 = 2.0;
+const TRACE_WIDTH_PX: f64 = 2.0;
 const FONT_PX: f64 = 11.0;
 /// The least gap in pixels between two level labels, so that their text does not overlap.
 const LABEL_GAP_PX: f64 = FONT_PX + 2.0;
 const EMPTY_TEXT: &str = "Add a block to see the profile";
 
-/// The colours the chart draws with, read from the theme: the text colour for lines and text, and the accent colour for the fills.
+/// The colours the chart draws with: the text colour for lines and text, the accent colour for the fills, and a fixed warm colour for the rider's power trace, which is neither of them.
 #[derive(Clone, Copy)]
 struct Palette {
     ink: gdk::RGBA,
     accent: gdk::RGBA,
+    trace: gdk::RGBA,
 }
 
-/// What the chart shows: the profile of the workout, the FTP that gives its watts, the stretch of time to draw, the top of the vertical scale and the Now marker.
+/// What the chart shows: the profile of the workout, the FTP that gives its watts, the stretch of time to draw, the top of the vertical scale, the Now marker and the rider's power trace.
 struct Drawing {
     profile: Profile,
     ftp: Option<Ftp>,
@@ -49,10 +51,12 @@ struct Drawing {
     axis_percent: u32,
     /// The moment the Now marker marks, in seconds from the start of the workout, or `None` when there is no marker.
     now_secs: Option<f64>,
+    /// The runs of the rider's power trace, each drawn as its own line. It is empty on a chart that shows no ride.
+    power_runs: Vec<Vec<TracePoint>>,
 }
 
 impl Default for Drawing {
-    /// The drawing of an empty workout: no stretch of time, a scale that tops out at 100%, and no Now marker.
+    /// The drawing of an empty workout: no stretch of time, a scale that tops out at 100%, no Now marker and no power trace.
     fn default() -> Self {
         Self {
             profile: Profile::default(),
@@ -60,6 +64,7 @@ impl Default for Drawing {
             window: (0, 0),
             axis_percent: 100,
             now_secs: None,
+            power_runs: Vec::new(),
         }
     }
 }
@@ -92,6 +97,7 @@ mod imp {
         pub(super) drawing: Rc<RefCell<Drawing>>,
         pub(super) summary: RefCell<String>,
         pub(super) segments: RefCell<String>,
+        pub(super) power_runs: RefCell<String>,
     }
 
     #[glib::object_subclass]
@@ -121,13 +127,16 @@ mod imp {
         }
 
         fn properties() -> &'static [glib::ParamSpec] {
-            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 6]> =
+            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 7]> =
                 std::sync::LazyLock::new(|| {
                     [
                         glib::ParamSpecString::builder("summary")
                             .read_only()
                             .build(),
                         glib::ParamSpecString::builder("segments")
+                            .read_only()
+                            .build(),
+                        glib::ParamSpecString::builder("power-runs")
                             .read_only()
                             .build(),
                         glib::ParamSpecUInt64::builder("view-start")
@@ -154,6 +163,7 @@ mod imp {
             match pspec.name() {
                 "summary" => self.summary.borrow().to_value(),
                 "segments" => self.segments.borrow().to_value(),
+                "power-runs" => self.power_runs.borrow().to_value(),
                 "view-start" => self.drawing.borrow().window.0.to_value(),
                 "view-end" => self.drawing.borrow().window.1.to_value(),
                 "now-secs" => self.drawing.borrow().now_secs.unwrap_or(-1.0).to_value(),
@@ -205,6 +215,18 @@ impl Chart {
     ) {
         let window = (view.start_secs(), view.end_secs());
         self.present(profile, ftp, window, now_secs, summary);
+    }
+
+    /// Shows the rider's power `trace` over the profile, as one line per run in the trace colour, cut at the Now marker. The chart redraws, and its `power-runs` property is updated with the runs. A chart with no FTP or no Now marker draws no trace.
+    pub fn show_power(&self, trace: &PowerTrace) {
+        let imp = self.imp();
+        let text = power_runs_text(trace.runs());
+        imp.drawing.borrow_mut().power_runs = trace.runs().to_vec();
+        if *imp.power_runs.borrow() != text {
+            imp.power_runs.replace(text);
+            self.notify("power-runs");
+        }
+        self.queue_draw();
     }
 
     /// Sets what the chart draws and notifies each of the view properties whose value changed, then redraws. The vertical scale is taken from `profile`.
@@ -266,6 +288,12 @@ fn palette(area: &gtk::DrawingArea) -> Palette {
     Palette {
         ink: area.color(),
         accent: adw::StyleManager::default().accent_color_rgba(),
+        trace: gdk::RGBA::builder()
+            .red(0.902)
+            .green(0.380)
+            .blue(0.0)
+            .alpha(1.0)
+            .build(),
     }
 }
 
@@ -301,10 +329,10 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
     let axis_max = f64::from(drawing.axis_percent);
     let at = |secs: f64| plot.left + (secs - window_start as f64) / span * plot.width();
     let x = |secs: u64| at(secs as f64);
-    let y = |percent: u32| plot.bottom - f64::from(percent) / axis_max * plot.height();
+    let y = |percent: f64| plot.bottom - percent / axis_max * plot.height();
 
     let ticks = level_ticks(drawing.axis_percent);
-    let tick_ys: Vec<f64> = ticks.iter().map(|&percent| y(percent)).collect();
+    let tick_ys: Vec<f64> = ticks.iter().map(|&percent| y(f64::from(percent))).collect();
     let labelled = labelled_marks(&tick_ys, LABEL_GAP_PX);
     for ((&percent, &tick_y), labelled) in ticks.iter().zip(&tick_ys).zip(labelled) {
         let line_y = tick_y.round() + 0.5;
@@ -347,7 +375,7 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
                 palette,
                 (left, right),
                 plot.bottom,
-                (y(start_percent), y(end_percent)),
+                (y(f64::from(start_percent)), y(f64::from(end_percent))),
             ),
             Shape::Free => {
                 let visible = (left.max(plot.left), right.min(plot.right));
@@ -357,7 +385,17 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
         let _ = cr.restore();
     }
 
-    // The Now marker is drawn over the segments, and only when the stretch shows the moment it marks.
+    // The rider's power trace is cut at the raw Now marker rather than at the window, so it stays on the plot when the marker is scrolled out of view. It needs an FTP, which gives the watts their height on the scale.
+    if let (Some(ftp), Some(now)) = (drawing.ftp, drawing.now_secs) {
+        let ftp_watts = f64::from(ftp.watts());
+        let place = |point: &TracePoint| {
+            let percent = f64::from(point.watts) / ftp_watts * 100.0;
+            (at(point.position.as_secs_f64()), y(percent).max(plot.top))
+        };
+        draw_power_runs(cr, palette.trace, plot, &drawing.power_runs, now, place);
+    }
+
+    // The Now marker is drawn over the segments and the trace, and only when the stretch shows the moment it marks.
     let now_secs = drawing
         .now_secs
         .filter(|&now| now >= window_start as f64 && now <= window_end as f64);
@@ -473,6 +511,61 @@ fn segments_text(profile: &Profile) -> String {
         .join(";")
 }
 
+/// Draws each run of the rider's power trace as one line in `color`, clipped to `plot`. Each line takes the points up to `now_secs` seconds into the workout, and `place` gives where a point sits on the plot. A run of one point is drawn as a dot.
+fn draw_power_runs(
+    cr: &cairo::Context,
+    color: gdk::RGBA,
+    plot: Plot,
+    runs: &[Vec<TracePoint>],
+    now_secs: f64,
+    place: impl Fn(&TracePoint) -> (f64, f64),
+) {
+    let _ = cr.save();
+    cr.rectangle(plot.left, plot.top, plot.width(), plot.height());
+    cr.clip();
+    set_color(cr, color, 1.0);
+    cr.set_line_width(TRACE_WIDTH_PX);
+    cr.set_line_cap(cairo::LineCap::Round);
+    cr.set_line_join(cairo::LineJoin::Round);
+    for run in runs {
+        let points: Vec<(f64, f64)> = run
+            .iter()
+            .filter(|point| point.position.as_secs_f64() <= now_secs)
+            .map(&place)
+            .collect();
+        let Some(&(x, y)) = points.first() else {
+            continue;
+        };
+        cr.move_to(x, y);
+        if points.len() == 1 {
+            cr.line_to(x, y);
+        }
+        for &(x, y) in points.iter().skip(1) {
+            cr.line_to(x, y);
+        }
+        let _ = cr.stroke();
+    }
+    let _ = cr.restore();
+}
+
+/// The text of the `power-runs` property: one entry per run in order, each `<start>-<end> <lowest>..<highest>`, with the whole seconds of its first and last points and the lowest and highest watts among them, and the entries joined with `;`.
+fn power_runs_text(runs: &[Vec<TracePoint>]) -> String {
+    runs.iter()
+        .filter_map(|run| {
+            let first = run.first()?;
+            let last = run.last()?;
+            let lowest = run.iter().map(|point| point.watts).min()?;
+            let highest = run.iter().map(|point| point.watts).max()?;
+            Some(format!(
+                "{}-{} {lowest}..{highest}",
+                first.position.as_secs(),
+                last.position.as_secs()
+            ))
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
 fn set_color(cr: &cairo::Context, color: gdk::RGBA, alpha: f64) {
     cr.set_source_rgba(
         f64::from(color.red()),
@@ -511,6 +604,7 @@ mod tests {
     use super::*;
     use flywheel_core::Block;
     use std::ops::RangeInclusive;
+    use std::time::Duration;
 
     fn steady(percent: u32, secs: u32) -> Block {
         Block::steady(percent, secs).expect("a valid steady block")
@@ -538,6 +632,12 @@ mod tests {
                 .blue(0.8)
                 .alpha(1.0)
                 .build(),
+            trace: gdk::RGBA::builder()
+                .red(0.9)
+                .green(0.4)
+                .blue(0.0)
+                .alpha(1.0)
+                .build(),
         }
     }
 
@@ -559,6 +659,7 @@ mod tests {
             profile,
             ftp,
             now_secs: None,
+            power_runs: Vec::new(),
         }
     }
 
@@ -570,6 +671,7 @@ mod tests {
             window,
             axis_percent,
             now_secs: None,
+            power_runs: Vec::new(),
         }
     }
 
@@ -601,6 +703,8 @@ mod tests {
     const PLOT_RIGHT: i32 = 588;
     const PLOT_TOP: i32 = 10;
     const PLOT_BOTTOM: i32 = 136;
+    /// The right edge of the plot of that size with an FTP, which leaves room for the watts labels: it runs to x 540.
+    const PLOT_RIGHT_WITH_WATTS: i32 = 540;
 
     /// One pixel of a painted image, with its channels as cairo stores them: premultiplied by alpha.
     #[derive(Clone, Copy)]
@@ -619,6 +723,11 @@ mod tests {
         /// Whether the accent fill of a level covers this pixel. The lines and hatching are grey ink, so a drawn pixel that is bluer than it is red is accent.
         fn is_accent(self) -> bool {
             self.is_drawn() && self.blue > self.red.saturating_add(16)
+        }
+
+        /// Whether the rider's power trace covers this pixel, at least partly. The trace is a warm colour with no blue, while the ink is grey and the accent is bluer than it is red, so a pixel that is much redder than it is blue is trace.
+        fn is_trace(self) -> bool {
+            self.alpha >= 64 && self.red > self.blue.saturating_add(40)
         }
     }
 
@@ -657,6 +766,16 @@ mod tests {
         fn any_drawn(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
             rows.clone()
                 .any(|y| columns.clone().any(|x| self.pixel(x, y).is_drawn()))
+        }
+
+        /// The first row from the top whose pixel in column `x` is the rider's power trace, or None when no row is.
+        fn trace_top(&self, x: i32) -> Option<i32> {
+            (0..IMAGE_HEIGHT).find(|&y| self.pixel(x, y).is_trace())
+        }
+
+        fn any_trace(&self, columns: RangeInclusive<i32>, rows: RangeInclusive<i32>) -> bool {
+            rows.clone()
+                .any(|y| columns.clone().any(|x| self.pixel(x, y).is_trace()))
         }
     }
 
@@ -926,5 +1045,275 @@ mod tests {
             (f64::from(top) - expected).abs() <= 1.5,
             "a 110% level is at row {top}, not at {expected:.1} on a 125% axis"
         );
+    }
+
+    /// One point of the rider's power trace per second from `from` to `to` seconds, each at `watts`.
+    fn trace_run(from: u64, to: u64, watts: u32) -> Vec<TracePoint> {
+        (from..=to)
+            .map(|secs| TracePoint {
+                position: Duration::from_secs(secs),
+                watts,
+            })
+            .collect()
+    }
+
+    /// A point of the rider's power trace at `millis` milliseconds into the workout.
+    fn point_at(millis: u64, watts: u32) -> TracePoint {
+        TracePoint {
+            position: Duration::from_millis(millis),
+            watts,
+        }
+    }
+
+    /// The drawing of `blocks` at `ftp` on the whole workout's scale, with the power trace `runs` and the Now marker at `now_secs`.
+    fn drawing_with_trace(
+        blocks: &[Block],
+        ftp: Option<Ftp>,
+        runs: Vec<Vec<TracePoint>>,
+        now_secs: Option<f64>,
+    ) -> Drawing {
+        Drawing {
+            power_runs: runs,
+            now_secs,
+            ..whole_workout(blocks, ftp)
+        }
+    }
+
+    /// The column of the plot at `secs` when a workout of `total` seconds is shown whole with an FTP, which is 496 pixels wide from x 44.
+    fn column_at(secs: u64, total: u64) -> i32 {
+        PLOT_LEFT + i32::try_from(secs * 496 / total).expect("the column is on the image")
+    }
+
+    /// The row at `percent` of FTP on a scale that tops out at `axis_max` percent, in the plot of the test size with an FTP.
+    fn row_of(percent: f64, axis_max: f64) -> f64 {
+        f64::from(PLOT_BOTTOM) - percent / axis_max * f64::from(PLOT_BOTTOM - PLOT_TOP)
+    }
+
+    #[test]
+    fn a_trace_at_the_ftp_is_drawn_at_the_row_of_100_percent_on_the_scale_of_a_110_percent_level() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = drawing_with_trace(
+            &[steady(110, 600)],
+            Some(ftp),
+            vec![trace_run(0, 600, 200)],
+            Some(600.0),
+        );
+        assert_eq!(drawing.axis_percent, 125);
+        let painted = paint(&drawing);
+        let top = painted
+            .trace_top(column_at(300, 600))
+            .expect("the trace is drawn over the level");
+        let expected = row_of(100.0, 125.0);
+        assert!(
+            (f64::from(top) - expected).abs() <= 1.5,
+            "a 100% trace is at row {top}, not at {expected:.1} on a 125% axis"
+        );
+    }
+
+    #[test]
+    fn a_trace_is_drawn_over_a_free_ride_band() {
+        let blocks = [steady(100, 300), free_ride(300), ramp(50, 100, 300)];
+        let drawing = drawing_with_trace(
+            &blocks,
+            Some(Ftp::new(200).expect("a valid FTP")),
+            vec![trace_run(300, 600, 20)],
+            Some(900.0),
+        );
+        let painted = paint(&drawing);
+        assert!(
+            painted.any_trace(
+                column_at(320, 900)..=column_at(580, 900),
+                PLOT_BOTTOM - 16..=PLOT_BOTTOM - 1
+            ),
+            "the trace is not drawn over the free-ride band"
+        );
+    }
+
+    #[test]
+    fn a_trace_is_drawn_over_a_ramp_at_the_height_of_its_watts() {
+        let blocks = [steady(100, 300), free_ride(300), ramp(50, 100, 300)];
+        let drawing = drawing_with_trace(
+            &blocks,
+            Some(Ftp::new(200).expect("a valid FTP")),
+            vec![trace_run(600, 900, 100)],
+            Some(900.0),
+        );
+        let painted = paint(&drawing);
+        let top = painted
+            .trace_top(column_at(700, 900))
+            .expect("the trace is drawn over the ramp");
+        let expected = row_of(50.0, f64::from(drawing.axis_percent));
+        assert!(
+            (f64::from(top) - expected).abs() <= 1.5,
+            "a 50% trace over the ramp is at row {top}, not at {expected:.1}"
+        );
+    }
+
+    #[test]
+    fn two_runs_with_a_gap_leave_the_gap_without_trace_and_do_not_join_across_it() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = drawing_with_trace(
+            &[steady(110, 600)],
+            Some(ftp),
+            vec![trace_run(0, 100, 200), trace_run(200, 300, 100)],
+            Some(600.0),
+        );
+        let painted = paint(&drawing);
+        assert!(painted.any_trace(
+            column_at(20, 600)..=column_at(80, 600),
+            0..=IMAGE_HEIGHT - 1
+        ));
+        assert!(painted.any_trace(
+            column_at(220, 600)..=column_at(280, 600),
+            0..=IMAGE_HEIGHT - 1
+        ));
+        assert!(
+            !painted.any_trace(
+                column_at(110, 600)..=column_at(190, 600),
+                0..=IMAGE_HEIGHT - 1
+            ),
+            "the trace is drawn across the gap between two runs"
+        );
+    }
+
+    #[test]
+    fn power_above_the_scale_is_clipped_to_the_top_row_of_the_plot_and_drawn_nowhere_outside_it() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = drawing_with_trace(
+            &[steady(100, 600)],
+            Some(ftp),
+            vec![trace_run(0, 600, 300)],
+            Some(600.0),
+        );
+        let painted = paint(&drawing);
+        assert_eq!(
+            painted.trace_top(column_at(300, 600)),
+            Some(PLOT_TOP),
+            "the trace above the scale is not on the top row of the plot"
+        );
+        assert!(
+            !painted.any_trace(0..=IMAGE_WIDTH - 1, 0..=PLOT_TOP - 1),
+            "the trace is drawn above the plot"
+        );
+        assert!(
+            !painted.any_trace(0..=IMAGE_WIDTH - 1, PLOT_BOTTOM + 1..=IMAGE_HEIGHT - 1),
+            "the trace is drawn below the plot"
+        );
+        assert!(
+            !painted.any_trace(0..=PLOT_LEFT - 1, 0..=IMAGE_HEIGHT - 1),
+            "the trace is drawn left of the plot"
+        );
+        assert!(
+            !painted.any_trace(
+                PLOT_RIGHT_WITH_WATTS + 1..=IMAGE_WIDTH - 1,
+                0..=IMAGE_HEIGHT - 1
+            ),
+            "the trace is drawn right of the plot"
+        );
+    }
+
+    #[test]
+    fn nothing_of_the_trace_is_drawn_past_the_now_marker() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = drawing_with_trace(
+            &[steady(100, 600)],
+            Some(ftp),
+            vec![trace_run(0, 600, 200)],
+            Some(300.0),
+        );
+        let painted = paint(&drawing);
+        assert!(painted.trace_top(column_at(100, 600)).is_some());
+        assert!(
+            !painted.any_trace(
+                column_at(320, 600)..=PLOT_RIGHT_WITH_WATTS,
+                PLOT_TOP..=PLOT_BOTTOM
+            ),
+            "the trace is drawn past the Now marker"
+        );
+    }
+
+    #[test]
+    fn the_trace_stays_drawn_when_the_now_marker_is_scrolled_out_of_the_window() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = Drawing {
+            window: (0, 300),
+            ..drawing_with_trace(
+                &[steady(100, 600)],
+                Some(ftp),
+                vec![trace_run(0, 600, 200)],
+                Some(450.0),
+            )
+        };
+        let painted = paint(&drawing);
+        assert!(
+            painted.trace_top(column_at(150, 300)).is_some(),
+            "the trace before the Now marker is not drawn when the marker is off the window"
+        );
+    }
+
+    #[test]
+    fn nothing_of_the_trace_is_drawn_when_the_ftp_is_none() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let runs = vec![trace_run(0, 600, 200)];
+        let with_ftp =
+            drawing_with_trace(&[steady(100, 600)], Some(ftp), runs.clone(), Some(600.0));
+        assert!(
+            paint(&with_ftp).any_trace(0..=IMAGE_WIDTH - 1, 0..=IMAGE_HEIGHT - 1),
+            "the same trace is not drawn when the FTP is known"
+        );
+
+        let without_ftp = drawing_with_trace(&[steady(100, 600)], None, runs, Some(600.0));
+        assert!(!paint(&without_ftp).any_trace(0..=IMAGE_WIDTH - 1, 0..=IMAGE_HEIGHT - 1));
+    }
+
+    #[test]
+    fn nothing_of_the_trace_is_drawn_without_a_now_marker() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let runs = vec![trace_run(0, 600, 200)];
+        let with_now =
+            drawing_with_trace(&[steady(100, 600)], Some(ftp), runs.clone(), Some(600.0));
+        assert!(
+            paint(&with_now).any_trace(0..=IMAGE_WIDTH - 1, 0..=IMAGE_HEIGHT - 1),
+            "the same trace is not drawn when there is a Now marker"
+        );
+
+        let without_now = drawing_with_trace(&[steady(100, 600)], Some(ftp), runs, None);
+        assert!(!paint(&without_now).any_trace(0..=IMAGE_WIDTH - 1, 0..=IMAGE_HEIGHT - 1));
+    }
+
+    #[test]
+    fn a_run_of_one_point_is_drawn_as_a_dot_at_its_place() {
+        let ftp = Ftp::new(200).expect("a valid FTP");
+        let drawing = drawing_with_trace(
+            &[steady(100, 600)],
+            Some(ftp),
+            vec![vec![point_at(300_000, 200)]],
+            Some(600.0),
+        );
+        let painted = paint(&drawing);
+        let column = column_at(300, 600);
+        let row = row_of(100.0, f64::from(drawing.axis_percent)).round() as i32;
+        assert!(
+            painted.any_trace(column - 2..=column + 2, row - 2..=row + 2),
+            "a one-point run is not drawn as a dot"
+        );
+    }
+
+    #[test]
+    fn power_runs_text_lists_each_run_with_its_whole_seconds_and_its_lowest_and_highest_watts() {
+        let runs = [
+            vec![
+                point_at(0, 190),
+                point_at(30_000, 210),
+                point_at(59_900, 200),
+            ],
+            vec![point_at(120_000, 180), point_at(150_000, 200)],
+        ];
+        assert_eq!(power_runs_text(&runs), "0-59 190..210;120-150 180..200");
+    }
+
+    #[test]
+    fn power_runs_text_of_no_runs_is_empty() {
+        assert_eq!(power_runs_text(&[]), "");
     }
 }

@@ -8,6 +8,7 @@ mod ftp;
 mod ftp_test;
 mod limits;
 mod power_log;
+mod power_trace;
 mod profile;
 mod readings;
 mod reconnect;
@@ -41,6 +42,7 @@ pub use limits::{
     parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
 };
 pub use power_log::PowerLog;
+pub use power_trace::{MAX_JOIN_GAP, PowerTrace, TracePoint};
 pub use profile::{
     Profile, Segment, Shape, axis_max_percent, format_axis_time, level_ticks, profile, summary,
     time_ticks, time_ticks_between,
