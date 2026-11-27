@@ -106,6 +106,10 @@ _Avoid_: Window, zoom, scroll area
 The line of the rider's actual power over time, drawn on the profile for the part of the ride already ridden. It breaks at a pause and wherever the reading is missing, instead of joining across the gap.
 _Avoid_: Power curve, power graph, history
 
+**Power log**:
+The raw power samples taken during one FTP test, kept so the test can be scored. It is never drawn: the rider sees the power trace. Bare "log" means this and nothing else.
+_Avoid_: Power trace (the drawn line), power history, samples
+
 **FTP test**:
 A ride whose purpose is to estimate the rider's FTP and propose a new value. It is one of three protocols: the ramp test, the 20-minute test or the 8-minute test.
 _Avoid_: Benchmark, assessment
