@@ -30,6 +30,9 @@ const HINT: &str = "Enter a whole number of watts from 50 to 600.";
 /// A settings file from a newer version than this build knows. The app asks for the FTP, and never overwrites the file.
 const NEWER: &str = r#"{"version": 2, "ftp": 250, "units": "metric"}"#;
 
+/// A settings file whose trainer is a bare string where a trainer has an ID and a name. The string is a synthetic address, and the text that serde writes for such a mistake repeats the value it met, so the diagnostics must not use that text. The value ends at column 57.
+const WRONGLY_TYPED_TRAINER: &str = r#"{"version": 1, "ftp": 250, "trainer": "00:00:5E:00:53:01"}"#;
+
 /// The trainer that the scenarios connect, which can ride.
 const TRAINER_ID: &str = "fake-trainer-1";
 const TRAINER_NAME: &str = "Test Trainer A";
@@ -279,6 +282,36 @@ fn newer_settings_scenario(ui: &Ui, output: &Capture) {
     );
 }
 
+/// A settings file with a wrongly typed trainer. The app asks for the FTP and logs where the file went wrong, and not what it held there, which would be the trainer's address.
+fn wrongly_typed_trainer_scenario(ui: &Ui, output: &Capture) {
+    let folder = TempDir::new().expect("a temporary folder");
+    let settings = settings_path(&folder);
+    write_settings(&settings, WRONGLY_TYPED_TRAINER);
+    let backend = Arc::new(FakeBackend::new());
+
+    let mark = output.written();
+    let controller = launch(
+        ui,
+        &settings,
+        &workouts_path(&folder),
+        &backend,
+        Arc::new(flywheel::MonotonicClock::new()),
+    );
+    let window = controller.widget();
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || find_label(window, HINT).is_some()),
+        "a settings file with a wrongly typed trainer does not ask for the FTP"
+    );
+    expect_output(
+        ui,
+        output,
+        mark,
+        &line(
+            "no valid settings, so the FTP is asked for: the settings file is not valid settings, at line 1, column 57",
+        ),
+    );
+}
+
 /// No settings file yet, so the first-launch prompt is open. The rider picks a trainer in the trainer dialog, which connects it and asks to remember it. The app has no settings to keep it in, so it logs that and keeps nothing.
 fn remember_without_settings_scenario(ui: &Ui, output: &Capture) {
     let folder = TempDir::new().expect("a temporary folder");
@@ -477,6 +510,8 @@ fn the_diagnostics_keep_flywheels_records_and_each_message_reaches_the_output() 
 
     let captured = output.clone();
     run(move |ui| newer_settings_scenario(ui, &captured));
+    let captured = output.clone();
+    run(move |ui| wrongly_typed_trainer_scenario(ui, &captured));
     let captured = output.clone();
     run(move |ui| remember_without_settings_scenario(ui, &captured));
     let captured = output.clone();

@@ -22,7 +22,7 @@ pub struct RememberedTrainer {
     pub name: String,
 }
 
-/// The ID is a Bluetooth address on real hardware and the name identifies a rider's equipment, so neither goes into debug output or logs.
+/// The ID is a Bluetooth address on real hardware and the name identifies a rider's equipment, so neither goes into debug output or diagnostics.
 impl std::fmt::Debug for RememberedTrainer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("RememberedTrainer(<redacted>)")
@@ -69,14 +69,14 @@ impl Settings {
     }
 }
 
-/// Why a settings file holds no valid settings. The variant names the cause, for a log message.
+/// Why a settings file holds no valid settings. The variant names the cause, for a diagnostics line. The text of a malformed file's error gives only where the file went wrong, because serde's own text repeats the value that it met, which can be a saved trainer's ID or name.
 #[derive(Debug, Error)]
 pub enum SettingsError {
     #[error("there is no settings file")]
     Missing,
     #[error("the settings file cannot be read: {0}")]
     Unreadable(#[source] std::io::Error),
-    #[error("the settings file is not valid settings: {0}")]
+    #[error("the settings file is not valid settings, at line {}, column {}", .0.line(), .0.column())]
     Malformed(#[source] serde_json::Error),
     #[error(
         "the settings file has schema version {found}, but this release reads up to version {supported}"

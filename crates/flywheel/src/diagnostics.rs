@@ -1,4 +1,4 @@
-//! The diagnostics of the app: the messages that Flywheel emits through the `log` facade. The app writes them to its stderr, where the system's journal keeps them, and it keeps no log file of its own.
+//! The diagnostics of the app: the messages that Flywheel emits through the `log` facade. The app writes them to its stderr, where the system's journal keeps them, and it keeps no file of its own.
 
 use std::io::{self, Write};
 use std::sync::{Mutex, PoisonError};
@@ -59,8 +59,9 @@ fn accepts(target: &str, level: Level) -> bool {
 
 /// Installs the stderr writer as the global logger and lets through the records up to Info. A logger that is already set stays in place, so the app can call this without checking.
 pub fn install_stderr() {
-    let _ = log::set_logger(&STDERR);
-    log::set_max_level(LevelFilter::Info);
+    if log::set_logger(&STDERR).is_ok() {
+        log::set_max_level(LevelFilter::Info);
+    }
 }
 
 /// Installs a logger that writes its lines to `sink` instead of stderr, with the same filter as [`install_stderr`]. A test uses it to capture the lines. It fails when a logger is already set, because the global logger can be set only once per process.
@@ -69,6 +70,8 @@ pub fn install(sink: impl Write + Send + 'static) -> Result<(), SetLoggerError> 
         output: Output::Writer(Mutex::new(Box::new(sink))),
     }));
     let result = log::set_logger(logger);
-    log::set_max_level(LevelFilter::Info);
+    if result.is_ok() {
+        log::set_max_level(LevelFilter::Info);
+    }
     result
 }

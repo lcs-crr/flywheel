@@ -43,15 +43,12 @@ const LABELS: &[(ErrorKind, &str)] = &[
     (ErrorKind::AlreadyConnected, "already connected"),
     (ErrorKind::AlreadyExists, "already exists"),
     (ErrorKind::AuthenticationCanceled, "authentication canceled"),
-    (ErrorKind::AuthenticationFailed, "authentication failed"),
+    (ErrorKind::AuthenticationFailed, "authentication error"),
     (ErrorKind::AuthenticationRejected, "authentication rejected"),
     (ErrorKind::AuthenticationTimeout, "authentication timed out"),
-    (
-        ErrorKind::ConnectionAttemptFailed,
-        "connection attempt failed",
-    ),
-    (ErrorKind::DoesNotExist, "device does not exist"),
-    (ErrorKind::Failed, "general failure"),
+    (ErrorKind::ConnectionAttemptFailed, "no connection made"),
+    (ErrorKind::DoesNotExist, "does not exist"),
+    (ErrorKind::Failed, "unspecified error"),
     (ErrorKind::InProgress, "operation in progress"),
     (ErrorKind::InvalidArguments, "invalid arguments"),
     (ErrorKind::InvalidLength, "invalid length"),
@@ -76,7 +73,7 @@ const LABELS: &[(ErrorKind, &str)] = &[
     (ErrorKind::DiscoveryActive, "discovery active"),
 ];
 
-/// The fixed label that names a bluer error in diagnostics. It reads the error's kind only through [`LABELS`], and never its message, so neither BlueZ's text nor the data that a kind carries can reach a log line.
+/// The fixed label that names a bluer error in diagnostics. It reads the error's kind only through [`LABELS`], and never its message, so neither BlueZ's text nor the data that a kind carries can reach the diagnostics.
 fn error_label(error: &bluer::Error) -> &'static str {
     LABELS
         .iter()
@@ -116,7 +113,7 @@ fn reported<T>(operation: &'static str, result: bluer::Result<T>) -> Option<T> {
 fn note_disconnect(result: bluer::Result<()>) {
     if let Err(error) = result {
         log::info!(
-            "disconnecting from the device failed: {}",
+            "disconnecting from the trainer failed: {}",
             error_label(&error)
         );
     }
@@ -180,21 +177,21 @@ impl TrainerBackend for BluezBackend {
         let adapter = self.powered_adapter().await?;
         let address: Address = id.as_str().parse().map_err(|_| {
             // The parse error carries the address text, so only a fixed label is logged.
-            warn_failed("connecting to the device", "invalid address");
+            warn_failed("connecting to the trainer", "invalid address");
             TrainerError::ConnectionFailed
         })?;
         let device = adapter
             .device(address)
-            .map_err(failed("getting the device handle"))?;
+            .map_err(failed("getting the trainer handle"))?;
         if !device
             .is_connected()
             .await
-            .map_err(failed("checking whether the device is connected"))?
+            .map_err(failed("checking whether the trainer is connected"))?
         {
             device
                 .connect()
                 .await
-                .map_err(failed("connecting to the device"))?;
+                .map_err(failed("connecting to the trainer"))?;
         }
         let trainer = match BluezTrainer::open(device.clone()).await {
             Ok(trainer) => trainer,
@@ -390,7 +387,7 @@ impl Trainer for BluezTrainer {
 /// Waits until BlueZ has read the trainer's services, which it does shortly after the link comes up.
 async fn wait_for_services(device: &Device) -> Result<(), TrainerError> {
     let resolved = async {
-        // A failed check counts as not resolved yet, so the wait goes on. Its failure is logged once for the whole wait, or a persistent error would flood the log on every pass.
+        // A failed check counts as not resolved yet, so the wait goes on. Its failure is logged once for the whole wait, or a persistent error would flood the diagnostics on every pass.
         let mut failure_logged = false;
         while !device.is_services_resolved().await.unwrap_or_else(|error| {
             if !failure_logged {
@@ -415,7 +412,7 @@ async fn characteristic(device: &Device, uuid: Uuid) -> Result<Characteristic, T
     for service in device
         .services()
         .await
-        .map_err(failed("listing the device's services"))?
+        .map_err(failed("listing the trainer's services"))?
     {
         if service
             .uuid()
@@ -472,7 +469,7 @@ async fn pump_answers(
 fn log_answer(bytes: &[u8]) {
     if let &[0x80, request_opcode, result, ..] = bytes {
         log::info!(
-            "control point answered: request {}, result {}",
+            "control point answered {}: {}",
             ftms::request_name(request_opcode),
             ftms::result_name(result)
         );
@@ -481,7 +478,7 @@ fn log_answer(bytes: &[u8]) {
 
 /// Marks the link as dropped when BlueZ reports that the trainer went away without the rider asking. A disconnect the rider asked for has already been published, so it is left alone.
 async fn watch_link(device: Device, connection: watch::Sender<ConnectionState>) {
-    let Some(events) = reported("watching the device's link", device.events().await) else {
+    let Some(events) = reported("watching the trainer's link", device.events().await) else {
         return;
     };
     futures::pin_mut!(events);

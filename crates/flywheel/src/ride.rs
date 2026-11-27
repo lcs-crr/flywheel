@@ -52,7 +52,7 @@ enum Item {
     Flushed(oneshot::Sender<()>),
 }
 
-/// Sends the trainer its commands one after another, in the order they were queued, on relm4's runtime. A command that the trainer refuses is reported as a diagnostic, and the ride goes on.
+/// Sends the trainer its commands one after another, in the order they were queued, on relm4's runtime. Each command is noted in diagnostics as it is sent, and a command that the trainer refuses is reported as a diagnostic, and the ride goes on.
 pub struct CommandQueue {
     sender: mpsc::UnboundedSender<Item>,
 }
