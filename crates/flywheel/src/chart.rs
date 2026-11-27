@@ -88,6 +88,21 @@ impl Plot {
     }
 }
 
+/// The rectangle the plot is drawn in, inside the margins of a `width` by `height` chart. The watts labels on the right need more room than the percent labels, so the right margin is wider when `has_ftp` says the watts are shown.
+fn plot_rect(width: f64, height: f64, has_ftp: bool) -> Plot {
+    let right_margin = if has_ftp {
+        MARGIN_RIGHT_WITH_WATTS
+    } else {
+        MARGIN_RIGHT
+    };
+    Plot {
+        left: MARGIN_LEFT,
+        right: width - right_margin,
+        top: MARGIN_TOP,
+        bottom: height - MARGIN_BOTTOM,
+    }
+}
+
 mod imp {
     use super::*;
 
@@ -229,6 +244,14 @@ impl Chart {
         self.queue_draw();
     }
 
+    /// The width in pixels of the plot at the chart's current allocation: the part inside the margins, which is where the ride page turns a pointer's movement into seconds. It is zero when the chart is too narrow to hold a plot.
+    pub fn plot_width_px(&self) -> f64 {
+        let has_ftp = self.imp().drawing.borrow().ftp.is_some();
+        plot_rect(f64::from(self.width()), f64::from(self.height()), has_ftp)
+            .width()
+            .max(0.0)
+    }
+
     /// Sets what the chart draws and notifies each of the view properties whose value changed, then redraws. The vertical scale is taken from `profile`.
     fn present(
         &self,
@@ -309,17 +332,7 @@ fn draw(cr: &cairo::Context, width: f64, height: f64, drawing: &Drawing, palette
         return;
     }
 
-    let right_margin = if drawing.ftp.is_some() {
-        MARGIN_RIGHT_WITH_WATTS
-    } else {
-        MARGIN_RIGHT
-    };
-    let plot = Plot {
-        left: MARGIN_LEFT,
-        right: width - right_margin,
-        top: MARGIN_TOP,
-        bottom: height - MARGIN_BOTTOM,
-    };
+    let plot = plot_rect(width, height, drawing.ftp.is_some());
     if plot.width() <= 0.0 || plot.height() <= 0.0 {
         return;
     }
@@ -1315,5 +1328,35 @@ mod tests {
     #[test]
     fn power_runs_text_of_no_runs_is_empty() {
         assert_eq!(power_runs_text(&[]), "");
+    }
+
+    #[test]
+    fn the_plot_sits_inside_the_margins_when_the_ftp_is_known() {
+        let plot = plot_rect(600.0, 160.0, true);
+        assert_eq!((plot.left, plot.right), (44.0, 540.0));
+        assert_eq!((plot.top, plot.bottom), (10.0, 136.0));
+        assert_eq!(plot.height(), 126.0);
+    }
+
+    #[test]
+    fn the_plot_takes_a_narrower_right_margin_when_the_ftp_is_not_known() {
+        let plot = plot_rect(600.0, 160.0, false);
+        assert_eq!(plot.right, 588.0);
+    }
+
+    #[test]
+    fn the_plot_width_is_the_space_between_its_margins() {
+        assert_eq!(plot_rect(600.0, 160.0, true).width(), 496.0);
+        assert_eq!(plot_rect(600.0, 160.0, false).width(), 544.0);
+    }
+
+    #[test]
+    fn a_chart_narrower_than_its_margins_has_a_plot_with_no_width() {
+        assert!(plot_rect(50.0, 160.0, true).width() <= 0.0);
+    }
+
+    #[test]
+    fn a_chart_shorter_than_its_margins_has_a_plot_with_no_height() {
+        assert!(plot_rect(600.0, 30.0, true).height() <= 0.0);
     }
 }

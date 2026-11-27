@@ -8,8 +8,8 @@ use std::time::Duration;
 use adw::prelude::*;
 use flywheel_core::{
     Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, PowerTrace, Profile, Ride, RideState,
-    Score, Shortfall, TestOutcome, TracePoint, Viewport, Workout, format_total, profile,
-    retry_delay, summary,
+    Score, Shortfall, TestOutcome, TracePoint, ViewControl, Viewport, Workout, format_total,
+    profile, retry_delay, summary,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -102,6 +102,16 @@ pub enum RideScreenInput {
     TrainerConnected(ConnectedTrainer),
     /// A reconnect that the page asked for failed, so the page waits and asks again.
     ReconnectFailed,
+    /// The rider scrolled the profile, by this many seconds: later in the workout for a positive step, and earlier for a negative one.
+    ScrollGraph { seconds: f64 },
+    /// The rider pressed the profile and began to drag it.
+    GraphDragBegin,
+    /// The rider's drag of the profile has moved the pointer this many seconds since the drag began, positive when it moved to the right.
+    GraphDragged { offset_secs: f64 },
+    /// The rider let go of the profile after dragging it.
+    GraphDragEnd,
+    /// The rider pressed Back to now, which returns the profile to following the ride.
+    BackToNow,
 }
 
 /// What the ride page reports to the workspace.
@@ -182,6 +192,14 @@ pub struct RideScreen {
     graph: Chart,
     /// The key that the chart was last shown with, so that it is redrawn only when one of its parts changes.
     graph_key: Cell<Option<GraphKey>>,
+    /// The rider's control of the viewport over the profile: it follows the ride until the rider scrolls it away.
+    view_control: ViewControl,
+    /// The start of the viewport when a drag of the profile began, so that the drag sets the view relative to where it began. None when no drag is in progress.
+    drag_origin: Option<f64>,
+    /// The overlay that holds the profile and the Back to now button on it.
+    graph_overlay: gtk::Overlay,
+    /// The button that returns the profile to following the ride. It is shown only while the view is away from the ride.
+    back_to_now: gtk::Button,
     controls: gtk::Box,
     pause: gtk::Button,
     lost_message: gtk::Label,
@@ -431,13 +449,55 @@ impl SimpleComponent for RideScreen {
         graph.set_content_height(GRAPH_HEIGHT_PX);
         graph.update_property(&[gtk::accessible::Property::Label("Ride profile")]);
 
+        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+        let scroll_chart = graph.clone();
+        let scroll_sender = sender.clone();
+        scroll.connect_scroll(move |controller, dx, dy| {
+            let seconds = scroll_seconds(dx, dy, controller.unit(), scroll_chart.plot_width_px());
+            scroll_sender.input(RideScreenInput::ScrollGraph { seconds });
+            glib::Propagation::Stop
+        });
+        graph.add_controller(scroll);
+
+        let drag = gtk::GestureDrag::new();
+        drag.set_button(gdk::BUTTON_PRIMARY);
+        let drag_begin_sender = sender.clone();
+        drag.connect_drag_begin(move |_, _, _| {
+            drag_begin_sender.input(RideScreenInput::GraphDragBegin);
+        });
+        let drag_chart = graph.clone();
+        let drag_sender = sender.clone();
+        drag.connect_drag_update(move |_, offset_x, _| {
+            let offset_secs = pixels_to_secs(offset_x, drag_chart.plot_width_px());
+            drag_sender.input(RideScreenInput::GraphDragged { offset_secs });
+        });
+        let drag_end_sender = sender.clone();
+        drag.connect_drag_end(move |_, _, _| {
+            drag_end_sender.input(RideScreenInput::GraphDragEnd);
+        });
+        graph.add_controller(drag);
+
+        let back_to_now = gtk::Button::with_label("Back to now");
+        back_to_now.set_widget_name("back-to-now");
+        back_to_now.set_halign(gtk::Align::End);
+        back_to_now.set_valign(gtk::Align::Start);
+        back_to_now.set_margin_top(8);
+        back_to_now.set_margin_end(8);
+        back_to_now.set_visible(false);
+        let back_sender = sender.clone();
+        back_to_now.connect_clicked(move |_| back_sender.input(RideScreenInput::BackToNow));
+
+        let graph_overlay = gtk::Overlay::new();
+        graph_overlay.set_child(Some(&graph));
+        graph_overlay.add_overlay(&back_to_now);
+
         let content = gtk::Box::new(gtk::Orientation::Vertical, 24);
         content.set_margin_top(24);
         content.set_margin_bottom(24);
         content.set_margin_start(12);
         content.set_margin_end(12);
         content.append(&stack);
-        content.append(&graph);
+        content.append(&graph_overlay);
         content.append(&lost_message);
         content.append(&tuning);
         content.append(&grades);
@@ -500,6 +560,10 @@ impl SimpleComponent for RideScreen {
             graph_summary,
             graph,
             graph_key: Cell::new(None),
+            view_control: ViewControl::default(),
+            drag_origin: None,
+            graph_overlay,
+            back_to_now,
             controls,
             pause,
             lost_message,
@@ -538,6 +602,10 @@ impl SimpleComponent for RideScreen {
         match message {
             RideScreenInput::Tick => {
                 self.sync(&sender);
+                // A drag that is still held keeps the view away, however long the rider holds it still.
+                if self.drag_origin.is_none() {
+                    self.view_control.tick(self.clock.now());
+                }
                 // The trace samples the ride after sync has brought it up to date, and at the same clock time as the Power readout.
                 self.power_trace
                     .sample(self.session.ride(), &self.readings, self.clock.now());
@@ -653,6 +721,28 @@ impl SimpleComponent for RideScreen {
                     lost.next_attempt = now + retry_delay(lost.failures);
                 }
             }
+            RideScreenInput::ScrollGraph { seconds } => {
+                let (position, total) = self.workout_place();
+                self.view_control
+                    .scroll_by(seconds, position, total, self.clock.now());
+            }
+            RideScreenInput::GraphDragBegin => {
+                let (position, total) = self.workout_place();
+                self.drag_origin = Some(self.view_control.start_secs(position, total));
+            }
+            RideScreenInput::GraphDragged { offset_secs } => {
+                if let Some(origin) = self.drag_origin {
+                    let (position, total) = self.workout_place();
+                    self.view_control.scroll_to(
+                        origin - offset_secs,
+                        position,
+                        total,
+                        self.clock.now(),
+                    );
+                }
+            }
+            RideScreenInput::GraphDragEnd => self.drag_origin = None,
+            RideScreenInput::BackToNow => self.view_control.back_to_now(),
         }
         self.refresh();
     }
@@ -794,7 +884,9 @@ impl RideScreen {
         }
         let over = matches!(ride.state(), RideState::Complete | RideState::Stopped);
         self.controls.set_visible(!over);
-        self.graph.set_visible(!over);
+        self.graph_overlay.set_visible(!over);
+        self.back_to_now
+            .set_visible(!over && self.view_control.is_away());
         if !over {
             self.refresh_graph(ride);
         }
@@ -1047,6 +1139,14 @@ impl RideScreen {
         }
     }
 
+    /// The ride's place in the workout, in whole seconds, and the length of the workout: what the viewport is worked out from.
+    fn workout_place(&self) -> (u64, u64) {
+        (
+            self.session.ride().position().as_secs(),
+            self.base_profile.total_secs(),
+        )
+    }
+
     /// Shows the profile as the trainer was sent its targets, through the viewport that follows the ride, with the Now marker at the ride's place in the workout. Parts already ridden keep the targets they were sent, and only the parts ahead follow a later change of intensity. The power trace is shown with it, and the chart is redrawn only when the view, the place, the intensity history or the power trace has changed since it was last shown. The history only grows by appending or by replacing its last entry, so its length and last entry say whether it changed, and the trace's run count and last point say the same for it.
     fn refresh_graph(&self, ride: &Ride) {
         let position = ride.position();
@@ -1054,7 +1154,9 @@ impl RideScreen {
         let latest = *history
             .last()
             .expect("a ride starts with its intensity in the history");
-        let view = Viewport::following(position.as_secs(), self.base_profile.total_secs());
+        let view = self
+            .view_control
+            .viewport(position.as_secs(), self.base_profile.total_secs());
         let runs = self.power_trace.runs();
         let last_point = runs.last().and_then(|run| run.last()).copied();
         let key = (
@@ -1131,5 +1233,86 @@ impl RideScreen {
             .set_visible(ride.grade_percent().is_some() && !over);
         self.grade_down.set_sensitive(ride.can_grade_down());
         self.grade_up.set_sensitive(ride.can_grade_up());
+    }
+}
+
+/// How far one notch of a mouse wheel moves the profile on the ride page, in seconds.
+const WHEEL_STEP_SECS: f64 = 30.0;
+
+/// How far a scroll moves the profile, in seconds, from its deltas on each axis and the unit they come in. A wheel moves it by `WHEEL_STEP_SECS` a notch, and a trackpad moves it by its pixels, converted through the plot's width. The two axes add up, so a vertical wheel scrolls the profile sideways too.
+fn scroll_seconds(dx: f64, dy: f64, unit: gdk::ScrollUnit, plot_width_px: f64) -> f64 {
+    let delta = dx + dy;
+    match unit {
+        gdk::ScrollUnit::Surface => pixels_to_secs(delta, plot_width_px),
+        _ => delta * WHEEL_STEP_SECS,
+    }
+}
+
+/// How many seconds of the workout `pixels` of the plot's width stand for, so that the whole plot is `Viewport::WIDTH_SECS` long. A plot with no width stands for no time, so the answer is zero rather than a division by zero.
+fn pixels_to_secs(pixels: f64, plot_width_px: f64) -> f64 {
+    if plot_width_px <= 0.0 {
+        return 0.0;
+    }
+    pixels * Viewport::WIDTH_SECS as f64 / plot_width_px
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wheel_notch_up_or_down_moves_the_profile_thirty_seconds_on_either_axis() {
+        assert_eq!(
+            scroll_seconds(0.0, 1.0, gdk::ScrollUnit::Wheel, 496.0),
+            30.0
+        );
+        assert_eq!(
+            scroll_seconds(0.0, -1.0, gdk::ScrollUnit::Wheel, 496.0),
+            -30.0
+        );
+        assert_eq!(
+            scroll_seconds(1.0, 0.0, gdk::ScrollUnit::Wheel, 496.0),
+            30.0
+        );
+        assert_eq!(
+            scroll_seconds(-1.0, 0.0, gdk::ScrollUnit::Wheel, 496.0),
+            -30.0
+        );
+    }
+
+    #[test]
+    fn a_scroll_on_both_axes_moves_the_profile_by_the_sum_of_the_two() {
+        assert_eq!(
+            scroll_seconds(1.0, 1.0, gdk::ScrollUnit::Wheel, 496.0),
+            60.0
+        );
+        assert_eq!(
+            scroll_seconds(2.0, -1.0, gdk::ScrollUnit::Wheel, 496.0),
+            30.0
+        );
+    }
+
+    #[test]
+    fn a_trackpad_scroll_moves_the_profile_by_its_pixels_converted_through_the_plot_width() {
+        assert_eq!(
+            scroll_seconds(0.0, 248.0, gdk::ScrollUnit::Surface, 496.0),
+            300.0
+        );
+        assert_eq!(
+            scroll_seconds(-248.0, 0.0, gdk::ScrollUnit::Surface, 496.0),
+            -300.0
+        );
+    }
+
+    #[test]
+    fn a_trackpad_scroll_moves_the_profile_by_nothing_while_the_plot_has_no_width() {
+        assert_eq!(
+            scroll_seconds(0.0, 100.0, gdk::ScrollUnit::Surface, 0.0),
+            0.0
+        );
+        assert_eq!(
+            scroll_seconds(0.0, 100.0, gdk::ScrollUnit::Surface, -4.0),
+            0.0
+        );
     }
 }

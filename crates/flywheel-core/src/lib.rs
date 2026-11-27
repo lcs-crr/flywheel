@@ -55,6 +55,6 @@ pub use ride::{
 };
 pub use settings::{RememberedTrainer, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
-pub use viewport::Viewport;
+pub use viewport::{RETURN_AFTER, ViewControl, Viewport};
 pub use workout::{Workout, WorkoutError, sort_workouts};
 pub use workout_store::{LoadedWorkouts, SaveError, SkippedWorkout, WorkoutStore};

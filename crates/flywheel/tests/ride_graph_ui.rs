@@ -15,10 +15,10 @@ use common::ui::{Ui, run};
 use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
 };
-use flywheel::{MainWindow, MainWindowInit, RideClock};
+use flywheel::{Chart, MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{
     Block, Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
-    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Workout, summary,
+    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Viewport, Workout, summary,
 };
 use flywheel_trainer::fake::FakeBackend;
 use flywheel_trainer::{Features, Reading};
@@ -339,6 +339,76 @@ fn wait_for_now(ui: &Ui, window: &impl IsA<gtk::Widget>, now: f64) {
     );
 }
 
+/// Moves the clock on until the graph shows the ride at `now` seconds, in steps of 100 seconds, as the checkpoints of the thirty-minute workout do, so that the ride passes its blocks one at a time.
+fn ride_to(ui: &Ui, window: &impl IsA<gtk::Widget>, clock: &ManualClock, now: u64) {
+    // The countdown is five seconds, so the ride is at `now` when the clock reads `now` plus five.
+    let target = secs(now + 5);
+    while clock.now() < target {
+        let step = (target - clock.now()).min(secs(100));
+        advance(ui, clock, step);
+    }
+    wait_for_now(ui, window, now as f64);
+}
+
+/// The chart that draws the ride profile, whether it is shown or hidden. The tests read its plot width from it.
+fn chart(window: &impl IsA<gtk::Widget>) -> Option<Chart> {
+    graph(window)?.downcast::<Chart>().ok()
+}
+
+/// The controllers of `widget` that are of type `T`, in the order the widget holds them.
+fn controllers_of<T: IsA<gtk::EventController> + IsA<gtk::glib::Object>>(
+    widget: &gtk::Widget,
+) -> Vec<T> {
+    let controllers = widget.observe_controllers();
+    (0..controllers.n_items())
+        .filter_map(|index| controllers.item(index)?.downcast::<T>().ok())
+        .collect()
+}
+
+/// The scroll controller of the ride graph, which the wheel and the trackpad scroll the profile through.
+fn graph_scroll(window: &impl IsA<gtk::Widget>) -> gtk::EventControllerScroll {
+    let graph = graph(window).expect("the ride page has the graph");
+    controllers_of::<gtk::EventControllerScroll>(&graph)
+        .into_iter()
+        .next()
+        .expect("the graph has a scroll controller")
+}
+
+/// The drag controller of the ride graph, which drags the profile along the time axis.
+fn graph_drag(window: &impl IsA<gtk::Widget>) -> gtk::GestureDrag {
+    let graph = graph(window).expect("the ride page has the graph");
+    controllers_of::<gtk::GestureDrag>(&graph)
+        .into_iter()
+        .next()
+        .expect("the graph has a drag controller")
+}
+
+/// Sends a wheel scroll of `dx` and `dy` notches to the ride graph through its scroll controller, as the wheel does. The clock does not move.
+fn send_scroll(window: &impl IsA<gtk::Widget>, dx: f64, dy: f64) {
+    let stopped = graph_scroll(window).emit_by_name::<bool>("scroll", &[&dx, &dy]);
+    assert!(stopped, "the graph does not stop the scroll");
+}
+
+/// Presses the primary button on the ride graph and starts a drag there, through the drag controller.
+fn drag_begin(window: &impl IsA<gtk::Widget>) {
+    graph_drag(window).emit_by_name::<()>("drag-begin", &[&0.0f64, &0.0f64]);
+}
+
+/// Moves the drag on the ride graph to `offset_x` pixels from where it began.
+fn drag_update(window: &impl IsA<gtk::Widget>, offset_x: f64) {
+    graph_drag(window).emit_by_name::<()>("drag-update", &[&offset_x, &0.0f64]);
+}
+
+/// Lets go of the drag on the ride graph, at `offset_x` pixels from where it began.
+fn drag_end(window: &impl IsA<gtk::Widget>, offset_x: f64) {
+    graph_drag(window).emit_by_name::<()>("drag-end", &[&offset_x, &0.0f64]);
+}
+
+/// Whether the Back to now button is shown on the ride page. `find_button` finds only the buttons that are mapped.
+fn back_to_now_shown(window: &impl IsA<gtk::Widget>) -> bool {
+    find_button(window, "Back to now").is_some()
+}
+
 #[test]
 fn the_ride_graph_is_shown_from_the_countdown_of_an_ordinary_ride() {
     run(|ui| {
@@ -368,7 +438,10 @@ fn the_ride_graph_sits_below_the_readings_and_above_the_pause_button() {
         let graph = shown_graph(&window).expect("the ride graph is shown");
         let readings = find_label(&window, "Target 50% (100 W)").expect("the target reading");
         let pause = find_button(&window, "Pause").expect("the Pause button");
-        let page = graph.parent().expect("the graph sits in the ride page");
+        let page = graph
+            .parent()
+            .and_then(|overlay| overlay.parent())
+            .expect("the graph sits in an overlay in the ride page");
         let readings_at =
             child_position(&page, &readings).expect("the readings are in the ride page");
         let graph_at = child_position(&page, &graph).expect("the graph is in the ride page");
@@ -1127,5 +1200,537 @@ fn no_power_trace_is_recorded_during_the_countdown() {
         let runs = trace_runs(&window).expect("the graph shows the ride");
         assert_eq!(runs.len(), 1);
         assert_eq!((runs[0].0, runs[0].1), (0, 2));
+    });
+}
+
+#[test]
+fn a_wheel_notch_back_moves_the_profile_thirty_seconds_earlier_and_shows_back_to_now() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert_eq!(
+            view(&window),
+            Some((750, 1350)),
+            "the profile does not follow the ride before the scroll"
+        );
+
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "a notch back does not move the profile 30 s earlier; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button is not shown after a scroll"
+        );
+    });
+}
+
+#[test]
+fn a_wheel_notch_back_at_the_start_of_the_ride_leaves_the_profile_and_hides_back_to_now() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+
+        send_scroll(&window, 0.0, -1.0);
+        // The view already starts at the beginning of the workout, so a notch back cannot move it and there is nothing to wait for.
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "the profile moved back past the start of the workout"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "the Back to now button is shown although the profile did not move"
+        );
+    });
+}
+
+#[test]
+fn a_wheel_notch_forward_moves_the_profile_later_and_scrolling_on_reaches_the_end_of_the_workout() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+
+        // From the following view at 750 s, each notch moves the start 30 s later, and the view stops at the end of the workout.
+        for notch in 1..=20_u64 {
+            send_scroll(&window, 0.0, 1.0);
+            let start = (750 + 30 * notch).min(1_200);
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                    == Some((start, start + 600))),
+                "notch {notch} does not show the profile from {start} s; it shows {:?}",
+                view(&window)
+            );
+        }
+        assert_eq!(
+            view(&window).map(|(_, end)| end),
+            Some(1_800),
+            "the profile does not end at the end of the workout"
+        );
+    });
+}
+
+#[test]
+fn a_vertical_wheel_and_a_horizontal_wheel_both_scroll_the_profile() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "the vertical wheel does not scroll the profile; it shows {:?}",
+            view(&window)
+        );
+
+        send_scroll(&window, -1.0, 0.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((690, 1290))),
+            "the horizontal wheel does not scroll the profile; it shows {:?}",
+            view(&window)
+        );
+    });
+}
+
+#[test]
+fn a_drag_to_the_right_shows_earlier_time_and_a_drag_to_the_left_shows_later_time_by_the_drag_distance()
+ {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || chart(&window)
+                .is_some_and(|shown| shown.plot_width_px() > 0.0)),
+            "the profile has no plot to drag across"
+        );
+        let width = chart(&window)
+            .expect("the ride graph is a chart")
+            .plot_width_px();
+        // A drag of a quarter of the plot moves the view a quarter of its ten minutes, which is 150 seconds.
+        let offset = width / 4.0;
+
+        drag_begin(&window);
+        drag_update(&window, offset);
+        let earlier = (750.0 - offset * 600.0 / width).round() as u64;
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((earlier, earlier + 600))),
+            "a drag to the right does not show the profile from {earlier} s; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button is not shown after a drag"
+        );
+        drag_end(&window, offset);
+
+        drag_begin(&window);
+        drag_update(&window, -offset);
+        // The second drag starts from where the first left the view, so the same distance back brings the view to where it began, 750 s.
+        let later = 750;
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((later, later + 600))),
+            "a drag to the left does not show the profile from {later} s; it shows {:?}",
+            view(&window)
+        );
+        drag_end(&window, -offset);
+    });
+}
+
+#[test]
+fn while_the_profile_is_scrolled_away_the_clock_moves_on_but_the_profile_stays_where_the_rider_put_it()
+ {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "the scroll does not move the profile; it shows {:?}",
+            view(&window)
+        );
+
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 905.0);
+        assert_eq!(
+            view(&window),
+            Some((720, 1320)),
+            "the profile moved while the clock advanced"
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button is not shown while the profile is away"
+        );
+    });
+}
+
+#[test]
+fn back_to_now_returns_the_profile_to_following_the_ride_and_hides_the_button() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "the scroll does not move the profile; it shows {:?}",
+            view(&window)
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 905.0);
+
+        click(&find_button(&window, "Back to now").expect("the Back to now button is shown"));
+        let following = Viewport::following(905, 1_800);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((following.start_secs(), following.end_secs()))),
+            "Back to now does not return the profile to following the ride; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !back_to_now_shown(&window)),
+            "the Back to now button stays shown after it is pressed"
+        );
+    });
+}
+
+#[test]
+fn the_profile_returns_to_following_the_ride_ten_seconds_after_the_last_scroll() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "the scroll does not move the profile; it shows {:?}",
+            view(&window)
+        );
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((720, 1320)),
+            "the profile returned to following 9 s after the scroll"
+        );
+
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((690, 1290))),
+            "the second scroll does not move the profile; it shows {:?}",
+            view(&window)
+        );
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((690, 1290)),
+            "the profile returned to following 9 s after the last scroll"
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button is hidden before the profile returns"
+        );
+
+        advance(ui, &clock, secs(2));
+        let following = Viewport::following(920, 1_800);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((following.start_secs(), following.end_secs()))),
+            "the profile does not return to following 10 s after the last scroll; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !back_to_now_shown(&window)),
+            "the Back to now button stays shown after the profile returns"
+        );
+    });
+}
+
+#[test]
+fn the_profile_returns_to_following_during_a_pause_once_ten_seconds_pass_without_a_scroll() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+
+        send_scroll(&window, 0.0, -1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((720, 1320))),
+            "the scroll does not move the profile while paused; it shows {:?}",
+            view(&window)
+        );
+
+        advance(ui, &clock, secs(10));
+        let following = Viewport::following(900, 1_800);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((following.start_secs(), following.end_secs()))),
+            "the profile does not return to following during the pause; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !back_to_now_shown(&window)),
+            "the Back to now button stays shown after the profile returns during the pause"
+        );
+        assert!(
+            shows(&window, "Resume"),
+            "the ride resumed during the pause"
+        );
+        assert_eq!(
+            now_secs(&window),
+            Some(900.0),
+            "the now marker moved while the ride was paused"
+        );
+    });
+}
+
+#[test]
+fn scrolling_during_the_countdown_riding_and_a_pause_never_changes_the_ride_its_targets_or_the_clock()
+ {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        let trainer = backend.last_connected().expect("the trainer is connected");
+
+        // During the countdown, a notch forward moves the profile and nothing else.
+        let targets = trainer.target_history();
+        send_scroll(&window, 0.0, 1.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((30, 630))),
+            "the notch during the countdown does not move the profile; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            shows(&window, "Starting in 5"),
+            "the countdown moved during a scroll"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "the trainer was sent a target by a scroll during the countdown"
+        );
+
+        // While riding, a notch back moves the profile and nothing else.
+        ride_to(ui, &window, &clock, 300);
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "the ride is not in its first block"
+        );
+        assert!(
+            shows(&window, "Target 100% (200 W)"),
+            "the ride does not show its target"
+        );
+        let before = view(&window);
+        let targets = trainer.target_history();
+        send_scroll(&window, 0.0, -2.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) != before),
+            "the notch while riding does not move the profile"
+        );
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "a scroll while riding changed the block"
+        );
+        assert!(
+            shows(&window, "Target 100% (200 W)"),
+            "a scroll while riding changed the target"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "a scroll while riding sent the trainer a target"
+        );
+        assert_eq!(
+            now_secs(&window),
+            Some(300.0),
+            "a scroll while riding moved the now marker"
+        );
+
+        // While paused, a notch forward moves the profile and nothing else.
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+        let before = view(&window);
+        let targets = trainer.target_history();
+        send_scroll(&window, 0.0, 3.0);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) != before),
+            "the notch while paused does not move the profile"
+        );
+        assert!(
+            shows(&window, "Resume"),
+            "a scroll while paused resumed the ride"
+        );
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "a scroll while paused changed the block"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "a scroll while paused sent the trainer a target"
+        );
+        assert_eq!(
+            now_secs(&window),
+            Some(300.0),
+            "a scroll while paused moved the now marker"
+        );
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 305.0);
+    });
+}
+
+#[test]
+fn a_workout_of_ten_minutes_or_less_cannot_be_scrolled_and_shows_no_back_to_now_button() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 300);
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "the workout is not shown whole"
+        );
+
+        send_scroll(&window, 0.0, 1.0);
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "a notch forward scrolled a workout of ten minutes"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "the Back to now button is shown for a workout of ten minutes"
+        );
+
+        send_scroll(&window, 0.0, -1.0);
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "a notch back scrolled a workout of ten minutes"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "the Back to now button is shown after a notch back on a workout of ten minutes"
+        );
+    });
+}
+
+#[test]
+fn a_drag_held_still_for_more_than_ten_seconds_keeps_the_profile_away_until_it_is_let_go() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || chart(&window)
+                .is_some_and(|shown| shown.plot_width_px() > 0.0)),
+            "the profile has no plot to drag across"
+        );
+        let width = chart(&window)
+            .expect("the ride graph is a chart")
+            .plot_width_px();
+        let offset = width / 4.0;
+        let earlier = (750.0 - offset * 600.0 / width).round() as u64;
+
+        drag_begin(&window);
+        drag_update(&window, offset);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window)
+                == Some((earlier, earlier + 600))),
+            "the drag does not move the profile; it shows {:?}",
+            view(&window)
+        );
+
+        // The rider holds the drag still. The motion stops, but the drag is not over, so the profile must not return to following the ride.
+        advance(ui, &clock, secs(10));
+        assert_eq!(
+            view(&window),
+            Some((earlier, earlier + 600)),
+            "the profile returned to following the ride while the drag was still held"
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button hid while the drag was still held"
+        );
+        drag_end(&window, offset);
     });
 }

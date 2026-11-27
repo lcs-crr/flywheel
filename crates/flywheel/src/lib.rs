@@ -13,6 +13,7 @@ mod trainer_status;
 mod transfer;
 mod workspace;
 
+pub use chart::Chart;
 pub use ride::{MonotonicClock, RideClock};
 pub use screen_keeper::{IdleInhibit, ScreenHold, ScreenKeeper};
 
