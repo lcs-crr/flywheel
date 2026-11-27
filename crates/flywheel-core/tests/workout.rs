@@ -1718,6 +1718,14 @@ fn make_stepped_of_a_ten_minute_ramp_gives_four_steps_of_two_and_a_half_minutes(
 }
 
 #[test]
+fn make_stepped_drops_the_seconds_that_do_not_divide_into_four_steps() {
+    let mut workout = workout("Ramp");
+    workout.add_block(ramp(60, 90, 243)).expect("fits");
+    workout.make_stepped(0).expect("fits");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 60)]);
+}
+
+#[test]
 fn make_stepped_leaves_a_purposed_ramp_a_steady_block_and_a_missing_index_alone() {
     let mut workout = workout("Mixed");
     workout

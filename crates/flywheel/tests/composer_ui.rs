@@ -3158,11 +3158,7 @@ fn a_ramp_with_a_purpose_shows_no_ramp_shape_row() {
         adw::prelude::ActionRowExt::activate(&row);
 
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                window,
-                Purpose::WarmUp.label()
-            )
-            .is_some()),
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Warm-up").is_some()),
             "the labelled ramp is not described by its purpose"
         );
         assert!(

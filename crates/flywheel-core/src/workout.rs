@@ -14,8 +14,8 @@ use crate::limits::{
 /// The file format version this release writes, and the newest it reads.
 const FORMAT_VERSION: u32 = 1;
 
-/// How many percent a steady warm-up rises when it is made to rise, before the end is capped at the top of the range.
-const WARM_UP_RISE_PERCENT: u32 = 30;
+/// How many percentage points of FTP a steady warm-up rises when it is made to rise, before the end is capped at the top of the range.
+const WARM_UP_RISE_POINTS: u32 = 30;
 
 /// The number of steps a continuous ramp becomes when `make_stepped` makes it a stepped ramp.
 const STEPS_FROM_RAMP: u32 = 4;
@@ -152,7 +152,7 @@ impl Workout {
         }
     }
 
-    /// Makes the steady warm-up at `index` rise: it becomes a warm-up ramp that starts at its target and ends 30 percent higher. Its duration and purpose stay, and the total length of the workout is unchanged. A block that is not a steady warm-up is left alone, and so is a missing one.
+    /// Makes the steady warm-up at `index` rise: it becomes a warm-up ramp that starts at its target and ends 30 percentage points higher. Its duration and purpose stay, and the total length of the workout is unchanged. A block that is not a steady warm-up is left alone, and so is a missing one.
     pub fn make_rising(&mut self, index: usize) -> Result<(), LimitError> {
         let Some(&Block::Steady {
             target_percent,
@@ -162,7 +162,7 @@ impl Workout {
         else {
             return Ok(());
         };
-        let end_percent = (target_percent + WARM_UP_RISE_PERCENT).min(TARGET_PERCENT_MAX);
+        let end_percent = (target_percent + WARM_UP_RISE_POINTS).min(TARGET_PERCENT_MAX);
         let block =
             Block::labelled_ramp(Purpose::WarmUp, target_percent, end_percent, duration_secs)?;
         if let Some(slot) = self.blocks.get_mut(index) {
@@ -254,7 +254,7 @@ impl Workout {
         self.replace_stepped(index, |parts| SteppedParts { step_secs, ..parts })
     }
 
-    /// Turns the ramp at `index` into a stepped ramp from the same start to the same end, in four equal steps that last a quarter of the ramp each, and at least a second. A ramp with a purpose, a block of another kind and a missing index are left alone. A stepped ramp that takes the workout past six hours is refused and the workout is unchanged.
+    /// Turns the ramp at `index` into a stepped ramp from the same start to the same end, in four equal steps that last a quarter of the ramp each, and at least a second. A ramp whose length is not a multiple of four seconds loses the seconds left over, up to three, so the stepped ramp is never longer than the ramp was, unless the ramp lasted under four seconds. A ramp with a purpose, a block of another kind and a missing index are left alone. A stepped ramp that takes the workout past six hours is refused and the workout is unchanged.
     pub fn make_stepped(&mut self, index: usize) -> Result<(), LimitError> {
         let Some(&old) = self.blocks.get(index) else {
             return Ok(());

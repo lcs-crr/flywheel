@@ -211,13 +211,13 @@ pub struct Composer {
     trainer: Option<Features>,
 }
 
-/// The widgets of one block that change after it is built: its group, its target fields, the message under its duration, and for an intervals or stepped ramp block its own messages and length.
+/// The widgets of one block that change after it is built: its group, its target fields, the message under its duration, and for an intervals, stepped ramp or pattern block its own messages and length.
 struct BlockRows {
     /// The group of the block, whose description says what the block is.
     group: adw::PreferencesGroup,
-    /// One per target field of the block: the target of a steady block, the start and the end of a ramp or stepped ramp block, or the work and the rest of an intervals block.
+    /// One per target field of the block: the target of a steady block, the start and the end of a ramp or stepped ramp block, the work and the rest of an intervals block, or the target of each part of a pattern block.
     targets: Vec<TargetRow>,
-    /// The message under the Duration row of a steady or continuous ramp block. An intervals or stepped ramp block has no such row.
+    /// The message under the Duration row of a steady or continuous ramp block. An intervals, stepped ramp or pattern block has no such row.
     duration_message: Option<gtk::Label>,
     /// The messages and the length of an intervals block, or None for another kind.
     intervals: Option<IntervalsRows>,
@@ -754,7 +754,7 @@ impl Composer {
         self.update_total();
     }
 
-    /// Shows the length of each intervals block, worked out from its repetitions and parts, and the length of each stepped ramp block, worked out from its steps.
+    /// Shows the length of each intervals block, worked out from its repetitions and parts, the length of each stepped ramp block, worked out from its steps, and the length of each pattern block, worked out from its repetitions and parts.
     fn update_lengths(&self) {
         for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
             let length = match (&rows.intervals, &rows.stepped, &rows.pattern) {
