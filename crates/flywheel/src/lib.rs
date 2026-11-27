@@ -24,7 +24,8 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Format, Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore,
+    Format, Ftp, LoadOutcome, RememberedTrainer, RememberedWindow, Settings, SettingsError,
+    SettingsStore,
 };
 use flywheel_trainer::bluez::BluezBackend;
 use flywheel_trainer::{DiscoveredTrainer, TrainerBackend};
@@ -115,6 +116,8 @@ pub enum MainInput {
     Reconnect(DiscoveredTrainer),
     /// The window asked to close. A running ride stops the trainer first, and then the window closes.
     CloseRequested,
+    /// The window is ready to close, because a running ride has stopped the trainer or there was no ride. It remembers its size and then closes.
+    Closing,
 }
 
 #[relm4::component(pub)]
@@ -126,7 +129,7 @@ impl SimpleComponent for MainWindow {
     view! {
         adw::ApplicationWindow {
             set_title: Some("Flywheel"),
-            set_default_size: (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT),
+            set_default_size: (width, height),
         }
     }
 
@@ -144,6 +147,13 @@ impl SimpleComponent for MainWindow {
                 (None, !newer, true)
             }
         };
+
+        // The window opens at the size it had when it last closed, when that size is valid, and at the default size otherwise.
+        let (width, height) = settings
+            .as_ref()
+            .and_then(|settings| settings.window)
+            .and_then(|window| window.size())
+            .unwrap_or((DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT));
 
         let remembered = settings
             .as_ref()
@@ -274,15 +284,17 @@ impl SimpleComponent for MainWindow {
             MainInput::CloseRequested => {
                 let (done, stopped) = relm4::tokio::sync::oneshot::channel();
                 self.workspace.emit(WorkspaceInput::Close(done));
-                let window = self.window.clone();
-                let closed = self.closed.clone();
                 glib::spawn_future_local(async move {
                     // The sender is dropped when the rider keeps riding, so the window stays open.
                     if stopped.await.is_ok() {
-                        closed.set(true);
-                        window.close();
+                        sender.input(MainInput::Closing);
                     }
                 });
+            }
+            MainInput::Closing => {
+                self.remember_window_size();
+                self.closed.set(true);
+                self.window.close();
             }
         }
     }
@@ -309,6 +321,20 @@ impl MainWindow {
             return;
         };
         settings.trainer = trainer;
+        self.save();
+    }
+
+    /// Remembers the size of the main window, which the next launch opens at, and writes the settings. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open.
+    fn remember_window_size(&mut self) {
+        let (width, height) = self.window.default_size();
+        let size = RememberedWindow::new(width, height);
+        if size.size().is_none() {
+            return;
+        }
+        let Some(settings) = self.settings.as_mut() else {
+            return;
+        };
+        settings.window = Some(size);
         self.save();
     }
 
