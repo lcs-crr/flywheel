@@ -1845,3 +1845,35 @@ fn a_cool_down_block_is_named_on_the_ride_screen_and_sends_its_target() {
         wait_for_label(ui, &window, "Target 45% (90 W)");
     });
 }
+
+#[test]
+fn an_active_then_a_recovery_block_is_named_on_the_ride_screen_and_sends_its_targets() {
+    run(|ui| {
+        let mut saved = workout(1, WORKOUT, &[]);
+        saved
+            .add_block(
+                Block::labelled_steady(Purpose::Active, 75, 300).expect("a valid active block"),
+            )
+            .expect("room for the active block");
+        saved
+            .add_block(
+                Block::labelled_steady(Purpose::Recovery, 55, 180).expect("a valid recovery block"),
+            )
+            .expect("room for the recovery block");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[150]);
+        wait_for_label(ui, &window, "Block 1 of 2 · Active");
+
+        advance(ui, &clock, secs(300));
+        wait_for_targets(ui, &backend, &[150, 110]);
+        wait_for_label(ui, &window, "Block 2 of 2 · Recovery");
+        wait_for_label(ui, &window, "Target 55% (110 W)");
+    });
+}

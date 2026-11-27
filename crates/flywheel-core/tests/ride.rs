@@ -25,6 +25,10 @@ fn cool_down(percent: u32, secs: u32) -> Block {
     Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
+fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+}
+
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
 }
@@ -1626,4 +1630,59 @@ fn a_nudge_after_the_ride_is_complete_records_nothing() {
     ride.nudge_down();
 
     assert_eq!(ride.intensity_history(), at_completion.as_slice());
+}
+
+#[test]
+fn riding_an_active_block_then_a_recovery_block_names_each_purpose_and_sends_its_watts() {
+    let mut ride = ride_of(&[
+        labelled(Purpose::Active, 75, 300),
+        labelled(Purpose::Recovery, 55, 180),
+    ]);
+    assert_eq!(ride.purpose(), None, "not riding yet");
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(ride.purpose(), Some(Purpose::Active));
+    assert_eq!(ride.target_percent(), Some(75));
+    assert_eq!(ride.target_watts(), Some(150));
+
+    assert_eq!(ride.advance(s(300)), vec![SetTargetWatts(110)]);
+    assert_eq!(ride.purpose(), Some(Purpose::Recovery));
+    assert_eq!(ride.target_percent(), Some(55));
+    assert_eq!(ride.target_watts(), Some(110));
+
+    assert_eq!(ride.advance(s(180)), vec![Stop]);
+    assert_eq!(ride.purpose(), None, "the ride is over");
+}
+
+#[test]
+fn an_active_block_is_scaled_by_the_ride_intensity_like_a_steady_block() {
+    let mut ride = ride_at_ftp(400, &[labelled(Purpose::Active, 75, 300)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(300)]);
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(315)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(300)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(285)]);
+    assert_eq!(
+        ride.target_percent(),
+        Some(75),
+        "the percent is the plan's, and the nudge is shown apart"
+    );
+}
+
+#[test]
+fn a_recovery_block_is_scaled_by_the_ride_intensity_like_a_steady_block() {
+    let mut ride = ride_at_ftp(400, &[labelled(Purpose::Recovery, 55, 180)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(220)]);
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(231)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(220)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(209)]);
+    assert_eq!(
+        ride.target_percent(),
+        Some(55),
+        "the percent is the plan's, and the nudge is shown apart"
+    );
 }

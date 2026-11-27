@@ -88,6 +88,10 @@ fn cool_down(percent: u32, secs: u32) -> Block {
     Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
+fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+}
+
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
 }
@@ -2023,6 +2027,359 @@ fn a_restart_reloads_a_saved_cool_down_with_its_label_and_target() {
                     .first()
                     .is_some_and(|row| row.text().as_str() == "05:00")),
             "the reopened composer does not show the saved cool-down as Cool-down at 45 percent for 5:00"
+        );
+    });
+}
+
+#[test]
+fn adding_an_active_block_shows_its_75_percent_target_and_five_minutes_and_is_labelled_active() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+        assert_eq!(
+            shown_label_count(window, "Active"),
+            0,
+            "a new workout already shows an active block"
+        );
+
+        click(
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || target_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "75")
+                && duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "05:00")),
+            "a new active block is not 75 percent for 5:00"
+        );
+        assert_eq!(
+            shown_label_count(window, "Active"),
+            1,
+            "the new block is not labelled Active"
+        );
+    });
+}
+
+#[test]
+fn adding_a_recovery_block_shows_its_55_percent_target_and_three_minutes_and_is_labelled_recovery()
+{
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+        assert_eq!(
+            shown_label_count(window, "Recovery"),
+            0,
+            "a new workout already shows a recovery block"
+        );
+
+        click(
+            &find_button(window, "Add recovery block")
+                .expect("the composer has an Add recovery block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 55, 180)],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || target_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "55")
+                && duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "03:00")),
+            "a new recovery block is not 55 percent for 3:00"
+        );
+        assert_eq!(
+            shown_label_count(window, "Recovery"),
+            1,
+            "the new block is not labelled Recovery"
+        );
+    });
+}
+
+#[test]
+fn an_active_block_can_be_edited_moved_duplicated_and_deleted_and_stays_active() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+
+        target_rows(window)[0].set_text("300");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 300, 300)],
+        );
+        duration_rows(window)[0].set_text("10:00");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 300, 600)],
+        );
+        duration_rows(window)[0].set_text("5:00");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 300, 300)],
+        );
+        target_rows(window)[0].set_text("75");
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 75, 300), steady(100, 300)],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block down")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), labelled(Purpose::Active, 75, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Active"),
+            1,
+            "the active block did not keep its label after it moved"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                steady(100, 300),
+                labelled(Purpose::Active, 75, 300),
+                labelled(Purpose::Active, 75, 300),
+            ],
+        );
+        assert_eq!(
+            shown_label_count(window, "Active"),
+            2,
+            "the duplicated active block is not labelled Active"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[2]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), labelled(Purpose::Active, 75, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Active"),
+            1,
+            "the deleted active block is still shown"
+        );
+    });
+}
+
+#[test]
+fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recovery() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add recovery block")
+                .expect("the composer has an Add recovery block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 55, 180)],
+        );
+
+        target_rows(window)[0].set_text("300");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 300, 180)],
+        );
+        duration_rows(window)[0].set_text("10:00");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 300, 600)],
+        );
+        duration_rows(window)[0].set_text("3:00");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 300, 180)],
+        );
+        target_rows(window)[0].set_text("55");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 55, 180)],
+        );
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Recovery, 55, 180), steady(100, 300)],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block down")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), labelled(Purpose::Recovery, 55, 180)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Recovery"),
+            1,
+            "the recovery block did not keep its label after it moved"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                steady(100, 300),
+                labelled(Purpose::Recovery, 55, 180),
+                labelled(Purpose::Recovery, 55, 180),
+            ],
+        );
+        assert_eq!(
+            shown_label_count(window, "Recovery"),
+            2,
+            "the duplicated recovery block is not labelled Recovery"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[2]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), labelled(Purpose::Recovery, 55, 180)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Recovery"),
+            1,
+            "the deleted recovery block is still shown"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_active_and_recovery_block_with_their_labels_and_targets() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+        click(
+            &find_button(window, "Add recovery block")
+                .expect("the composer has an Add recovery block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                labelled(Purpose::Active, 75, 300),
+                labelled(Purpose::Recovery, 55, 180),
+            ],
+        );
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("8:00"))),
+            "the library does not list the saved blocks' 8:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shown_label_count(relaunched, "Active")
+                == 1
+                && shown_label_count(relaunched, "Recovery") == 1
+                && target_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "75")
+                && target_rows(relaunched)
+                    .get(1)
+                    .is_some_and(|row| row.text().as_str() == "55")
+                && duration_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "05:00")
+                && duration_rows(relaunched)
+                    .get(1)
+                    .is_some_and(|row| row.text().as_str() == "03:00")),
+            "the reopened composer does not show the saved active block at 75 percent for 5:00 and the recovery block at 55 percent for 3:00, labelled Active and Recovery"
         );
     });
 }

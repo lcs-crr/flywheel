@@ -33,6 +33,16 @@ fn cool_down(percent: u32, secs: u32) -> Block {
     Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
+/// The two purposes that Add active block and Add recovery block make, with the target and duration each one starts at and the label the rider reads.
+const ACTIVE_AND_RECOVERY: [(Purpose, u32, u32, &str); 2] = [
+    (Purpose::Active, 75, 300, "Active"),
+    (Purpose::Recovery, 55, 180, "Recovery"),
+];
+
+fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+}
+
 fn workout(name: &str) -> Workout {
     Workout::with_id(id(), name).expect("a valid name")
 }
@@ -1364,4 +1374,86 @@ fn each_purpose_has_the_label_the_rider_reads() {
     assert_eq!(Purpose::Active.label(), "Active");
     assert_eq!(Purpose::Recovery.label(), "Recovery");
     assert_eq!(Purpose::CoolDown.label(), "Cool-down");
+}
+
+#[test]
+fn an_active_and_a_recovery_block_survive_a_json_round_trip_with_their_purposes() {
+    let mut workout = workout("Ride");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout
+        .add_block(labelled(Purpose::Active, 75, 300))
+        .expect("fits");
+    workout
+        .add_block(labelled(Purpose::Recovery, 55, 180))
+        .expect("fits");
+    let text = workout.to_json();
+    let value: serde_json::Value = serde_json::from_str(&text).expect("the JSON parses");
+    assert_eq!(value["blocks"][1]["purpose"], "active");
+    assert_eq!(value["blocks"][2]["purpose"], "recovery");
+    let loaded = Workout::from_json(&text).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+    assert_eq!(loaded.blocks[1].purpose(), Some(Purpose::Active));
+    assert_eq!(loaded.blocks[2].purpose(), Some(Purpose::Recovery));
+}
+
+#[test]
+fn an_active_and_a_recovery_block_keep_their_purpose_through_a_duration_change_a_target_change_and_a_duplicate()
+ {
+    for (purpose, percent, secs, name) in ACTIVE_AND_RECOVERY {
+        let mut workout = workout("Ride");
+        workout
+            .add_block(labelled(purpose, percent, secs))
+            .expect("fits");
+        workout.set_duration(0, 600).expect("fits");
+        assert_eq!(
+            workout.blocks,
+            vec![labelled(purpose, percent, 600)],
+            "{name}: the duration change lost the purpose or the target"
+        );
+        workout
+            .set_steady_target(0, 90)
+            .expect("a target of 90 is valid");
+        assert_eq!(
+            workout.blocks,
+            vec![labelled(purpose, 90, 600)],
+            "{name}: the target change lost the purpose"
+        );
+        workout.duplicate_block(0).expect("fits");
+        assert_eq!(
+            workout.blocks,
+            vec![labelled(purpose, 90, 600), labelled(purpose, 90, 600)],
+            "{name}: the duplicate lost the purpose"
+        );
+    }
+}
+
+#[test]
+fn an_active_and_a_recovery_target_accepts_up_to_three_hundred_percent_and_refuses_more() {
+    for (purpose, percent, secs, name) in ACTIVE_AND_RECOVERY {
+        assert_eq!(
+            Block::labelled_steady(purpose, 301, secs),
+            Err(LimitError::InvalidTarget),
+            "{name}: a target of 301 percent was accepted"
+        );
+        let mut workout = workout("Ride");
+        workout
+            .add_block(labelled(purpose, percent, secs))
+            .expect("fits");
+        assert_eq!(
+            workout.set_steady_target(0, 300),
+            Ok(()),
+            "{name}: a target of 300 percent was refused"
+        );
+        assert_eq!(workout.blocks, vec![labelled(purpose, 300, secs)]);
+        assert_eq!(
+            workout.set_steady_target(0, 301),
+            Err(LimitError::InvalidTarget),
+            "{name}: a target of 301 percent was accepted"
+        );
+        assert_eq!(
+            workout.blocks,
+            vec![labelled(purpose, 300, secs)],
+            "{name}: the refused target changed nothing"
+        );
+    }
 }

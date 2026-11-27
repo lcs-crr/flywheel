@@ -35,6 +35,16 @@ fn cool_down(percent: u32, secs: u32) -> Block {
     Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
+/// The two purposes that Add active block and Add recovery block make, with the target and duration each one starts at and the label the rider reads.
+const ACTIVE_AND_RECOVERY: [(Purpose, u32, u32, &str); 2] = [
+    (Purpose::Active, 75, 300, "active"),
+    (Purpose::Recovery, 55, 180, "recovery"),
+];
+
+fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+}
+
 fn intervals(
     repetitions: u32,
     work_percent: u32,
@@ -90,6 +100,23 @@ fn a_cool_down_has_the_profile_of_a_plain_steady_block_at_its_target() {
         cool.segments(),
         profile(&workout(&[steady(45, 300)])).segments()
     );
+}
+
+#[test]
+fn an_active_and_a_recovery_block_have_the_profile_of_a_plain_steady_block_at_its_target() {
+    for (purpose, percent, secs, name) in ACTIVE_AND_RECOVERY {
+        let labelled_profile = profile(&workout(&[labelled(purpose, percent, secs)]));
+        assert_eq!(
+            labelled_profile.segments(),
+            &[level(0, u64::from(secs), percent, percent)],
+            "{name}: the profile is not a level at its target for its duration"
+        );
+        assert_eq!(
+            labelled_profile.segments(),
+            profile(&workout(&[steady(percent, secs)])).segments(),
+            "{name}: the profile differs from a plain steady block"
+        );
+    }
 }
 
 #[test]
@@ -274,6 +301,18 @@ fn a_cool_down_is_named_by_its_purpose_in_the_summary() {
     assert_eq!(
         summary(&session, Some(ftp(200))),
         "Workout of 10:00 in 2 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: cool-down, 5:00 at 45% (90 W)."
+    );
+}
+
+#[test]
+fn an_active_and_a_recovery_block_are_named_by_their_purpose_in_the_summary() {
+    let session = workout(&[
+        labelled(Purpose::Active, 75, 300),
+        labelled(Purpose::Recovery, 55, 180),
+    ]);
+    assert_eq!(
+        summary(&session, Some(ftp(200))),
+        "Workout of 8:00 in 2 blocks. Block 1: active, 5:00 at 75% (150 W). Block 2: recovery, 3:00 at 55% (110 W)."
     );
 }
 

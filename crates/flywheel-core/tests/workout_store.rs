@@ -37,6 +37,18 @@ fn workout_with_cool_down(id: &str, name: &str) -> Workout {
     workout
 }
 
+fn workout_with_active_and_recovery(id: &str, name: &str) -> Workout {
+    let mut workout =
+        Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
+    workout
+        .add_block(Block::labelled_steady(Purpose::Active, 75, 300).expect("a valid block"))
+        .expect("the block fits");
+    workout
+        .add_block(Block::labelled_steady(Purpose::Recovery, 55, 180).expect("a valid block"))
+        .expect("the block fits");
+    workout
+}
+
 fn workout_with_intervals(id: &str, name: &str) -> Workout {
     let mut workout =
         Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
@@ -106,6 +118,28 @@ fn a_saved_cool_down_is_listed_again_with_its_purpose() {
     assert_eq!(
         loaded.workouts[0].blocks[0].purpose(),
         Some(Purpose::CoolDown)
+    );
+    assert!(loaded.skipped.is_empty());
+}
+
+#[test]
+fn a_saved_active_and_recovery_block_are_listed_again_in_order_with_their_purposes() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = WorkoutStore::new(dir.path().join("workouts"));
+    let saved = workout_with_active_and_recovery(FIRST, "Hard and easy");
+    store.save(&saved).expect("the workout is saved");
+
+    let loaded = store.load_all().expect("the folder is read");
+    assert_eq!(loaded.workouts, vec![saved]);
+    assert_eq!(
+        loaded.workouts[0].blocks[0].purpose(),
+        Some(Purpose::Active),
+        "the first block lost its Active purpose"
+    );
+    assert_eq!(
+        loaded.workouts[0].blocks[1].purpose(),
+        Some(Purpose::Recovery),
+        "the second block lost its Recovery purpose"
     );
     assert!(loaded.skipped.is_empty());
 }

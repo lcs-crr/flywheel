@@ -21,6 +21,14 @@ const NEW_BLOCK_SECS: u32 = 300;
 const NEW_COOL_DOWN_PERCENT: u32 = 45;
 /// The duration of the cool-down block that Add cool-down makes: five minutes.
 const NEW_COOL_DOWN_SECS: u32 = 300;
+/// The target of the active block that Add active block makes: 75 percent of the FTP.
+const NEW_ACTIVE_PERCENT: u32 = 75;
+/// The duration of the active block that Add active block makes: five minutes.
+const NEW_ACTIVE_SECS: u32 = 300;
+/// The target of the recovery block that Add recovery block makes: 55 percent of the FTP.
+const NEW_RECOVERY_PERCENT: u32 = 55;
+/// The duration of the recovery block that Add recovery block makes: three minutes.
+const NEW_RECOVERY_SECS: u32 = 180;
 /// The start target of a ramp block that Add ramp block makes: 50 percent of the FTP.
 const NEW_RAMP_START_PERCENT: u32 = 50;
 /// The end target of a ramp block that Add ramp block makes: 100 percent of the FTP.
@@ -69,6 +77,10 @@ pub enum ComposerInput {
     AddSteadyBlock,
     /// The rider pressed Add cool-down.
     AddCoolDownBlock,
+    /// The rider pressed Add active block.
+    AddActiveBlock,
+    /// The rider pressed Add recovery block.
+    AddRecoveryBlock,
     /// The rider pressed Add ramp block.
     AddRampBlock,
     /// The rider pressed Add intervals block.
@@ -647,6 +659,13 @@ impl SimpleComponent for Composer {
         let cool_down_sender = sender.clone();
         add_cool_down
             .connect_clicked(move |_| cool_down_sender.input(ComposerInput::AddCoolDownBlock));
+        let add_active = gtk::Button::with_label("Add active block");
+        let active_sender = sender.clone();
+        add_active.connect_clicked(move |_| active_sender.input(ComposerInput::AddActiveBlock));
+        let add_recovery = gtk::Button::with_label("Add recovery block");
+        let recovery_sender = sender.clone();
+        add_recovery
+            .connect_clicked(move |_| recovery_sender.input(ComposerInput::AddRecoveryBlock));
         let add_ramp = gtk::Button::with_label("Add ramp block");
         let ramp_sender = sender.clone();
         add_ramp.connect_clicked(move |_| ramp_sender.input(ComposerInput::AddRampBlock));
@@ -660,6 +679,8 @@ impl SimpleComponent for Composer {
             .connect_clicked(move |_| free_ride_sender.input(ComposerInput::AddFreeRideBlock));
         add_blocks.append(&add_steady);
         add_blocks.append(&add_cool_down);
+        add_blocks.append(&add_active);
+        add_blocks.append(&add_recovery);
         add_blocks.append(&add_ramp);
         add_blocks.append(&add_intervals);
         add_blocks.append(&add_free_ride);
@@ -835,6 +856,21 @@ impl SimpleComponent for Composer {
                     NEW_COOL_DOWN_SECS,
                 )
                 .expect("the new cool-down block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddActiveBlock => {
+                let block =
+                    Block::labelled_steady(Purpose::Active, NEW_ACTIVE_PERCENT, NEW_ACTIVE_SECS)
+                        .expect("the new active block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddRecoveryBlock => {
+                let block = Block::labelled_steady(
+                    Purpose::Recovery,
+                    NEW_RECOVERY_PERCENT,
+                    NEW_RECOVERY_SECS,
+                )
+                .expect("the new recovery block is within the limits");
                 self.add_block(block, &sender);
             }
             ComposerInput::AddRampBlock => {
