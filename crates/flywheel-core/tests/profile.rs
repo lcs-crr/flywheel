@@ -45,6 +45,14 @@ fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
     Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
 }
 
+fn warm_up(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::WarmUp, percent, secs).expect("a valid warm-up block")
+}
+
+fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
+}
+
 fn intervals(
     repetitions: u32,
     work_percent: u32,
@@ -90,6 +98,18 @@ fn a_steady_block_is_a_flat_level_for_its_duration() {
     let profile = profile(&workout(&[steady(90, 300)]));
     assert_eq!(profile.segments(), &[level(0, 300, 90, 90)]);
     assert_eq!(profile.total_secs(), 300);
+}
+
+#[test]
+fn a_steady_warm_up_is_a_flat_level_and_a_rising_one_a_slope_over_the_same_time() {
+    let steady_warm_up = profile(&workout(&[warm_up(45, 300)]));
+    assert_eq!(steady_warm_up.segments(), &[level(0, 300, 45, 45)]);
+
+    let rising_warm_up = profile(&workout(&[warm_up_ramp(45, 75, 300)]));
+    assert_eq!(rising_warm_up.segments(), &[level(0, 300, 45, 75)]);
+
+    assert_eq!(steady_warm_up.total_secs(), 300);
+    assert_eq!(rising_warm_up.total_secs(), steady_warm_up.total_secs());
 }
 
 #[test]

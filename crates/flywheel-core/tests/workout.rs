@@ -43,6 +43,14 @@ fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
     Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
 }
 
+fn warm_up(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::WarmUp, percent, secs).expect("a valid warm-up block")
+}
+
+fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
+}
+
 fn workout(name: &str) -> Workout {
     Workout::with_id(id(), name).expect("a valid name")
 }
@@ -1456,4 +1464,77 @@ fn an_active_and_a_recovery_target_accepts_up_to_three_hundred_percent_and_refus
             "{name}: the refused target changed nothing"
         );
     }
+}
+
+#[test]
+fn a_steady_warm_up_at_45_percent_can_rise_to_75_percent_over_the_same_time() {
+    let mut workout = workout("Ride");
+    workout.add_block(warm_up(45, 300)).expect("fits");
+    assert_eq!(workout.make_rising(0), Ok(()));
+    assert_eq!(workout.blocks, vec![warm_up_ramp(45, 75, 300)]);
+    assert_eq!(workout.total_secs(), 300, "the total length is unchanged");
+}
+
+#[test]
+fn a_warm_up_near_the_top_of_the_range_rises_no_further_than_300_percent() {
+    let mut workout = workout("Ride");
+    workout.add_block(warm_up(280, 300)).expect("fits");
+    assert_eq!(workout.make_rising(0), Ok(()));
+    assert_eq!(workout.blocks, vec![warm_up_ramp(280, 300, 300)]);
+}
+
+#[test]
+fn a_rising_warm_up_can_be_made_steady_at_its_start_target_over_the_same_time() {
+    let mut workout = workout("Ride");
+    workout.add_block(warm_up_ramp(50, 90, 420)).expect("fits");
+    assert_eq!(workout.make_steady(0), Ok(()));
+    assert_eq!(workout.blocks, vec![warm_up(50, 420)]);
+}
+
+#[test]
+fn making_a_warm_up_rise_or_steady_leaves_every_other_block_and_a_missing_index_alone() {
+    let mut workout = workout("Ride");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout.add_block(ramp(50, 100, 300)).expect("fits");
+    workout.add_block(cool_down(45, 300)).expect("fits");
+    workout.add_block(free_ride(120)).expect("fits");
+    workout
+        .add_block(Block::intervals(2, 120, 60, 50, 60).expect("a valid intervals block"))
+        .expect("fits");
+    let before = workout.blocks.clone();
+
+    for index in [0, 1, 2, 3, 4, 9] {
+        assert_eq!(workout.make_rising(index), Ok(()), "index {index}");
+        assert_eq!(workout.make_steady(index), Ok(()), "index {index}");
+    }
+    assert_eq!(
+        workout.blocks, before,
+        "a block that is not a warm-up changed"
+    );
+}
+
+#[test]
+fn a_warm_up_already_in_the_wanted_shape_is_left_alone() {
+    let mut workout = workout("Ride");
+    workout.add_block(warm_up(45, 300)).expect("fits");
+    workout.add_block(warm_up_ramp(50, 90, 300)).expect("fits");
+    let before = workout.blocks.clone();
+
+    assert_eq!(workout.make_steady(0), Ok(()));
+    assert_eq!(workout.make_rising(1), Ok(()));
+    assert_eq!(workout.blocks, before, "a warm-up in its own shape changed");
+}
+
+#[test]
+fn a_rising_warm_up_survives_a_json_round_trip_as_a_ramp_with_its_purpose() {
+    let mut workout = workout("Ride");
+    workout.add_block(warm_up(45, 300)).expect("fits");
+    workout.make_rising(0).expect("a warm-up can rise");
+    let text = workout.to_json();
+    let value: serde_json::Value = serde_json::from_str(&text).expect("the JSON parses");
+    assert_eq!(value["blocks"][0]["kind"], "ramp");
+    assert_eq!(value["blocks"][0]["purpose"], "warm_up");
+    let loaded = Workout::from_json(&text).expect("the written JSON is valid");
+    assert_eq!(loaded.blocks, vec![warm_up_ramp(45, 75, 300)]);
+    assert_eq!(loaded.blocks[0].purpose(), Some(Purpose::WarmUp));
 }

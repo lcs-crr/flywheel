@@ -4,15 +4,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::block::Block;
+use crate::block::{Block, Purpose};
 use crate::limits::{
-    LimitError, check_block_secs, check_end_percent, check_repetitions, check_rest_percent,
-    check_rest_secs, check_start_percent, check_target_percent, check_work_percent,
-    check_work_secs, check_workout_secs, checked_name,
+    LimitError, TARGET_PERCENT_MAX, check_block_secs, check_end_percent, check_repetitions,
+    check_rest_percent, check_rest_secs, check_start_percent, check_target_percent,
+    check_work_percent, check_work_secs, check_workout_secs, checked_name,
 };
 
 /// The file format version this release writes, and the newest it reads.
 const FORMAT_VERSION: u32 = 1;
+
+/// How many percent a steady warm-up rises when it is made to rise, before the end is capped at the top of the range.
+const WARM_UP_RISE_PERCENT: u32 = 30;
 
 /// A workout: a name, a description and an ordered list of blocks. Its id is also the stem of its file name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,6 +138,43 @@ impl Workout {
         if index < self.blocks.len() {
             self.blocks.remove(index);
         }
+    }
+
+    /// Makes the steady warm-up at `index` rise: it becomes a warm-up ramp that starts at its target and ends 30 percent higher. Its duration and purpose stay, and the total length of the workout is unchanged. A block that is not a steady warm-up is left alone, and so is a missing one.
+    pub fn make_rising(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(&Block::Steady {
+            target_percent,
+            duration_secs,
+            purpose: Some(Purpose::WarmUp),
+        }) = self.blocks.get(index)
+        else {
+            return Ok(());
+        };
+        let end_percent = (target_percent + WARM_UP_RISE_PERCENT).min(TARGET_PERCENT_MAX);
+        let block =
+            Block::labelled_ramp(Purpose::WarmUp, target_percent, end_percent, duration_secs)?;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = block;
+        }
+        Ok(())
+    }
+
+    /// Makes the warm-up ramp at `index` steady: it becomes a steady warm-up at its start target, with the same duration and purpose. The total length of the workout is unchanged. A block that is not a warm-up ramp is left alone, and so is a missing one.
+    pub fn make_steady(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(&Block::Ramp {
+            start_percent,
+            duration_secs,
+            purpose: Some(Purpose::WarmUp),
+            ..
+        }) = self.blocks.get(index)
+        else {
+            return Ok(());
+        };
+        let block = Block::labelled_steady(Purpose::WarmUp, start_percent, duration_secs)?;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = block;
+        }
+        Ok(())
     }
 
     /// Sets the target of the steady block at `index`, keeping its duration. A target outside 1 to 300 percent is refused. A ramp or free-ride block at `index` is left alone.

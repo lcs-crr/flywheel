@@ -49,6 +49,13 @@ fn workout_with_active_and_recovery(id: &str, name: &str) -> Workout {
     workout
 }
 
+fn workout_with_warm_up(id: &str, name: &str, block: Block) -> Workout {
+    let mut workout =
+        Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
+    workout.add_block(block).expect("the block fits");
+    workout
+}
+
 fn workout_with_intervals(id: &str, name: &str) -> Workout {
     let mut workout =
         Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
@@ -140,6 +147,36 @@ fn a_saved_active_and_recovery_block_are_listed_again_in_order_with_their_purpos
         loaded.workouts[0].blocks[1].purpose(),
         Some(Purpose::Recovery),
         "the second block lost its Recovery purpose"
+    );
+    assert!(loaded.skipped.is_empty());
+}
+
+#[test]
+fn a_saved_steady_and_rising_warm_up_are_listed_again_with_their_purpose_and_shape() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = WorkoutStore::new(dir.path().join("workouts"));
+    let steady = workout_with_warm_up(
+        FIRST,
+        "Steady warm-up",
+        Block::labelled_steady(Purpose::WarmUp, 45, 300).expect("a valid block"),
+    );
+    let rising = workout_with_warm_up(
+        SECOND,
+        "Rising warm-up",
+        Block::labelled_ramp(Purpose::WarmUp, 45, 75, 300).expect("a valid block"),
+    );
+    store.save(&steady).expect("the workout is saved");
+    store.save(&rising).expect("the workout is saved");
+
+    let loaded = store.load_all().expect("the folder is read");
+    assert_eq!(loaded.workouts, vec![rising, steady]);
+    assert_eq!(
+        loaded.workouts[0].blocks[0].purpose(),
+        Some(Purpose::WarmUp)
+    );
+    assert_eq!(
+        loaded.workouts[1].blocks[0].purpose(),
+        Some(Purpose::WarmUp)
     );
     assert!(loaded.skipped.is_empty());
 }

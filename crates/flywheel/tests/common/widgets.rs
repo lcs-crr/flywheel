@@ -77,6 +77,15 @@ pub fn find_entry_rows(root: &impl IsA<gtk::Widget>, title: &str) -> Vec<adw::En
         .collect()
 }
 
+/// Every combo row under `root` that is shown and titled `title`, in tree order.
+pub fn find_combo_rows(root: &impl IsA<gtk::Widget>, title: &str) -> Vec<adw::ComboRow> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::ComboRow>().ok())
+        .filter(|row| row.is_mapped() && row.title().as_str() == title)
+        .collect()
+}
+
 /// The first action row under `root` that is shown and titled `title`.
 pub fn find_action_row(root: &impl IsA<gtk::Widget>, title: &str) -> Option<adw::ActionRow> {
     descendants(root)

@@ -13,8 +13,8 @@ use common::app::{
 };
 use common::ui::{Ui, run};
 use common::widgets::{
-    click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_entry_rows,
-    find_label,
+    click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_combo_rows,
+    find_entry_rows, find_label,
 };
 use flywheel_core::{Block, Purpose};
 use relm4::ComponentController;
@@ -65,6 +65,23 @@ fn duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
     find_entry_rows(window, "Duration")
 }
 
+/// The Target shape rows the composer shows, one per warm-up block.
+fn shape_rows(window: &adw::ApplicationWindow) -> Vec<adw::ComboRow> {
+    find_combo_rows(window, "Target shape")
+}
+
+/// The entries of a Target shape row, in the order the row lists them.
+fn shape_names(row: &adw::ComboRow) -> Vec<String> {
+    let Some(model) = row.model() else {
+        return Vec::new();
+    };
+    (0..model.n_items())
+        .filter_map(|index| model.item(index))
+        .filter_map(|item| item.downcast::<gtk::StringObject>().ok())
+        .map(|item| item.string().to_string())
+        .collect()
+}
+
 fn start_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
     find_entry_rows(window, "Start target")
 }
@@ -90,6 +107,14 @@ fn cool_down(percent: u32, secs: u32) -> Block {
 
 fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
     Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+}
+
+fn warm_up(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::WarmUp, percent, secs).expect("a valid warm-up block")
+}
+
+fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
 }
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
@@ -2380,6 +2405,262 @@ fn a_restart_reloads_a_saved_active_and_recovery_block_with_their_labels_and_tar
                     .get(1)
                     .is_some_and(|row| row.text().as_str() == "03:00")),
             "the reopened composer does not show the saved active block at 75 percent for 5:00 and the recovery block at 55 percent for 3:00, labelled Active and Recovery"
+        );
+    });
+}
+
+#[test]
+fn adding_a_warm_up_shows_its_45_percent_target_and_five_minutes_and_is_labelled_warm_up() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            0,
+            "a new workout already shows a warm-up"
+        );
+
+        click(&find_button(window, "Add warm-up").expect("the composer has an Add warm-up button"));
+        wait_for_block_list(ui, window, &workouts, &[warm_up(45, 300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || target_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "45")
+                && duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "05:00")),
+            "a new warm-up is not 45 percent for 5:00"
+        );
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            1,
+            "the new block is not described Warm-up"
+        );
+    });
+}
+
+#[test]
+fn a_warm_up_shows_a_target_shape_row_that_starts_steady_and_choosing_rising_makes_it_a_ramp() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add warm-up").expect("the composer has an Add warm-up button"));
+        wait_for_block_list(ui, window, &workouts, &[warm_up(45, 300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 1),
+            "the warm-up shows no Target shape row"
+        );
+        let row = shape_rows(window).remove(0);
+        assert_eq!(shape_names(&row), vec!["Steady", "Rising"]);
+        assert_eq!(row.selected(), 0, "a steady warm-up does not select Steady");
+
+        row.set_selected(1);
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(45, 75, 300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || {
+                start_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "45")
+                    && end_rows(window)
+                        .first()
+                        .is_some_and(|row| row.text().as_str() == "75")
+                    && target_rows(window).is_empty()
+                    && duration_rows(window)
+                        .first()
+                        .is_some_and(|row| row.text().as_str() == "05:00")
+                    && shape_rows(window)
+                        .first()
+                        .is_some_and(|row| row.selected() == 1)
+            }),
+            "a rising warm-up does not show Start target 45, End target 75 and Duration 05:00 with Rising selected"
+        );
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            1,
+            "the rising warm-up is not described Warm-up"
+        );
+    });
+}
+
+#[test]
+fn editing_a_rising_warm_up_changes_its_start_end_and_duration_and_choosing_steady_keeps_the_start()
+{
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add warm-up").expect("the composer has an Add warm-up button"));
+        wait_for_block_list(ui, window, &workouts, &[warm_up(45, 300)]);
+        shape_rows(window)[0].set_selected(1);
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(45, 75, 300)]);
+
+        first_row(start_rows(window), "Start target").set_text("50");
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(50, 75, 300)]);
+        first_row(end_rows(window), "End target").set_text("90");
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(50, 90, 300)]);
+        first_row(duration_rows(window), "Duration").set_text("10:00");
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(50, 90, 600)]);
+
+        shape_rows(window)[0].set_selected(0);
+        wait_for_block_list(ui, window, &workouts, &[warm_up(50, 600)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || target_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "50")
+                && start_rows(window).is_empty()
+                && duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "10:00")),
+            "choosing Steady does not show Target 50 for 10:00"
+        );
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            1,
+            "the steady warm-up is not described Warm-up"
+        );
+    });
+}
+
+#[test]
+fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_up() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add warm-up").expect("the composer has an Add warm-up button"));
+        wait_for_block_list(ui, window, &workouts, &[warm_up(45, 300)]);
+        shape_rows(window)[0].set_selected(1);
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(45, 75, 300)]);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[warm_up_ramp(45, 75, 300), steady(100, 300)],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block down")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), warm_up_ramp(45, 75, 300)],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 1
+                && shape_rows(window)
+                    .first()
+                    .is_some_and(|row| row.selected() == 1)),
+            "the moved warm-up does not keep its Rising shape"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                steady(100, 300),
+                warm_up_ramp(45, 75, 300),
+                warm_up_ramp(45, 75, 300),
+            ],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 2
+                && shape_rows(window).iter().all(|row| row.selected() == 1)),
+            "the duplicated warm-up is not a rising warm-up"
+        );
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            2,
+            "the duplicated warm-up is not described Warm-up"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[2]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), warm_up_ramp(45, 75, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Warm-up"),
+            1,
+            "the deleted warm-up is still shown"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_rising_warm_up_as_a_rising_warm_up() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add warm-up").expect("the composer has an Add warm-up button"));
+        wait_for_block_list(ui, window, &workouts, &[warm_up(45, 300)]);
+        shape_rows(window)[0].set_selected(1);
+        wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(45, 75, 300)]);
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("5:00"))),
+            "the library does not list the saved warm-up's 5:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shown_label_count(relaunched, "Warm-up")
+                == 1
+                && shape_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.selected() == 1)
+                && start_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "45")
+                && end_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "75")),
+            "the reopened composer does not show the saved warm-up as a Rising warm-up from 45 to 75 percent"
         );
     });
 }

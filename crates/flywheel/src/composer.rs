@@ -29,6 +29,10 @@ const NEW_ACTIVE_SECS: u32 = 300;
 const NEW_RECOVERY_PERCENT: u32 = 55;
 /// The duration of the recovery block that Add recovery block makes: three minutes.
 const NEW_RECOVERY_SECS: u32 = 180;
+/// The target of the warm-up block that Add warm-up makes: 45 percent of the FTP.
+const NEW_WARM_UP_PERCENT: u32 = 45;
+/// The duration of the warm-up block that Add warm-up makes: five minutes.
+const NEW_WARM_UP_SECS: u32 = 300;
 /// The start target of a ramp block that Add ramp block makes: 50 percent of the FTP.
 const NEW_RAMP_START_PERCENT: u32 = 50;
 /// The end target of a ramp block that Add ramp block makes: 100 percent of the FTP.
@@ -47,6 +51,12 @@ const NEW_INTERVALS_REST_PERCENT: u32 = 50;
 const NEW_INTERVALS_REST_SECS: u32 = 180;
 /// The duration of a free-ride block that Add free-ride block makes: ten minutes.
 const NEW_FREE_RIDE_SECS: u32 = 600;
+/// The entries of the Target shape row of a warm-up, in the order the row lists them: a steady target, then a target that rises.
+const WARM_UP_SHAPES: [&str; 2] = ["Steady", "Rising"];
+/// The position of Steady in `WARM_UP_SHAPES`.
+const STEADY_SHAPE: u32 = 0;
+/// The position of Rising in `WARM_UP_SHAPES`.
+const RISING_SHAPE: u32 = 1;
 
 /// What the composer starts from.
 pub struct ComposerInit {
@@ -81,6 +91,10 @@ pub enum ComposerInput {
     AddActiveBlock,
     /// The rider pressed Add recovery block.
     AddRecoveryBlock,
+    /// The rider pressed Add warm-up.
+    AddWarmUpBlock,
+    /// The rider chose the target shape of the warm-up at `index`: a target that rises when `rising` is set, a steady one otherwise.
+    WarmUpShapeChosen { index: usize, rising: bool },
     /// The rider pressed Add ramp block.
     AddRampBlock,
     /// The rider pressed Add intervals block.
@@ -258,6 +272,29 @@ fn target_field(
     }
 }
 
+/// Adds the Target shape row of the warm-up at `index` to `group`, selecting Rising when `rising` is set. Choosing an entry sends `WarmUpShapeChosen`. The entry is selected before its change signal is connected, so building the row sends nothing.
+fn shape_row(
+    group: &adw::PreferencesGroup,
+    index: usize,
+    rising: bool,
+    sender: &ComponentSender<Composer>,
+) {
+    let shapes = gtk::StringList::new(&WARM_UP_SHAPES);
+    let row = adw::ComboRow::builder()
+        .title("Target shape")
+        .model(&shapes)
+        .build();
+    row.set_selected(if rising { RISING_SHAPE } else { STEADY_SHAPE });
+    let choices = sender.clone();
+    row.connect_selected_notify(move |row| {
+        choices.input(ComposerInput::WarmUpShapeChosen {
+            index,
+            rising: row.selected() == RISING_SHAPE,
+        });
+    });
+    group.add(&row);
+}
+
 /// Adds the entry row of one duration to `group`, showing `secs` in mm:ss, and returns the message under it.
 fn duration_field(
     group: &adw::PreferencesGroup,
@@ -280,6 +317,9 @@ fn block_widgets(
 ) -> (gtk::Box, BlockRows) {
     let group = adw::PreferencesGroup::new();
     group.set_title(&format!("Block {}", index + 1));
+    if block.purpose() == Some(Purpose::WarmUp) {
+        shape_row(&group, index, matches!(block, Block::Ramp { .. }), sender);
+    }
     let (targets, duration_message, intervals) = match block {
         Block::Steady {
             target_percent,
@@ -666,6 +706,9 @@ impl SimpleComponent for Composer {
         let recovery_sender = sender.clone();
         add_recovery
             .connect_clicked(move |_| recovery_sender.input(ComposerInput::AddRecoveryBlock));
+        let add_warm_up = gtk::Button::with_label("Add warm-up");
+        let warm_up_sender = sender.clone();
+        add_warm_up.connect_clicked(move |_| warm_up_sender.input(ComposerInput::AddWarmUpBlock));
         let add_ramp = gtk::Button::with_label("Add ramp block");
         let ramp_sender = sender.clone();
         add_ramp.connect_clicked(move |_| ramp_sender.input(ComposerInput::AddRampBlock));
@@ -679,6 +722,7 @@ impl SimpleComponent for Composer {
             .connect_clicked(move |_| free_ride_sender.input(ComposerInput::AddFreeRideBlock));
         add_blocks.append(&add_steady);
         add_blocks.append(&add_cool_down);
+        add_blocks.append(&add_warm_up);
         add_blocks.append(&add_active);
         add_blocks.append(&add_recovery);
         add_blocks.append(&add_ramp);
@@ -872,6 +916,23 @@ impl SimpleComponent for Composer {
                 )
                 .expect("the new recovery block is within the limits");
                 self.add_block(block, &sender);
+            }
+            ComposerInput::AddWarmUpBlock => {
+                let block =
+                    Block::labelled_steady(Purpose::WarmUp, NEW_WARM_UP_PERCENT, NEW_WARM_UP_SECS)
+                        .expect("the new warm-up block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::WarmUpShapeChosen { index, rising } => {
+                let result = if rising {
+                    self.workout.make_rising(index)
+                } else {
+                    self.workout.make_steady(index)
+                };
+                match result {
+                    Ok(()) => self.blocks_changed(&sender),
+                    Err(error) => show(&self.blocks_message, &error.to_string()),
+                }
             }
             ComposerInput::AddRampBlock => {
                 let block =

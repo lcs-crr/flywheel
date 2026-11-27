@@ -1877,3 +1877,41 @@ fn an_active_then_a_recovery_block_is_named_on_the_ride_screen_and_sends_its_tar
         wait_for_label(ui, &window, "Target 55% (110 W)");
     });
 }
+
+#[test]
+fn a_rising_warm_up_is_named_on_the_ride_screen_and_sends_targets_that_climb_from_45_to_75_percent()
+{
+    run(|ui| {
+        let mut saved = workout(1, WORKOUT, &[]);
+        saved
+            .add_block(
+                Block::labelled_ramp(Purpose::WarmUp, 45, 75, 4).expect("a valid warm-up ramp"),
+            )
+            .expect("room for the warm-up");
+        saved
+            .add_block(Block::steady(50, 60).expect("a valid steady block"))
+            .expect("room for the steady block");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[90]);
+        wait_for_label(ui, &window, "Block 1 of 2 · Warm-up");
+        wait_for_label(ui, &window, "Target 45% (90 W)");
+
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[90, 105]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[90, 105, 120]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[90, 105, 120, 135]);
+        // The last second of the warm-up sends its end level, and the steady block that follows sends its own target in the same tick.
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[90, 105, 120, 135, 150, 100]);
+        wait_for_label(ui, &window, "Block 2 of 2");
+    });
+}

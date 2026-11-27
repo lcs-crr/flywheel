@@ -29,6 +29,10 @@ fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
     Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
 }
 
+fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
+    Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
+}
+
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
 }
@@ -1128,6 +1132,58 @@ fn riding_a_cool_down_names_its_purpose_and_sends_its_target_in_watts() {
 
     assert_eq!(ride.advance(s(300)), vec![Stop]);
     assert_eq!(ride.purpose(), None, "the ride is over");
+}
+
+#[test]
+fn riding_a_rising_warm_up_names_its_purpose_and_sends_a_target_that_grows_from_45_to_75_percent() {
+    let mut ride = ride_of(&[warm_up_ramp(45, 75, 300)]);
+    assert_eq!(ride.purpose(), None, "not riding yet");
+
+    ride.start();
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![SetTargetWatts(90)],
+        "the start level, 45 percent of 200 W"
+    );
+    assert_eq!(ride.purpose(), Some(Purpose::WarmUp));
+
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![
+            SetTargetWatts(90),
+            SetTargetWatts(90),
+            SetTargetWatts(91),
+            SetTargetWatts(91),
+            SetTargetWatts(91),
+        ],
+        "one target a second: 90.2, 90.4, 90.6, 90.8 and 91 W, rounded half up"
+    );
+    let halfway = ride.advance(s(145));
+    assert_eq!(halfway.len(), 145, "one target a second");
+    assert_eq!(
+        halfway.last(),
+        Some(&SetTargetWatts(120)),
+        "150 seconds in, 60 percent is 120 W"
+    );
+
+    let end = ride.advance(s(150));
+    assert_eq!(
+        &end[end.len() - 2..],
+        &[SetTargetWatts(150), Stop],
+        "the end level, 75 percent is 150 W, then the stop"
+    );
+    assert_eq!(ride.purpose(), None, "the ride is over");
+}
+
+#[test]
+fn a_rising_warm_up_is_scaled_by_the_ride_intensity_like_a_ramp() {
+    let mut ride = ride_of(&[warm_up_ramp(45, 75, 300)]);
+    ride.start();
+    assert_eq!(ride.advance(s(155)).last(), Some(&SetTargetWatts(120)));
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(126)]);
+    assert_eq!(ride.nudge_percent(), 105);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(120)]);
 }
 
 #[test]
