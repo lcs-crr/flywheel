@@ -221,3 +221,93 @@ fn a_newer_settings_file_is_left_untouched_when_the_window_closes() {
         );
     });
 }
+
+#[test]
+fn a_maximized_window_reopens_maximized_and_restores_to_its_last_size() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()),
+            "the main window is not mapped"
+        );
+
+        window.set_default_size(RESIZED.0, RESIZED.1);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.default_size() == RESIZED),
+            "the resized window does not keep its new default size"
+        );
+
+        window.maximize();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.is_maximized()),
+            "the window does not become maximized"
+        );
+        ui.pump_for(Duration::from_millis(300));
+        // The size that the settings remember is the default size, so it has to stay at the unmaximized size while the window is maximized.
+        assert_eq!(
+            window.default_size(),
+            RESIZED,
+            "the default size changes while the window is maximized"
+        );
+
+        window.close();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !window.is_mapped()),
+            "the window does not close"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || {
+                read_settings(&folder)
+                    == Some(json!({
+                        "version": 1,
+                        "ftp": 200,
+                        "window": {"width": RESIZED.0, "height": RESIZED.1, "maximized": true},
+                    }))
+            }),
+            "the settings file does not hold the maximized window after the window closed"
+        );
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || relaunched.is_mapped()
+                && relaunched.is_maximized()),
+            "the relaunched window does not open maximized"
+        );
+        assert_eq!(
+            relaunched.default_size(),
+            RESIZED,
+            "the relaunched maximized window does not remember its unmaximized size"
+        );
+
+        // The maximized window really fills the monitor, so restoring it below changes its actual size and not only a stored number.
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || (relaunched.width(), relaunched.height())
+                != RESIZED),
+            "the relaunched maximized window is still the size of its saved unmaximized size"
+        );
+
+        relaunched.unmaximize();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !relaunched.is_maximized()),
+            "the relaunched window does not restore from maximized"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || (relaunched.width(), relaunched.height())
+                == RESIZED),
+            "restoring the relaunched window does not give its last unmaximized size, but {:?}",
+            (relaunched.width(), relaunched.height())
+        );
+        assert_ne!(
+            (relaunched.width(), relaunched.height()),
+            DEFAULT,
+            "restoring the relaunched window gives the 1000 by 700 default"
+        );
+    });
+}

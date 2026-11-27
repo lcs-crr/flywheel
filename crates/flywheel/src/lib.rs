@@ -148,12 +148,16 @@ impl SimpleComponent for MainWindow {
             }
         };
 
-        // The window opens at the size it had when it last closed, when that size is valid, and at the default size otherwise.
+        // The window opens at the size it had when it last closed, when that size is valid, and at the default size otherwise. It opens maximized when it was maximized when it last closed.
         let (width, height) = settings
             .as_ref()
             .and_then(|settings| settings.window)
             .and_then(|window| window.size())
             .unwrap_or((DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT));
+        let maximized = settings
+            .as_ref()
+            .and_then(|settings| settings.window)
+            .is_some_and(|window| window.maximized);
 
         let remembered = settings
             .as_ref()
@@ -198,6 +202,9 @@ impl SimpleComponent for MainWindow {
         };
         let widgets = view_output!();
         window.set_content(Some(model.workspace.widget()));
+        if maximized {
+            window.maximize();
+        }
 
         let close_sender = sender.clone();
         let closed = model.closed.clone();
@@ -324,10 +331,13 @@ impl MainWindow {
         self.save();
     }
 
-    /// Remembers the size of the main window, which the next launch opens at, and writes the settings. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open.
+    /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open.
     fn remember_window_size(&mut self) {
         let (width, height) = self.window.default_size();
-        let size = RememberedWindow::new(width, height);
+        let size = RememberedWindow {
+            maximized: self.window.is_maximized(),
+            ..RememberedWindow::new(width, height)
+        };
         if size.size().is_none() {
             return;
         }

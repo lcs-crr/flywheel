@@ -301,3 +301,103 @@ fn a_window_with_a_zero_or_negative_size_loads_but_is_refused() {
     let window = settings.window.expect("the window is there");
     assert_eq!(window.size(), None);
 }
+
+#[test]
+fn a_window_saved_before_the_maximized_state_loads_as_not_maximized() {
+    let text = r#"{ "version": 1, "ftp": 240, "window": { "width": 1000, "height": 700 } }"#;
+    let settings = Settings::from_json(text).expect("the file loads");
+    let window = settings.window.expect("the window is there");
+    assert_eq!(window.size(), Some((1000, 700)));
+    assert!(
+        !window.maximized,
+        "a window saved without a maximized key loaded as maximized"
+    );
+}
+
+#[test]
+fn a_maximized_window_survives_a_json_round_trip() {
+    let mut settings = Settings::new(ftp(250));
+    settings.window = Some(RememberedWindow {
+        maximized: true,
+        ..RememberedWindow::new(1000, 700)
+    });
+
+    let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
+
+    assert_eq!(loaded, settings);
+}
+
+#[test]
+fn a_maximized_window_is_saved_beside_the_ftp() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = store_in(&dir);
+    let mut settings = Settings::new(ftp(230));
+    settings.window = Some(RememberedWindow {
+        maximized: true,
+        ..RememberedWindow::new(1000, 700)
+    });
+
+    store.save(&settings).expect("the settings are saved");
+
+    let LoadOutcome::Valid(loaded) = store.load() else {
+        panic!("the saved settings do not load");
+    };
+    assert_eq!(loaded.ftp, ftp(230));
+    assert_eq!(
+        loaded.window,
+        Some(RememberedWindow {
+            maximized: true,
+            ..RememberedWindow::new(1000, 700)
+        })
+    );
+}
+
+#[test]
+fn a_window_that_is_not_maximized_is_written_without_a_maximized_key() {
+    let mut settings = Settings::new(ftp(250));
+    settings.window = Some(RememberedWindow::new(1000, 700));
+
+    let value: serde_json::Value =
+        serde_json::from_str(&settings.to_json()).expect("the JSON parses");
+
+    assert_eq!(
+        value["window"],
+        serde_json::json!({ "width": 1000, "height": 700 }),
+        "the window is not written as it was before the maximized state"
+    );
+}
+
+#[test]
+fn a_maximized_window_is_written_with_a_maximized_key() {
+    let mut settings = Settings::new(ftp(250));
+    settings.window = Some(RememberedWindow {
+        maximized: true,
+        ..RememberedWindow::new(1000, 700)
+    });
+
+    let value: serde_json::Value =
+        serde_json::from_str(&settings.to_json()).expect("the JSON parses");
+
+    assert_eq!(
+        value["window"],
+        serde_json::json!({ "width": 1000, "height": 700, "maximized": true })
+    );
+}
+
+#[test]
+fn a_maximized_window_with_a_zero_size_loads_as_maximized_with_no_size() {
+    let dir = TempDir::new().expect("a temporary folder");
+    fs::write(
+        dir.path().join("settings.json"),
+        r#"{ "version": 1, "ftp": 200, "window": { "width": 0, "height": 0, "maximized": true } }"#,
+    )
+    .expect("the file is written");
+
+    let LoadOutcome::Valid(settings) = store_in(&dir).load() else {
+        panic!("settings with a maximized window of zero size do not load");
+    };
+    assert_eq!(settings.ftp, ftp(200));
+    let window = settings.window.expect("the window is there");
+    assert!(window.maximized);
+    assert_eq!(window.size(), None);
+}

@@ -13,16 +13,24 @@ pub struct Settings {
     /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trainer: Option<RememberedTrainer>,
-    /// The main window's size from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written.
+    /// The main window's size, and whether it was maximized, from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<RememberedWindow>,
 }
 
-/// The size the main window had when it was last closed, in logical pixels. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.
+/// The size the main window had when it was last closed, in logical pixels, and whether it was maximized then. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RememberedWindow {
     pub width: i32,
     pub height: i32,
+    /// Whether the window was maximized when it was last closed. The size is the size it had while it was not maximized, so that restoring the window after a relaunch gives that size back. A window that is not maximized is written without this key, and a file from before this key existed loads as not maximized.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub maximized: bool,
+}
+
+/// Whether a flag is off, which is the value that a file leaves out of its JSON.
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl RememberedWindow {
@@ -30,9 +38,13 @@ impl RememberedWindow {
     pub const MIN_WIDTH: i32 = 400;
     pub const MIN_HEIGHT: i32 = 300;
 
-    /// A window size of the given width and height in logical pixels, not yet checked. [`RememberedWindow::size`] is what decides whether it is a real size.
+    /// A window size of the given width and height in logical pixels, not yet checked, for a window that is not maximized. [`RememberedWindow::size`] is what decides whether it is a real size.
     pub fn new(width: i32, height: i32) -> Self {
-        Self { width, height }
+        Self {
+            width,
+            height,
+            maximized: false,
+        }
     }
 
     /// The saved size as (width, height), or None when either side is smaller than the minimum (which covers zero and negative), so the window opens at its default size instead. A size of exactly 400 × 300 is valid.
