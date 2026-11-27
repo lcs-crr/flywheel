@@ -13,9 +13,24 @@ pub struct Settings {
     /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trainer: Option<RememberedTrainer>,
-    /// The main window's size, and whether it was maximized, from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The main window's size, and whether it was maximized, from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written. A value that is not a window, such as a width that does not fit in 32 bits or a missing height, reads as none, so a size that cannot be read never costs the rider the rest of their settings.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "window_or_none"
+    )]
     pub window: Option<RememberedWindow>,
+}
+
+/// Reads the `window` field, and gives None for a value that is not a window.
+fn window_or_none<'de, D>(deserializer: D) -> Result<Option<RememberedWindow>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value::<Option<RememberedWindow>>(value)
+        .ok()
+        .flatten())
 }
 
 /// The size the main window had when it was last closed, in logical pixels, and whether it was maximized then. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.

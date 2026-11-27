@@ -303,6 +303,35 @@ fn a_window_with_a_zero_or_negative_size_loads_but_is_refused() {
 }
 
 #[test]
+fn a_window_that_cannot_be_read_costs_the_rider_nothing_but_the_size() {
+    // Each of these is a `window` value that is not a pair of whole numbers that fit in 32 bits: a width past that range, a missing side, a fractional size, a size that is text, and a value that is not an object.
+    for window in [
+        r#"{ "width": 3000000000, "height": 700 }"#,
+        r#"{ "height": 700 }"#,
+        r#"{ "width": 1000.5, "height": 700 }"#,
+        r#"{ "width": "wide", "height": 700 }"#,
+        r#""wide""#,
+    ] {
+        let dir = TempDir::new().expect("a temporary folder");
+        let text = format!(
+            r#"{{ "version": 1, "ftp": 240, "trainer": {{ "id": "fake-trainer-1", "name": "Test Trainer A" }}, "window": {window} }}"#
+        );
+        fs::write(dir.path().join("settings.json"), text).expect("the file is written");
+
+        let LoadOutcome::Valid(settings) = store_in(&dir).load() else {
+            panic!("settings with the window {window} do not load");
+        };
+        assert_eq!(settings.ftp, ftp(240), "the FTP is lost for {window}");
+        assert_eq!(
+            settings.trainer,
+            Some(remembered()),
+            "the remembered trainer is lost for {window}"
+        );
+        assert_eq!(settings.window, None, "the window {window} is not dropped");
+    }
+}
+
+#[test]
 fn a_window_saved_before_the_maximized_state_loads_as_not_maximized() {
     let text = r#"{ "version": 1, "ftp": 240, "window": { "width": 1000, "height": 700 } }"#;
     let settings = Settings::from_json(text).expect("the file loads");
