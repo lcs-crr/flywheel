@@ -65,6 +65,7 @@ impl CommandQueue {
             while let Some(item) = receiver.recv().await {
                 match item {
                     Item::Command(command) => {
+                        log::info!("sending {command:?} to the trainer");
                         if let Err(error) = send_command(trainer.as_ref(), command).await {
                             log::warn!("the trainer did not take {command:?}: {error}");
                         }

@@ -265,6 +265,11 @@ impl SimpleComponent for TrainerStatus {
                 }
                 match result {
                     Ok(link) => {
+                        if retry {
+                            log::info!("the trainer reconnected");
+                        } else {
+                            log::info!("the trainer connected");
+                        }
                         if remember {
                             let _ = sender.output(TrainerStatusOutput::Remember(Some(
                                 RememberedTrainer {
@@ -281,6 +286,11 @@ impl SimpleComponent for TrainerStatus {
                         let _ = sender.output(TrainerStatusOutput::Connected(connected));
                     }
                     Err(error) => {
+                        if retry {
+                            log::warn!("could not reconnect to the trainer: {error}");
+                        } else {
+                            log::warn!("could not connect to the trainer: {error}");
+                        }
                         self.status = Status::Disconnected;
                         if retry {
                             let _ = sender.output(TrainerStatusOutput::ReconnectFailed);
@@ -420,6 +430,11 @@ impl TrainerStatus {
 
     /// Starts a connection to `device`. Picking a trainer stops the scan first, and clears the last error. `retry` marks a reconnect that a ride asked for.
     fn connect(&mut self, device: DiscoveredTrainer, remember: bool, retry: bool) {
+        if retry {
+            log::info!("reconnecting to the trainer");
+        } else {
+            log::info!("connecting to the trainer");
+        }
         self.stop_scan();
         self.generation += 1;
         self.tasks.stop_link();
@@ -515,6 +530,7 @@ impl TrainerStatus {
     fn lose_link(&mut self, sender: &ComponentSender<Self>) {
         if let Status::Connected(device) = &self.status {
             let device = device.clone();
+            log::warn!("the trainer dropped the connection");
             self.end_link();
             let _ = sender.output(TrainerStatusOutput::Lost(device));
         }

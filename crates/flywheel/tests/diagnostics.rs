@@ -307,10 +307,12 @@ fn remember_without_settings_scenario(ui: &Ui, output: &Capture) {
         output,
         mark,
         &format!(
-            "{}{}",
+            "{}{}{}{}",
             line(&format!(
                 "no valid settings, so the FTP is asked for: {cause}"
             )),
+            line("connecting to the trainer"),
+            line("the trainer connected"),
             line("the trainer is not remembered, because there are no settings yet"),
         ),
     );
@@ -448,8 +450,13 @@ fn refused_target_scenario(ui: &Ui, output: &Capture) {
         "the block does not start"
     );
 
-    let expected = line(
-        "the trainer did not take SetTargetWatts(100): the trainer does not support target power control",
+    let expected = format!(
+        "{}{}{}",
+        line("sending Start to the trainer"),
+        line("sending SetTargetWatts(100) to the trainer"),
+        line(
+            "the trainer did not take SetTargetWatts(100): the trainer does not support target power control",
+        ),
     );
     expect_output(ui, output, mark, &expected);
     // The refusal is logged on the relm4 runtime, so the output is checked again after the ride has had time to log another line.
