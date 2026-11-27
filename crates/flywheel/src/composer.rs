@@ -4,9 +4,9 @@ use std::cmp::Ordering;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Block, Ftp, LimitError, Purpose, Workout, WorkoutStore, format_mm_ss, format_total,
-    parse_block_duration, parse_repetitions, parse_rest_duration, parse_steps,
-    parse_target_percent, parse_work_duration, target_watts,
+    Block, Ftp, LimitError, PATTERN_PARTS_MAX, PATTERN_PARTS_MIN, PatternPart, Purpose, Workout,
+    WorkoutStore, format_mm_ss, format_total, parse_block_duration, parse_repetitions,
+    parse_rest_duration, parse_steps, parse_target_percent, parse_work_duration, target_watts,
 };
 use flywheel_trainer::Features;
 use relm4::prelude::*;
@@ -65,6 +65,18 @@ const NEW_INTERVALS_REST_PERCENT: u32 = 50;
 const NEW_INTERVALS_REST_SECS: u32 = 180;
 /// The duration of a free-ride block that Add free-ride block makes: ten minutes.
 const NEW_FREE_RIDE_SECS: u32 = 600;
+
+/// The repetitions that a new pattern block starts with.
+const NEW_PATTERN_REPETITIONS: u32 = 4;
+
+/// The duration of each part that a new pattern block starts with, in seconds: 3:00.
+const NEW_PATTERN_PART_SECS: u32 = 180;
+
+/// The target of each part of a new two-part pattern block, in percent of FTP.
+const NEW_TWO_PART_PATTERN_PERCENTS: [u32; 2] = [90, 55];
+
+/// The target of each part of a new three-part pattern block, in percent of FTP.
+const NEW_THREE_PART_PATTERN_PERCENTS: [u32; 3] = [80, 95, 55];
 /// The entries of the Target shape row of a warm-up, in the order the row lists them: a steady target, then a target that rises.
 const WARM_UP_SHAPES: [&str; 2] = ["Steady", "Rising"];
 /// The position of Steady in `WARM_UP_SHAPES`.
@@ -125,8 +137,28 @@ pub enum ComposerInput {
     AddIntervalsBlock,
     /// The rider pressed Add free-ride block.
     AddFreeRideBlock,
-    /// The rider changed the repetitions of the intervals block at `index`.
+    /// The rider pressed Add two-part pattern.
+    AddTwoPartPattern,
+    /// The rider pressed Add three-part pattern.
+    AddThreePartPattern,
+    /// The rider changed the repetitions of the intervals or pattern block at `index`.
     RepetitionsEdited { index: usize, text: String },
+    /// The rider changed the target of part `part` (counted from 0) of the pattern block at `index`.
+    PartTargetEdited {
+        index: usize,
+        part: usize,
+        text: String,
+    },
+    /// The rider changed the duration of part `part` (counted from 0) of the pattern block at `index`.
+    PartDurationEdited {
+        index: usize,
+        part: usize,
+        text: String,
+    },
+    /// The rider pressed Add part on the pattern block at `index`.
+    AddPart { index: usize },
+    /// The rider pressed Remove part on part `part` (counted from 0) of the pattern block at `index`.
+    RemovePart { index: usize, part: usize },
     /// The rider changed the work target of the intervals block at `index`.
     WorkTargetEdited { index: usize, text: String },
     /// The rider changed the work duration of the intervals block at `index`.
@@ -191,6 +223,15 @@ struct BlockRows {
     intervals: Option<IntervalsRows>,
     /// The messages and the length of a stepped ramp block, or None for another kind.
     stepped: Option<SteppedRows>,
+    /// The messages and the length of a pattern block, or None for another kind.
+    pattern: Option<PatternRows>,
+}
+
+/// The widgets of a pattern block that change after it is built: the message under its repetitions, the message under the duration of each part in order, and its length.
+struct PatternRows {
+    repetitions_message: gtk::Label,
+    duration_messages: Vec<gtk::Label>,
+    length: gtk::Label,
 }
 
 /// The widgets of a stepped ramp block that change after it is built: the messages under its steps and its step duration, and its length.
@@ -235,7 +276,7 @@ fn hide(label: &gtk::Label) {
     label.set_visible(false);
 }
 
-/// The target percents a block shows, in the order of its target fields: the target of a steady block, or the start and the end of a ramp or stepped ramp block.
+/// The target percents a block shows, in the order of its target fields: the target of a steady block, the start and the end of a ramp or stepped ramp block, or the target of each part of a pattern block in order.
 fn field_percents(block: Block) -> Vec<u32> {
     match block {
         Block::Steady { target_percent, .. } => vec![target_percent],
@@ -254,6 +295,11 @@ fn field_percents(block: Block) -> Vec<u32> {
             end_percent,
             ..
         } => vec![start_percent, end_percent],
+        Block::Pattern { parts, .. } => parts
+            .as_slice()
+            .iter()
+            .map(|part| part.target_percent)
+            .collect(),
         Block::FreeRide { .. } => Vec::new(),
     }
 }
@@ -263,8 +309,7 @@ fn block_button(
     icon: &str,
     tooltip: &str,
     enabled: bool,
-    index: usize,
-    make: fn(usize) -> ComposerInput,
+    make: impl Fn() -> ComposerInput + 'static,
     sender: &ComponentSender<Composer>,
 ) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
@@ -272,23 +317,22 @@ fn block_button(
     button.add_css_class("flat");
     button.set_sensitive(enabled);
     let press = sender.clone();
-    button.connect_clicked(move |_| press.input(make(index)));
+    button.connect_clicked(move |_| press.input(make()));
     button
 }
 
-/// Adds an entry row titled `title` to `group`, showing `text`. Each change sends `make(index, text)`. The text is set before the change signal is connected, so building the row sends no edit.
+/// Adds an entry row titled `title` to `group`, showing `text`. Each change sends `make(text)`. The text is set before the change signal is connected, so building the row sends no edit.
 fn entry_row(
     group: &adw::PreferencesGroup,
     title: &str,
     text: &str,
-    index: usize,
-    make: fn(usize, String) -> ComposerInput,
+    make: impl Fn(String) -> ComposerInput + 'static,
     sender: &ComponentSender<Composer>,
 ) -> adw::EntryRow {
     let row = adw::EntryRow::builder().title(title).build();
     row.set_text(text);
     let edits = sender.clone();
-    row.connect_changed(move |row| edits.input(make(index, row.text().to_string())));
+    row.connect_changed(move |row| edits.input(make(row.text().to_string())));
     group.add(&row);
     row
 }
@@ -298,11 +342,10 @@ fn target_field(
     group: &adw::PreferencesGroup,
     title: &str,
     percent: u32,
-    index: usize,
-    make: fn(usize, String) -> ComposerInput,
+    make: impl Fn(String) -> ComposerInput + 'static,
     sender: &ComponentSender<Composer>,
 ) -> TargetRow {
-    let row = entry_row(group, title, &percent.to_string(), index, make, sender);
+    let row = entry_row(group, title, &percent.to_string(), make, sender);
     let watts = gtk::Label::new(None);
     watts.add_css_class("dim-label");
     row.add_suffix(&watts);
@@ -340,11 +383,10 @@ fn duration_field(
     group: &adw::PreferencesGroup,
     title: &str,
     secs: u32,
-    index: usize,
-    make: fn(usize, String) -> ComposerInput,
+    make: impl Fn(String) -> ComposerInput + 'static,
     sender: &ComponentSender<Composer>,
 ) -> gtk::Label {
-    entry_row(group, title, &format_mm_ss(secs), index, make, sender);
+    entry_row(group, title, &format_mm_ss(secs), make, sender);
     message_label()
 }
 
@@ -392,7 +434,7 @@ fn block_widgets(
     if block.purpose() == Some(Purpose::WarmUp) {
         shape_row(&group, index, matches!(block, Block::Ramp { .. }), sender);
     }
-    let (targets, duration_message, intervals, stepped) = match block {
+    let (targets, duration_message, intervals, stepped, pattern) = match block {
         Block::Steady {
             target_percent,
             duration_secs,
@@ -403,19 +445,17 @@ fn block_widgets(
                 &group,
                 "Target",
                 target_percent,
-                index,
-                |index, text| ComposerInput::TargetEdited { index, text },
+                move |text| ComposerInput::TargetEdited { index, text },
                 sender,
             );
             let duration = duration_field(
                 &group,
                 "Duration",
                 duration_secs,
-                index,
-                |index, text| ComposerInput::DurationEdited { index, text },
+                move |text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (vec![target], Some(duration), None, None)
+            (vec![target], Some(duration), None, None, None)
         }
         Block::Ramp {
             start_percent,
@@ -431,27 +471,24 @@ fn block_widgets(
                 &group,
                 "Start target",
                 start_percent,
-                index,
-                |index, text| ComposerInput::StartEdited { index, text },
+                move |text| ComposerInput::StartEdited { index, text },
                 sender,
             );
             let end = target_field(
                 &group,
                 "End target",
                 end_percent,
-                index,
-                |index, text| ComposerInput::EndEdited { index, text },
+                move |text| ComposerInput::EndEdited { index, text },
                 sender,
             );
             let duration = duration_field(
                 &group,
                 "Duration",
                 duration_secs,
-                index,
-                |index, text| ComposerInput::DurationEdited { index, text },
+                move |text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (vec![start, end], Some(duration), None, None)
+            (vec![start, end], Some(duration), None, None, None)
         }
         Block::Intervals {
             repetitions,
@@ -465,8 +502,7 @@ fn block_widgets(
                 &group,
                 "Repetitions",
                 &repetitions.to_string(),
-                index,
-                |index, text| ComposerInput::RepetitionsEdited { index, text },
+                move |text| ComposerInput::RepetitionsEdited { index, text },
                 sender,
             );
             let repetitions_message = message_label();
@@ -474,32 +510,28 @@ fn block_widgets(
                 &group,
                 "Work duration",
                 work_secs,
-                index,
-                |index, text| ComposerInput::WorkDurationEdited { index, text },
+                move |text| ComposerInput::WorkDurationEdited { index, text },
                 sender,
             );
             let work = target_field(
                 &group,
                 "Work target",
                 work_percent,
-                index,
-                |index, text| ComposerInput::WorkTargetEdited { index, text },
+                move |text| ComposerInput::WorkTargetEdited { index, text },
                 sender,
             );
             let rest_duration_message = duration_field(
                 &group,
                 "Rest duration",
                 rest_secs,
-                index,
-                |index, text| ComposerInput::RestDurationEdited { index, text },
+                move |text| ComposerInput::RestDurationEdited { index, text },
                 sender,
             );
             let rest = target_field(
                 &group,
                 "Rest target",
                 rest_percent,
-                index,
-                |index, text| ComposerInput::RestTargetEdited { index, text },
+                move |text| ComposerInput::RestTargetEdited { index, text },
                 sender,
             );
             let length = gtk::Label::new(None);
@@ -511,7 +543,65 @@ fn block_widgets(
                 rest_duration_message,
                 length,
             };
-            (vec![work, rest], None, Some(intervals), None)
+            (vec![work, rest], None, Some(intervals), None, None)
+        }
+        Block::Pattern { repetitions, parts } => {
+            group.set_description(Some("Pattern"));
+            entry_row(
+                &group,
+                "Repetitions",
+                &repetitions.to_string(),
+                move |text| ComposerInput::RepetitionsEdited { index, text },
+                sender,
+            );
+            let repetitions_message = message_label();
+            let part_count = parts.len();
+            let mut targets = Vec::new();
+            let mut duration_messages = Vec::new();
+            for (part, pattern_part) in parts.as_slice().iter().enumerate() {
+                let number = part + 1;
+                let header = adw::ActionRow::builder()
+                    .title(format!("Part {number}"))
+                    .build();
+                header.add_suffix(&block_button(
+                    "list-remove-symbolic",
+                    &format!("Remove part {number}"),
+                    part_count > PATTERN_PARTS_MIN,
+                    move || ComposerInput::RemovePart { index, part },
+                    sender,
+                ));
+                group.add(&header);
+                duration_messages.push(duration_field(
+                    &group,
+                    &format!("Part {number} duration"),
+                    pattern_part.duration_secs,
+                    move |text| ComposerInput::PartDurationEdited { index, part, text },
+                    sender,
+                ));
+                targets.push(target_field(
+                    &group,
+                    &format!("Part {number} target"),
+                    pattern_part.target_percent,
+                    move |text| ComposerInput::PartTargetEdited { index, part, text },
+                    sender,
+                ));
+            }
+            let add_part = gtk::Button::with_label("Add part");
+            add_part.set_tooltip_text(Some("Add part"));
+            add_part.set_sensitive(part_count < PATTERN_PARTS_MAX);
+            let add_part_sender = sender.clone();
+            add_part
+                .connect_clicked(move |_| add_part_sender.input(ComposerInput::AddPart { index }));
+            group.add(&add_part);
+            let length = gtk::Label::new(None);
+            length.add_css_class("dim-label");
+            length.set_xalign(0.0);
+            let pattern = PatternRows {
+                repetitions_message,
+                duration_messages,
+                length,
+            };
+            (targets, None, None, None, Some(pattern))
         }
         Block::FreeRide { duration_secs } => {
             group.set_title("Free ride");
@@ -520,11 +610,10 @@ fn block_widgets(
                 &group,
                 "Duration",
                 duration_secs,
-                index,
-                |index, text| ComposerInput::DurationEdited { index, text },
+                move |text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (Vec::new(), Some(duration), None, None)
+            (Vec::new(), Some(duration), None, None, None)
         }
         Block::SteppedRamp {
             start_percent,
@@ -538,24 +627,21 @@ fn block_widgets(
                 &group,
                 "Start target",
                 start_percent,
-                index,
-                |index, text| ComposerInput::StartEdited { index, text },
+                move |text| ComposerInput::StartEdited { index, text },
                 sender,
             );
             let end = target_field(
                 &group,
                 "End target",
                 end_percent,
-                index,
-                |index, text| ComposerInput::EndEdited { index, text },
+                move |text| ComposerInput::EndEdited { index, text },
                 sender,
             );
             entry_row(
                 &group,
                 "Steps",
                 &steps.to_string(),
-                index,
-                |index, text| ComposerInput::StepsEdited { index, text },
+                move |text| ComposerInput::StepsEdited { index, text },
                 sender,
             );
             let steps_message = message_label();
@@ -563,8 +649,7 @@ fn block_widgets(
                 &group,
                 "Step duration",
                 step_secs,
-                index,
-                |index, text| ComposerInput::StepDurationEdited { index, text },
+                move |text| ComposerInput::StepDurationEdited { index, text },
                 sender,
             );
             let length = gtk::Label::new(None);
@@ -575,7 +660,7 @@ fn block_widgets(
                 step_duration_message,
                 length,
             };
-            (vec![start, end], None, None, Some(stepped_rows))
+            (vec![start, end], None, None, Some(stepped_rows), None)
         }
     };
 
@@ -584,32 +669,28 @@ fn block_widgets(
         "go-up-symbolic",
         "Move block up",
         index > 0,
-        index,
-        ComposerInput::MoveUp,
+        move || ComposerInput::MoveUp(index),
         sender,
     ));
     buttons.append(&block_button(
         "go-down-symbolic",
         "Move block down",
         index + 1 < count,
-        index,
-        ComposerInput::MoveDown,
+        move || ComposerInput::MoveDown(index),
         sender,
     ));
     buttons.append(&block_button(
         "edit-copy-symbolic",
         "Duplicate block",
         true,
-        index,
-        ComposerInput::Duplicate,
+        move || ComposerInput::Duplicate(index),
         sender,
     ));
     buttons.append(&block_button(
         "user-trash-symbolic",
         "Delete block",
         true,
-        index,
-        ComposerInput::Delete,
+        move || ComposerInput::Delete(index),
         sender,
     ));
     group.set_header_suffix(Some(&buttons));
@@ -633,6 +714,13 @@ fn block_widgets(
         container.append(&stepped.step_duration_message);
         container.append(&stepped.length);
     }
+    if let Some(pattern) = &pattern {
+        container.append(&pattern.repetitions_message);
+        for message in &pattern.duration_messages {
+            container.append(message);
+        }
+        container.append(&pattern.length);
+    }
 
     (
         container,
@@ -642,6 +730,7 @@ fn block_widgets(
             duration_message,
             intervals,
             stepped,
+            pattern,
         },
     )
 }
@@ -668,10 +757,11 @@ impl Composer {
     /// Shows the length of each intervals block, worked out from its repetitions and parts, and the length of each stepped ramp block, worked out from its steps.
     fn update_lengths(&self) {
         for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
-            let length = match (&rows.intervals, &rows.stepped) {
-                (Some(intervals), _) => &intervals.length,
-                (None, Some(stepped)) => &stepped.length,
-                (None, None) => continue,
+            let length = match (&rows.intervals, &rows.stepped, &rows.pattern) {
+                (Some(intervals), _, _) => &intervals.length,
+                (None, Some(stepped), _) => &stepped.length,
+                (None, None, Some(pattern)) => &pattern.length,
+                (None, None, None) => continue,
             };
             length.set_label(&format!(
                 "Block length {}",
@@ -734,9 +824,14 @@ impl Composer {
         self.rows.get(index)?.intervals.as_ref()
     }
 
-    /// The messages and the length of the stepped ramp block at `index`, if the composer shows a stepped ramp block there.
+    /// The stepped ramp block's messages and length at `index`, if the composer shows a stepped ramp block there.
     fn stepped_rows(&self, index: usize) -> Option<&SteppedRows> {
         self.rows.get(index)?.stepped.as_ref()
+    }
+
+    /// The messages and the length of the pattern block at `index`, if the composer shows a pattern block there.
+    fn pattern_rows(&self, index: usize) -> Option<&PatternRows> {
+        self.rows.get(index)?.pattern.as_ref()
     }
 
     /// Shows the message of a refused edit in `message`, or clears it and saves an accepted edit.
@@ -752,6 +847,20 @@ impl Composer {
             }
             Err(error) => show(message, &error.to_string()),
         }
+    }
+
+    /// Adds a pattern block with one part per entry of `percents`, each lasting the new part duration, or shows the message of the limit that it breaks.
+    fn add_pattern(&mut self, percents: &[u32], sender: &ComponentSender<Self>) {
+        let parts: Vec<PatternPart> = percents
+            .iter()
+            .map(|&target_percent| PatternPart {
+                target_percent,
+                duration_secs: NEW_PATTERN_PART_SECS,
+            })
+            .collect();
+        let block = Block::pattern(NEW_PATTERN_REPETITIONS, &parts)
+            .expect("the new pattern block is within the limits");
+        self.add_block(block, sender);
     }
 
     /// Adds `block` at the end of the workout, or shows the message of the limit that it breaks.
@@ -880,6 +989,14 @@ impl SimpleComponent for Composer {
         let intervals_sender = sender.clone();
         add_intervals
             .connect_clicked(move |_| intervals_sender.input(ComposerInput::AddIntervalsBlock));
+        let add_two_part = gtk::Button::with_label("Add two-part pattern");
+        let two_part_sender = sender.clone();
+        add_two_part
+            .connect_clicked(move |_| two_part_sender.input(ComposerInput::AddTwoPartPattern));
+        let add_three_part = gtk::Button::with_label("Add three-part pattern");
+        let three_part_sender = sender.clone();
+        add_three_part
+            .connect_clicked(move |_| three_part_sender.input(ComposerInput::AddThreePartPattern));
         let add_free_ride = gtk::Button::with_label("Add free-ride block");
         let free_ride_sender = sender.clone();
         add_free_ride
@@ -893,6 +1010,8 @@ impl SimpleComponent for Composer {
         add_blocks.append(&add_ramp_up);
         add_blocks.append(&add_ramp_down);
         add_blocks.append(&add_intervals);
+        add_blocks.append(&add_two_part);
+        add_blocks.append(&add_three_part);
         add_blocks.append(&add_free_ride);
         let save_error = message_label();
 
@@ -1011,10 +1130,14 @@ impl SimpleComponent for Composer {
             ComposerInput::RepetitionsEdited { index, text } => {
                 let result = parse_repetitions(&text)
                     .and_then(|repetitions| self.workout.set_repetitions(index, repetitions));
-                if let Some(message) = self
+                let message = self
                     .intervals_rows(index)
                     .map(|rows| rows.repetitions_message.clone())
-                {
+                    .or_else(|| {
+                        self.pattern_rows(index)
+                            .map(|rows| rows.repetitions_message.clone())
+                    });
+                if let Some(message) = message {
                     self.apply_edit(result, &message);
                 }
             }
@@ -1173,6 +1296,39 @@ impl SimpleComponent for Composer {
                 let block = Block::free_ride(NEW_FREE_RIDE_SECS)
                     .expect("the new free-ride block is within the limits");
                 self.add_block(block, &sender);
+            }
+            ComposerInput::AddTwoPartPattern => {
+                self.add_pattern(&NEW_TWO_PART_PATTERN_PERCENTS, &sender);
+            }
+            ComposerInput::AddThreePartPattern => {
+                self.add_pattern(&NEW_THREE_PART_PATTERN_PERCENTS, &sender);
+            }
+            ComposerInput::PartTargetEdited { index, part, text } => {
+                let result = parse_target_percent(&text)
+                    .and_then(|percent| self.workout.set_part_target(index, part, percent));
+                if let Some(message) = self.target_message(index, part) {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::PartDurationEdited { index, part, text } => {
+                let result = parse_block_duration(&text)
+                    .and_then(|secs| self.workout.set_part_duration(index, part, secs));
+                if let Some(message) = self
+                    .pattern_rows(index)
+                    .and_then(|rows| rows.duration_messages.get(part).cloned())
+                {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::AddPart { index } => match self.workout.add_part(index) {
+                Ok(()) => self.blocks_changed(&sender),
+                Err(error) => show(&self.blocks_message, &error.to_string()),
+            },
+            ComposerInput::RemovePart { index, part } => {
+                match self.workout.remove_part(index, part) {
+                    Ok(()) => self.blocks_changed(&sender),
+                    Err(error) => show(&self.blocks_message, &error.to_string()),
+                }
             }
             ComposerInput::MoveUp(index) => {
                 self.workout.move_block_up(index);

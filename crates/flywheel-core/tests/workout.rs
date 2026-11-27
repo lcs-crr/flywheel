@@ -1,7 +1,7 @@
 //! The workout model: its limits, the steady block, the watts a target resolves to, the editing rules, and the JSON file format.
 
 use flywheel_core::{
-    Block, Ftp, LimitError, Purpose, Workout, WorkoutError, parse_block_duration,
+    Block, Ftp, LimitError, PatternPart, Purpose, Workout, WorkoutError, parse_block_duration,
     parse_repetitions, parse_rest_duration, parse_steps, parse_target_percent, parse_work_duration,
     sort_workouts, stepped_level, target_watts,
 };
@@ -1829,4 +1829,305 @@ fn a_stepped_ramp_in_a_file_is_held_to_the_same_limits_as_one_made_in_code() {
             "{text} was not refused with {expected:?}"
         );
     }
+}
+
+fn part(percent: u32, secs: u32) -> PatternPart {
+    PatternPart {
+        target_percent: percent,
+        duration_secs: secs,
+    }
+}
+
+fn pattern(repetitions: u32, parts: &[PatternPart]) -> Block {
+    Block::pattern(repetitions, parts).expect("a valid pattern block")
+}
+
+#[test]
+fn a_pattern_lasts_its_repetitions_times_the_sum_of_its_parts() {
+    let two_parts = pattern(4, &[part(90, 180), part(55, 180)]);
+    assert_eq!(two_parts.duration_secs(), 1440);
+    let three_parts = pattern(4, &[part(80, 180), part(95, 180), part(55, 180)]);
+    assert_eq!(three_parts.duration_secs(), 2160);
+}
+
+#[test]
+fn the_json_tags_a_pattern_with_its_kind_its_repetitions_and_its_parts() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    let value: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the JSON parses");
+    assert_eq!(
+        value["blocks"][0],
+        serde_json::json!({
+            "kind": "pattern",
+            "repetitions": 4,
+            "parts": [
+                {"target_percent": 90, "duration_secs": 180},
+                {"target_percent": 55, "duration_secs": 180}
+            ]
+        })
+    );
+}
+
+#[test]
+fn a_pattern_reads_back_from_its_literal_json() {
+    let text = format!(
+        r#"{{"version": 1, "id": "{ID}", "name": "Pattern", "description": "", "blocks": [{{"kind":"pattern","repetitions":4,"parts":[{{"target_percent":90,"duration_secs":180}},{{"target_percent":55,"duration_secs":180}}]}}]}}"#
+    );
+    let loaded = Workout::from_json(&text).expect("the literal JSON is valid");
+    assert_eq!(
+        loaded.blocks,
+        vec![pattern(4, &[part(90, 180), part(55, 180)])]
+    );
+}
+
+#[test]
+fn a_workout_with_a_three_part_pattern_survives_a_json_round_trip_beside_other_kinds() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout
+        .add_block(pattern(3, &[part(80, 180), part(95, 120), part(55, 60)]))
+        .expect("fits");
+    let loaded = Workout::from_json(&workout.to_json()).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+}
+
+#[test]
+fn a_pattern_file_with_one_part_or_nine_parts_is_unreadable() {
+    let file = |parts: &str| {
+        format!(
+            r#"{{"version": 1, "id": "{ID}", "name": "Bad", "description": "", "blocks": [{{"kind": "pattern", "repetitions": 4, "parts": [{parts}]}}]}}"#
+        )
+    };
+    let one = r#"{"target_percent": 90, "duration_secs": 180}"#;
+    let nine = [one; 9].join(",");
+    for (text, message) in [
+        (file(one), "A pattern needs at least 2 parts."),
+        (file(&nine), "A pattern has at most 8 parts."),
+    ] {
+        match Workout::from_json(&text) {
+            Err(WorkoutError::Malformed(error)) => assert!(
+                error.to_string().contains(message),
+                "{error} does not say {message:?}"
+            ),
+            other => panic!("{text} was not refused as malformed: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn pattern_out_of_limits_in_a_file_make_it_unreadable() {
+    let file = |block: &str| {
+        format!(
+            r#"{{"version": 1, "id": "{ID}", "name": "Bad", "description": "", "blocks": [{block}]}}"#
+        )
+    };
+    let cases = [
+        (
+            file(
+                r#"{"kind": "pattern", "repetitions": 0, "parts": [{"target_percent": 90, "duration_secs": 180}, {"target_percent": 55, "duration_secs": 180}]}"#,
+            ),
+            LimitError::InvalidRepetitions,
+        ),
+        (
+            file(
+                r#"{"kind": "pattern", "repetitions": 4, "parts": [{"target_percent": 0, "duration_secs": 180}, {"target_percent": 55, "duration_secs": 180}]}"#,
+            ),
+            LimitError::InvalidTarget,
+        ),
+        (
+            file(
+                r#"{"kind": "pattern", "repetitions": 4, "parts": [{"target_percent": 301, "duration_secs": 180}, {"target_percent": 55, "duration_secs": 180}]}"#,
+            ),
+            LimitError::InvalidTarget,
+        ),
+        (
+            file(
+                r#"{"kind": "pattern", "repetitions": 4, "parts": [{"target_percent": 90, "duration_secs": 0}, {"target_percent": 55, "duration_secs": 180}]}"#,
+            ),
+            LimitError::InvalidDuration,
+        ),
+        (
+            file(
+                r#"{"kind": "pattern", "repetitions": 1, "parts": [{"target_percent": 90, "duration_secs": 21600}, {"target_percent": 55, "duration_secs": 1}]}"#,
+            ),
+            LimitError::BlockTooLong,
+        ),
+    ];
+    for (text, cause) in cases {
+        assert!(
+            matches!(Workout::from_json(&text), Err(WorkoutError::Invalid(found)) if found == cause),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn each_pattern_setter_changes_only_its_field() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    workout.set_repetitions(0, 5).expect("fits");
+    assert_eq!(
+        workout.blocks[0],
+        pattern(5, &[part(90, 180), part(55, 180)])
+    );
+    workout.set_part_target(0, 1, 60).expect("fits");
+    assert_eq!(
+        workout.blocks[0],
+        pattern(5, &[part(90, 180), part(60, 180)])
+    );
+    workout.set_part_duration(0, 0, 120).expect("fits");
+    assert_eq!(
+        workout.blocks[0],
+        pattern(5, &[part(90, 120), part(60, 180)])
+    );
+    assert_eq!(workout.total_secs(), 1500);
+}
+
+#[test]
+fn add_part_appends_a_copy_of_the_last_part_and_stops_at_eight_parts() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(80, 180), part(95, 120)]))
+        .expect("fits");
+    workout.add_part(0).expect("fits");
+    assert_eq!(
+        workout.blocks[0],
+        pattern(4, &[part(80, 180), part(95, 120), part(95, 120)])
+    );
+    for _ in 0..5 {
+        workout.add_part(0).expect("fits");
+    }
+    let mut eight = vec![part(80, 180)];
+    eight.extend([part(95, 120); 7]);
+    assert_eq!(workout.blocks[0], pattern(4, &eight));
+    assert_eq!(workout.total_secs(), 4080);
+    assert_eq!(workout.add_part(0), Err(LimitError::TooManyParts));
+    assert_eq!(workout.blocks[0], pattern(4, &eight));
+}
+
+#[test]
+fn remove_part_drops_that_part_and_stops_at_two_parts() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(80, 180), part(95, 120), part(55, 60)]))
+        .expect("fits");
+    workout.remove_part(0, 0).expect("fits");
+    assert_eq!(
+        workout.blocks[0],
+        pattern(4, &[part(95, 120), part(55, 60)])
+    );
+    assert_eq!(workout.remove_part(0, 0), Err(LimitError::TooFewParts));
+    assert_eq!(
+        workout.blocks[0],
+        pattern(4, &[part(95, 120), part(55, 60)])
+    );
+}
+
+#[test]
+fn a_pattern_with_a_part_added_then_removed_equals_the_original() {
+    let original = pattern(4, &[part(90, 180), part(55, 180)]);
+    let mut workout = workout("Pattern");
+    workout.add_block(original).expect("fits");
+    workout.add_part(0).expect("fits");
+    workout.remove_part(0, 2).expect("fits");
+    assert_eq!(workout.blocks[0], original);
+}
+
+#[test]
+fn a_refused_pattern_edit_changes_nothing() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    let before = workout.blocks.clone();
+    assert_eq!(
+        workout.set_repetitions(0, 100),
+        Err(LimitError::InvalidRepetitions)
+    );
+    assert_eq!(
+        workout.set_part_target(0, 0, 0),
+        Err(LimitError::InvalidTarget)
+    );
+    assert_eq!(
+        workout.set_part_target(0, 1, 301),
+        Err(LimitError::InvalidTarget)
+    );
+    assert_eq!(
+        workout.set_part_duration(0, 0, 0),
+        Err(LimitError::InvalidDuration)
+    );
+    assert_eq!(
+        workout.set_part_duration(0, 1, 21601),
+        Err(LimitError::InvalidDuration)
+    );
+    assert_eq!(
+        workout.set_repetitions(0, 99),
+        Err(LimitError::BlockTooLong),
+        "99 repetitions of six minutes is past the block limit"
+    );
+    assert_eq!(
+        workout.set_part_duration(0, 0, 21600),
+        Err(LimitError::BlockTooLong)
+    );
+    assert_eq!(workout.blocks, before);
+}
+
+#[test]
+fn a_pattern_edit_that_takes_the_workout_past_six_hours_changes_nothing() {
+    let mut workout = workout("Long");
+    workout.add_block(steady(100, 19800)).expect("fits");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    assert_eq!(workout.total_secs(), 21240);
+    assert_eq!(
+        workout.set_repetitions(1, 6),
+        Err(LimitError::WorkoutTooLong)
+    );
+    assert_eq!(workout.add_part(1), Err(LimitError::WorkoutTooLong));
+    assert_eq!(
+        workout.blocks[1],
+        pattern(4, &[part(90, 180), part(55, 180)])
+    );
+    assert!(workout.set_repetitions(1, 5).is_ok());
+    assert_eq!(workout.total_secs(), 21600);
+}
+
+#[test]
+fn a_pattern_edit_on_a_missing_part_or_a_block_of_another_kind_changes_nothing() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    let before = workout.blocks.clone();
+    assert_eq!(workout.set_part_target(0, 0, 60), Ok(()));
+    assert_eq!(workout.set_part_duration(0, 0, 60), Ok(()));
+    assert_eq!(workout.add_part(0), Ok(()));
+    assert_eq!(workout.remove_part(0, 0), Ok(()));
+    assert_eq!(workout.set_part_target(1, 2, 60), Ok(()));
+    assert_eq!(workout.set_part_duration(1, 5, 60), Ok(()));
+    assert_eq!(workout.remove_part(1, 2), Ok(()));
+    assert_eq!(workout.set_part_target(9, 0, 60), Ok(()));
+    assert_eq!(workout.add_part(9), Ok(()));
+    assert_eq!(workout.blocks, before);
+}
+
+#[test]
+fn set_duration_leaves_a_pattern_alone_because_its_length_is_its_parts() {
+    let mut workout = workout("Pattern");
+    workout
+        .add_block(pattern(4, &[part(90, 180), part(55, 180)]))
+        .expect("fits");
+    assert_eq!(workout.set_duration(0, 600), Ok(()));
+    assert_eq!(workout.set_duration(0, 0), Err(LimitError::InvalidDuration));
+    assert_eq!(
+        workout.blocks[0],
+        pattern(4, &[part(90, 180), part(55, 180)])
+    );
 }

@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::block::{Block, Purpose};
+use crate::block::{Block, PatternPart, Purpose};
 use crate::limits::{
-    LimitError, TARGET_PERCENT_MAX, check_block_secs, check_end_percent, check_repetitions,
-    check_rest_percent, check_rest_secs, check_start_percent, check_steps, check_target_percent,
-    check_work_percent, check_work_secs, check_workout_secs, checked_name,
+    LimitError, PATTERN_PARTS_MIN, TARGET_PERCENT_MAX, check_block_secs, check_end_percent,
+    check_repetitions, check_rest_percent, check_rest_secs, check_start_percent, check_steps,
+    check_target_percent, check_work_percent, check_work_secs, check_workout_secs, checked_name,
 };
 
 /// The file format version this release writes, and the newest it reads.
@@ -290,9 +290,12 @@ impl Workout {
         self.replace_block(index, old, block)
     }
 
-    /// Sets the repetitions of the intervals block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
+    /// Sets the repetitions of the intervals or pattern block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
     pub fn set_repetitions(&mut self, index: usize, repetitions: u32) -> Result<(), LimitError> {
         check_repetitions(repetitions)?;
+        if let Some(Block::Pattern { .. }) = self.blocks.get(index) {
+            return self.replace_pattern(index, |_, parts| Ok((repetitions, parts)));
+        }
         self.replace_intervals(index, |parts| IntervalsParts {
             repetitions,
             ..parts
@@ -329,7 +332,62 @@ impl Workout {
         self.replace_intervals(index, |parts| IntervalsParts { rest_secs, ..parts })
     }
 
-    /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals or stepped ramp block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
+    /// Sets the target of one part of the pattern block at `index`, counted from 0, keeping its other fields. A target outside 1 to 300 percent is refused whatever the block at `index` is. A part that is not in the block, or a block of another kind, leaves the workout alone.
+    pub fn set_part_target(
+        &mut self,
+        index: usize,
+        part: usize,
+        target_percent: u32,
+    ) -> Result<(), LimitError> {
+        check_target_percent(target_percent)?;
+        self.replace_pattern(index, |repetitions, mut parts| {
+            if let Some(slot) = parts.get_mut(part) {
+                slot.target_percent = target_percent;
+            }
+            Ok((repetitions, parts))
+        })
+    }
+
+    /// Sets the duration of one part of the pattern block at `index` in seconds, counted from 0, keeping its other fields. A duration outside one second to six hours is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A part that is not in the block, or a block of another kind, leaves the workout alone.
+    pub fn set_part_duration(
+        &mut self,
+        index: usize,
+        part: usize,
+        duration_secs: u32,
+    ) -> Result<(), LimitError> {
+        check_block_secs(duration_secs)?;
+        self.replace_pattern(index, |repetitions, mut parts| {
+            if let Some(slot) = parts.get_mut(part) {
+                slot.duration_secs = duration_secs;
+            }
+            Ok((repetitions, parts))
+        })
+    }
+
+    /// Adds a part to the pattern block at `index`, as a copy of its last part at the end. A pattern that already has the most parts is refused with `TooManyParts`, and a block that would make the workout pass six hours is refused. A block of another kind is left alone.
+    pub fn add_part(&mut self, index: usize) -> Result<(), LimitError> {
+        self.replace_pattern(index, |repetitions, mut parts| {
+            if let Some(&last) = parts.last() {
+                parts.push(last);
+            }
+            Ok((repetitions, parts))
+        })
+    }
+
+    /// Removes one part of the pattern block at `index`, counted from 0, and the parts after it move up. A pattern that has only the fewest parts is refused with `TooFewParts`. A part that is not in the block, or a block of another kind, leaves the workout alone.
+    pub fn remove_part(&mut self, index: usize, part: usize) -> Result<(), LimitError> {
+        self.replace_pattern(index, |repetitions, mut parts| {
+            if part < parts.len() {
+                if parts.len() <= PATTERN_PARTS_MIN {
+                    return Err(LimitError::TooFewParts);
+                }
+                parts.remove(part);
+            }
+            Ok((repetitions, parts))
+        })
+    }
+
+    /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals, stepped ramp or pattern block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
         let Some(&old) = self.blocks.get(index) else {
@@ -357,8 +415,10 @@ impl Workout {
                 purpose,
             },
             Block::FreeRide { .. } => Block::FreeRide { duration_secs },
-            // An intervals or stepped ramp block lasts as long as its parts, so its length is set through them.
-            Block::Intervals { .. } | Block::SteppedRamp { .. } => return Ok(()),
+            // An intervals, stepped ramp or pattern block lasts as long as its parts, so its length is set through them.
+            Block::Intervals { .. } | Block::SteppedRamp { .. } | Block::Pattern { .. } => {
+                return Ok(());
+            }
         };
         let total = self.total_secs() - u64::from(old.duration_secs()) + u64::from(duration_secs);
         check_workout_secs(total)?;
@@ -408,6 +468,23 @@ impl Workout {
             *slot = block;
         }
         Ok(())
+    }
+
+    /// Rebuilds the pattern block at `index` from its repetitions and its parts, which `change` may change or refuse. The new block is checked as a whole, and the workout total with it, before anything is written. A missing block, or one of another kind, is left alone.
+    fn replace_pattern(
+        &mut self,
+        index: usize,
+        change: impl FnOnce(u32, Vec<PatternPart>) -> Result<(u32, Vec<PatternPart>), LimitError>,
+    ) -> Result<(), LimitError> {
+        let Some(&old) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        let Block::Pattern { repetitions, parts } = old else {
+            return Ok(());
+        };
+        let (repetitions, parts) = change(repetitions, parts.as_slice().to_vec())?;
+        let block = Block::pattern(repetitions, &parts)?;
+        self.replace_block(index, old, block)
     }
 
     /// Rebuilds the stepped ramp at `index` with some of its fields changed by `change`. The new block is checked as a whole, and the workout total with it, before anything is written. A missing block, or one of another kind, is left alone.

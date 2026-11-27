@@ -18,7 +18,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::{Block, Purpose, Workout};
+use flywheel_core::{Block, PatternPart, Purpose, Workout};
 use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
 use gtk::glib::translate::IntoGlib;
@@ -1193,15 +1193,52 @@ fn workout_with(name: &str, block: Block) -> Workout {
     saved
 }
 
-/// Whether a part label, "Work n of m" or "Rest n of m", is shown.
+/// Whether a part label, "Work n of m", "Rest n of m" or "Part n of m, repetition r of k", is shown.
 fn shows_a_part_label(window: &impl IsA<gtk::Widget>) -> bool {
     descendants(window)
         .into_iter()
         .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
         .any(|label| {
             label.is_mapped()
-                && (label.text().starts_with("Work ") || label.text().starts_with("Rest "))
+                && (label.text().starts_with("Work ")
+                    || label.text().starts_with("Rest ")
+                    || label.text().starts_with("Part "))
         })
+}
+
+/// A pattern block whose parts are given as (target percent, duration in seconds), in order.
+fn pattern(repetitions: u32, parts: &[(u32, u32)]) -> Block {
+    let parts: Vec<PatternPart> = parts
+        .iter()
+        .map(|&(target_percent, duration_secs)| PatternPart {
+            target_percent,
+            duration_secs,
+        })
+        .collect();
+    Block::pattern(repetitions, &parts).expect("a valid pattern block")
+}
+
+/// Advances the ride of a pattern whose parts each last 5 seconds, one part at a time, after its countdown. After each part starts it waits for that part's label and for `targets[..step]` to be sent, where `step` is the part's place in the whole pattern.
+fn walk_pattern(
+    ui: &Ui,
+    window: &adw::ApplicationWindow,
+    clock: &ManualClock,
+    backend: &FakeBackend,
+    parts: usize,
+    repetitions: usize,
+    targets: &[u16],
+) {
+    for step in 1..=targets.len() {
+        advance(ui, clock, secs(5));
+        let part = (step - 1) % parts + 1;
+        let repetition = (step - 1) / parts + 1;
+        wait_for_label(
+            ui,
+            window,
+            &format!("Part {part} of {parts}, repetition {repetition} of {repetitions}"),
+        );
+        wait_for_targets(ui, backend, &targets[..step]);
+    }
 }
 
 /// A reading with only power in it.
@@ -1947,5 +1984,119 @@ fn a_rising_warm_up_is_named_on_the_ride_screen_and_sends_targets_that_climb_fro
         advance(ui, &clock, secs(1));
         wait_for_targets(ui, &backend, &[90, 105, 120, 135, 150, 100]);
         wait_for_label(ui, &window, "Block 2 of 2");
+    });
+}
+
+#[test]
+fn a_two_part_pattern_shows_each_part_of_every_repetition_and_sends_its_targets() {
+    run(|ui| {
+        let folder = folder_with_workout(&workout_with(
+            "Pattern ride",
+            pattern(2, &[(90, 5), (55, 5)]),
+        ));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Pattern ride");
+        walk_pattern(ui, &window, &clock, &backend, 2, 2, &[180, 110, 180, 110]);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn a_three_part_pattern_shows_each_part_and_sends_its_target_in_every_repetition() {
+    run(|ui| {
+        let folder = folder_with_workout(&workout_with(
+            "Pattern ride",
+            pattern(2, &[(80, 5), (95, 5), (55, 5)]),
+        ));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Pattern ride");
+        walk_pattern(
+            ui,
+            &window,
+            &clock,
+            &backend,
+            3,
+            2,
+            &[160, 190, 110, 160, 190, 110],
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn a_pattern_of_four_parts_with_an_edited_part_sends_the_edited_target_in_the_first_and_last_repetition()
+ {
+    run(|ui| {
+        let mut saved = workout_with("Pattern ride", pattern(2, &[(90, 5), (55, 5)]));
+        saved.add_part(0).expect("a third part fits");
+        saved.add_part(0).expect("a fourth part fits");
+        saved
+            .set_part_target(0, 1, 70)
+            .expect("70 percent is a valid target");
+        saved
+            .set_part_target(0, 3, 100)
+            .expect("100 percent is a valid target");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Pattern ride");
+        walk_pattern(
+            ui,
+            &window,
+            &clock,
+            &backend,
+            4,
+            2,
+            &[180, 140, 110, 200, 180, 140, 110, 200],
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
+fn a_nudge_applies_to_every_part_of_a_pattern_and_rounds_half_up() {
+    run(|ui| {
+        let folder = folder_with_workout(&workout_with(
+            "Pattern ride",
+            pattern(2, &[(90, 5), (55, 5)]),
+        ));
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Pattern ride");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Target 90% (180 W)");
+        wait_for_targets(ui, &backend, &[180]);
+
+        press_intensity(ui, &window, "Intensity +5%", 105);
+        wait_for_label(ui, &window, "Target 90% (189 W)");
+        wait_for_targets(ui, &backend, &[180, 189]);
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Target 55% (116 W)");
+        wait_for_targets(ui, &backend, &[180, 189, 116]);
+
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Part 1 of 2, repetition 2 of 2");
+        wait_for_targets(ui, &backend, &[180, 189, 116, 189]);
     });
 }

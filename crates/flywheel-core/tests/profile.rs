@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntensityChange, Purpose, Segment, Shape, Workout, axis_max_percent,
+    Block, Ftp, IntensityChange, PatternPart, Purpose, Segment, Shape, Workout, axis_max_percent,
     format_axis_time, level_ticks, profile, summary, time_ticks, time_ticks_between,
 };
 use uuid::Uuid;
@@ -72,6 +72,17 @@ fn intervals(
         rest_secs,
     )
     .expect("a valid intervals block")
+}
+
+fn part(percent: u32, secs: u32) -> PatternPart {
+    PatternPart {
+        target_percent: percent,
+        duration_secs: secs,
+    }
+}
+
+fn pattern(repetitions: u32, parts: &[PatternPart]) -> Block {
+    Block::pattern(repetitions, parts).expect("a valid pattern block")
 }
 
 fn free_ride(secs: u32) -> Block {
@@ -632,4 +643,70 @@ fn the_peak_and_the_axis_follow_the_highest_piece_as_drawn() {
         profile(&workout(&[steady(100, 1200)])).as_sent(&history(&[(0, 100), (600_000, 50)]));
     assert_eq!(down.peak_percent(), 100);
     assert_eq!(axis_max_percent(&down), 100);
+}
+
+#[test]
+fn a_two_part_pattern_is_its_parts_one_after_another_in_every_repetition() {
+    let profile = profile(&workout(&[pattern(4, &[part(90, 180), part(55, 180)])]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 180, 90, 90),
+            level(180, 360, 55, 55),
+            level(360, 540, 90, 90),
+            level(540, 720, 55, 55),
+            level(720, 900, 90, 90),
+            level(900, 1080, 55, 55),
+            level(1080, 1260, 90, 90),
+            level(1260, 1440, 55, 55),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 1440);
+}
+
+#[test]
+fn a_two_part_pattern_is_summarised_by_its_parts_with_watts_when_the_ftp_is_known() {
+    let session = workout(&[pattern(4, &[part(90, 180), part(55, 180)])]);
+    assert_eq!(
+        summary(&session, Some(ftp(200))),
+        "Workout of 24:00 in 1 block. Block 1: pattern, 4 times 3:00 at 90% (180 W) then 3:00 at 55% (110 W)."
+    );
+}
+
+#[test]
+fn a_three_part_pattern_is_summarised_part_by_part_without_an_ftp() {
+    let session = workout(&[pattern(4, &[part(80, 180), part(95, 180), part(55, 180)])]);
+    assert_eq!(
+        summary(&session, None),
+        "Workout of 36:00 in 1 block. Block 1: pattern, 4 times 3:00 at 80% then 3:00 at 95% then 3:00 at 55%."
+    );
+}
+
+#[test]
+fn one_repetition_of_a_pattern_says_one_time() {
+    let session = workout(&[pattern(1, &[part(90, 180), part(55, 60)])]);
+    assert_eq!(
+        summary(&session, None),
+        "Workout of 4:00 in 1 block. Block 1: pattern, 1 time 3:00 at 90% then 1:00 at 55%."
+    );
+}
+
+#[test]
+fn a_three_part_pattern_is_its_three_levels_in_order_for_every_repetition() {
+    let profile = profile(&workout(&[pattern(
+        2,
+        &[part(80, 180), part(95, 180), part(55, 180)],
+    )]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 180, 80, 80),
+            level(180, 360, 95, 95),
+            level(360, 540, 55, 55),
+            level(540, 720, 80, 80),
+            level(720, 900, 95, 95),
+            level(900, 1080, 55, 55),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 1080);
 }

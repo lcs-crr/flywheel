@@ -63,7 +63,7 @@ pub(super) fn write(
     Ok(text)
 }
 
-/// Every stretch of `workout` in order, with the repetitions of intervals expanded into work and rest. A rest of 0 seconds is left out.
+/// Every stretch of `workout` in order, with the repetitions of intervals expanded into work and rest, and each pattern expanded into its parts in every repetition. A rest of 0 seconds is left out.
 fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
     let mut stretches = Vec::new();
     let mut at = 0;
@@ -125,6 +125,20 @@ fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
                             rest_secs,
                             rest_percent,
                             rest_percent,
+                        );
+                    }
+                }
+            }
+            Block::Pattern { repetitions, parts } => {
+                for _ in 0..repetitions {
+                    for part in parts.as_slice() {
+                        let percent = part.target_percent;
+                        push(
+                            &mut stretches,
+                            &mut at,
+                            part.duration_secs,
+                            percent,
+                            percent,
                         );
                     }
                 }

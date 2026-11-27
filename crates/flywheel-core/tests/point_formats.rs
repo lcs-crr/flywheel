@@ -2,7 +2,7 @@
 
 use flywheel_core::{
     Block, ExportError, Format, Ftp, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES,
-    Workout, export_workout, import_workout,
+    PatternPart, Workout, export_workout, import_workout,
 };
 
 /// The expected text of an MRC file named `name` whose data rows are `rows`, each without its line break.
@@ -716,6 +716,32 @@ fn a_stepped_ramp_down_is_written_in_watts_at_each_level_of_its_steps() {
                 "3.00\t140",
                 "3.00\t120",
                 "4.00\t120",
+            ],
+        )
+    );
+}
+
+#[test]
+fn a_pattern_is_written_as_its_parts_in_order_in_every_repetition() {
+    // Two repetitions of two one-minute parts: 90 percent, then 55 percent.
+    let part = |target_percent, duration_secs| PatternPart {
+        target_percent,
+        duration_secs,
+    };
+    let workout = workout_with(&[Block::pattern(2, &[part(90, 60), part(55, 60)]).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        mrc_expected(
+            "Test Workout A",
+            &[
+                "0.00\t90.00",
+                "1.00\t90.00",
+                "1.00\t55.00",
+                "2.00\t55.00",
+                "2.00\t90.00",
+                "3.00\t90.00",
+                "3.00\t55.00",
+                "4.00\t55.00",
             ],
         )
     );

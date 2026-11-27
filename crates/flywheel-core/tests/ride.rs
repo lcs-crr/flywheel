@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, Purpose, Ride, RideCommand,
-    RideState, Workout, plan, profile,
+    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, PatternPart, Purpose, Ride,
+    RideCommand, RideState, Workout, plan, profile,
 };
 
 use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
@@ -52,6 +52,17 @@ fn intervals(
         rest_secs,
     )
     .expect("a valid intervals block")
+}
+
+fn pattern_part(percent: u32, secs: u32) -> PatternPart {
+    PatternPart {
+        target_percent: percent,
+        duration_secs: secs,
+    }
+}
+
+fn pattern(repetitions: u32, parts: &[PatternPart]) -> Block {
+    Block::pattern(repetitions, parts).expect("a valid pattern block")
 }
 
 /// The part label the ride shows, as the rider reads it, or None when it shows none.
@@ -1838,5 +1849,314 @@ fn the_next_line_names_a_stepped_ramp_by_its_levels_steps_and_total() {
     assert_eq!(
         ride.next_text(),
         Some("Next: Stepped ramp 60% to 90%, 4 steps, 4:00".to_owned())
+    );
+}
+
+#[test]
+fn a_pattern_plans_each_part_of_every_repetition_in_order_with_its_part_label() {
+    let mut patterned = workout(&[]);
+    patterned
+        .add_block(pattern(2, &[pattern_part(90, 180), pattern_part(55, 120)]))
+        .expect("room for the block");
+
+    let plan = plan(&patterned).expect("a pattern is rideable");
+    let block = &plan.blocks()[0];
+    let parts = block.parts();
+
+    assert_eq!(parts.len(), 4);
+    assert_eq!(parts[0].target, PartTarget::Hold(90));
+    assert_eq!(parts[0].duration, s(180));
+    assert_eq!(
+        parts[0].label,
+        Some(PartLabel {
+            part: IntervalPart::Part {
+                number: 1,
+                count: 2
+            },
+            repetition: 1,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(parts[1].target, PartTarget::Hold(55));
+    assert_eq!(parts[1].duration, s(120));
+    assert_eq!(
+        parts[1].label,
+        Some(PartLabel {
+            part: IntervalPart::Part {
+                number: 2,
+                count: 2
+            },
+            repetition: 1,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(parts[2].target, PartTarget::Hold(90));
+    assert_eq!(
+        parts[2].label,
+        Some(PartLabel {
+            part: IntervalPart::Part {
+                number: 1,
+                count: 2
+            },
+            repetition: 2,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(parts[3].target, PartTarget::Hold(55));
+    assert_eq!(
+        parts[3].label,
+        Some(PartLabel {
+            part: IntervalPart::Part {
+                number: 2,
+                count: 2
+            },
+            repetition: 2,
+            repetitions: 2,
+        })
+    );
+    assert_eq!(block.duration, s(600), "two repetitions of 180 s and 120 s");
+}
+
+#[test]
+fn the_next_line_names_a_pattern_by_its_repetitions_and_parts_and_its_length() {
+    let mut ride = ride_of(&[
+        Block::steady(100, 60).expect("a valid block"),
+        pattern(4, &[pattern_part(90, 180), pattern_part(55, 180)]),
+        ramp(50, 100, 600),
+    ]);
+    ride.start();
+    ride.advance(s(5));
+    assert_eq!(
+        ride.next_text(),
+        Some("Next: Pattern 4 × 2 parts, 24:00".to_owned())
+    );
+
+    ride.skip_block();
+    assert_eq!(
+        ride.next_text(),
+        Some("Next: Ramp 50% to 100%, 10:00".to_owned())
+    );
+}
+
+#[test]
+fn a_pattern_sends_each_part_target_in_order_in_every_repetition_and_labels_the_part() {
+    let mut ride = ride_of(&[pattern(
+        2,
+        &[
+            pattern_part(90, 10),
+            pattern_part(55, 20),
+            pattern_part(120, 5),
+        ],
+    )]);
+    ride.start();
+
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![SetTargetWatts(180)],
+        "part 1, repetition 1"
+    );
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 1 of 3, repetition 1 of 2")
+    );
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(110)],
+        "part 2, repetition 1"
+    );
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 2 of 3, repetition 1 of 2")
+    );
+    assert_eq!(
+        ride.advance(s(20)),
+        vec![SetTargetWatts(240)],
+        "part 3, repetition 1"
+    );
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 3 of 3, repetition 1 of 2")
+    );
+
+    assert_eq!(
+        ride.advance(s(5)),
+        vec![SetTargetWatts(180)],
+        "part 1, repetition 2"
+    );
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 1 of 3, repetition 2 of 2")
+    );
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(110)],
+        "part 2, repetition 2"
+    );
+    assert_eq!(
+        ride.advance(s(20)),
+        vec![SetTargetWatts(240)],
+        "part 3, the final part"
+    );
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 3 of 3, repetition 2 of 2")
+    );
+
+    assert_eq!(ride.advance(s(5)), vec![Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn a_late_part_of_a_later_repetition_is_labelled_with_its_part_and_repetition() {
+    let mut ride = ride_of(&[pattern(
+        4,
+        &[
+            pattern_part(90, 10),
+            pattern_part(55, 10),
+            pattern_part(80, 10),
+            pattern_part(60, 10),
+        ],
+    )]);
+    ride.start();
+    // The countdown is 5 s, then one repetition takes 40 s: part 4 of repetition 2 starts at 75 s.
+    ride.advance(s(75));
+    assert_eq!(
+        label_text(&ride).as_deref(),
+        Some("Part 4 of 4, repetition 2 of 4")
+    );
+    assert_eq!(ride.target_watts(), Some(120));
+}
+
+#[test]
+fn a_nudge_applies_to_every_part_of_a_pattern_and_rounds_half_up() {
+    let mut ride = ride_of(&[pattern(2, &[pattern_part(90, 10), pattern_part(55, 10)])]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(180)]);
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(189)], "90% at 105%");
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(116)],
+        "55% at 105% is 115.5 W, which rounds half up to 116"
+    );
+    assert_eq!(
+        ride.advance(s(10)),
+        vec![SetTargetWatts(189)],
+        "the next repetition keeps the nudge"
+    );
+}
+
+#[test]
+fn an_edited_part_two_plans_its_new_target_in_the_first_and_the_last_repetition() {
+    let mut patterned = workout(&[]);
+    patterned
+        .add_block(pattern(3, &[pattern_part(90, 180), pattern_part(55, 180)]))
+        .expect("room for the block");
+    patterned
+        .set_part_target(0, 1, 70)
+        .expect("70 percent is a valid target");
+
+    let plan = plan(&patterned).expect("a pattern is rideable");
+    let parts = plan.blocks()[0].parts();
+    let targets: Vec<PartTarget> = parts.iter().map(|part| part.target).collect();
+
+    assert_eq!(
+        targets,
+        [
+            PartTarget::Hold(90),
+            PartTarget::Hold(70),
+            PartTarget::Hold(90),
+            PartTarget::Hold(70),
+            PartTarget::Hold(90),
+            PartTarget::Hold(70),
+        ]
+    );
+    assert_eq!(
+        parts[5].label,
+        Some(PartLabel {
+            part: IntervalPart::Part {
+                number: 2,
+                count: 2
+            },
+            repetition: 3,
+            repetitions: 3,
+        })
+    );
+}
+
+#[test]
+fn a_pattern_grown_to_four_parts_with_an_edited_part_plans_each_part_in_order() {
+    let mut patterned = workout(&[]);
+    patterned
+        .add_block(pattern(2, &[pattern_part(90, 180), pattern_part(55, 180)]))
+        .expect("room for the block");
+    patterned.add_part(0).expect("a third part fits");
+    patterned.add_part(0).expect("a fourth part fits");
+    patterned
+        .set_part_target(0, 2, 40)
+        .expect("40 percent is a valid target");
+    patterned
+        .set_part_duration(0, 3, 60)
+        .expect("one minute is a valid duration");
+
+    let plan = plan(&patterned).expect("a pattern is rideable");
+    let parts = plan.blocks()[0].parts();
+    let targets: Vec<PartTarget> = parts.iter().map(|part| part.target).collect();
+    let durations: Vec<_> = parts.iter().map(|part| part.duration).collect();
+
+    assert_eq!(
+        targets,
+        [
+            PartTarget::Hold(90),
+            PartTarget::Hold(55),
+            PartTarget::Hold(40),
+            PartTarget::Hold(55),
+            PartTarget::Hold(90),
+            PartTarget::Hold(55),
+            PartTarget::Hold(40),
+            PartTarget::Hold(55),
+        ]
+    );
+    assert_eq!(
+        durations,
+        [s(180), s(180), s(180), s(60), s(180), s(180), s(180), s(60)]
+    );
+    assert_eq!(
+        parts[7].label.as_ref().map(ToString::to_string).as_deref(),
+        Some("Part 4 of 4, repetition 2 of 2")
+    );
+}
+
+#[test]
+fn a_three_part_pattern_plans_its_three_targets_in_order_in_every_repetition() {
+    let mut patterned = workout(&[]);
+    patterned
+        .add_block(pattern(
+            2,
+            &[
+                pattern_part(80, 180),
+                pattern_part(95, 180),
+                pattern_part(55, 180),
+            ],
+        ))
+        .expect("room for the block");
+
+    let plan = plan(&patterned).expect("a pattern is rideable");
+    let targets: Vec<PartTarget> = plan.blocks()[0]
+        .parts()
+        .iter()
+        .map(|part| part.target)
+        .collect();
+
+    assert_eq!(
+        targets,
+        [
+            PartTarget::Hold(80),
+            PartTarget::Hold(95),
+            PartTarget::Hold(55),
+            PartTarget::Hold(80),
+            PartTarget::Hold(95),
+            PartTarget::Hold(55),
+        ]
     );
 }

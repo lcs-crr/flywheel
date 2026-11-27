@@ -31,6 +31,12 @@ pub const STEPS_MIN: u32 = 2;
 /// The most steps a stepped ramp can have.
 pub const STEPS_MAX: u32 = 99;
 
+/// The fewest parts a pattern block can have.
+pub const PATTERN_PARTS_MIN: usize = 2;
+
+/// The most parts a pattern block can have.
+pub const PATTERN_PARTS_MAX: usize = 8;
+
 /// The most characters a workout name can have, after its surrounding spaces are trimmed.
 pub const NAME_CHARS_MAX: usize = 100;
 
@@ -55,6 +61,10 @@ pub enum LimitError {
     InvalidRepetitions,
     #[error("Steps must be a whole number from {STEPS_MIN} to {STEPS_MAX}.")]
     InvalidSteps,
+    #[error("A pattern needs at least {PATTERN_PARTS_MIN} parts.")]
+    TooFewParts,
+    #[error("A pattern has at most {PATTERN_PARTS_MAX} parts.")]
+    TooManyParts,
     #[error(
         "Work target must be a whole percent from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}."
     )]
@@ -170,6 +180,17 @@ pub(crate) fn check_steps(count: u32) -> Result<(), LimitError> {
         Ok(())
     } else {
         Err(LimitError::InvalidSteps)
+    }
+}
+
+/// Checks the number of parts of a pattern block: a count from 2 to 8. Fewer is reported as too few, more as too many.
+pub(crate) fn check_parts_count(count: usize) -> Result<(), LimitError> {
+    if count < PATTERN_PARTS_MIN {
+        Err(LimitError::TooFewParts)
+    } else if count > PATTERN_PARTS_MAX {
+        Err(LimitError::TooManyParts)
+    } else {
+        Ok(())
     }
 }
 

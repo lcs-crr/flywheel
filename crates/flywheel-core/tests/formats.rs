@@ -1,7 +1,7 @@
 //! The ZWO workout files: what Flywheel writes, what it reads back, and how the names of imported workouts are kept apart.
 
 use flywheel_core::{
-    Block, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, Workout,
+    Block, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, PatternPart, Workout,
     export_workout, import_workout, unique_name,
 };
 
@@ -750,6 +750,33 @@ fn a_stepped_ramp_down_is_written_in_reverse_and_its_levels_round_half_up() {
             "    <SteadyState Duration=\"60\" Power=\"0.67\"/>\n",
             "    <SteadyState Duration=\"60\" Power=\"0.83\"/>\n",
             "    <SteadyState Duration=\"60\" Power=\"1\"/>\n",
+        )
+    );
+}
+
+#[test]
+fn a_pattern_is_written_as_a_steady_state_for_each_part_in_every_repetition() {
+    let pattern = Block::pattern(
+        2,
+        &[
+            PatternPart {
+                target_percent: 90,
+                duration_secs: 180,
+            },
+            PatternPart {
+                target_percent: 55,
+                duration_secs: 180,
+            },
+        ],
+    )
+    .expect("a valid pattern block");
+    assert_eq!(
+        written_blocks(&[pattern]),
+        concat!(
+            "    <SteadyState Duration=\"180\" Power=\"0.9\"/>\n",
+            "    <SteadyState Duration=\"180\" Power=\"0.55\"/>\n",
+            "    <SteadyState Duration=\"180\" Power=\"0.9\"/>\n",
+            "    <SteadyState Duration=\"180\" Power=\"0.55\"/>\n",
         )
     );
 }

@@ -159,6 +159,9 @@ pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
                 Block::Intervals { .. } => {
                     panic!("the workout has an intervals block, which saved_blocks cannot show")
                 }
+                Block::Pattern { .. } => {
+                    panic!("the workout has a pattern block, which saved_blocks cannot show")
+                }
                 Block::FreeRide { .. } => {
                     panic!("the workout has a free-ride block, which saved_blocks cannot show")
                 }

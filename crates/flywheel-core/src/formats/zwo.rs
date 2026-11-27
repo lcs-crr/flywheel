@@ -102,6 +102,14 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
                 steady_state(writer, step_secs, percent);
             }
         }
+        Block::Pattern { repetitions, parts } => {
+            // Zwift has no element for a pattern, so each part is written as a steady state, once for every repetition, in the order the parts are ridden.
+            for _ in 0..repetitions {
+                for part in parts.as_slice() {
+                    steady_state(writer, part.duration_secs, part.target_percent);
+                }
+            }
+        }
         Block::FreeRide { duration_secs } => {
             let duration = duration_secs.to_string();
             emit(

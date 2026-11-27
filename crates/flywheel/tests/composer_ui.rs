@@ -16,7 +16,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_combo_rows,
     find_entry_rows, find_label,
 };
-use flywheel_core::{Block, Purpose};
+use flywheel_core::{Block, PatternPart, Purpose};
 use relm4::ComponentController;
 use tempfile::TempDir;
 
@@ -138,6 +138,47 @@ fn intervals(
         rest_secs,
     )
     .expect("a valid intervals block")
+}
+
+/// A pattern block whose parts are given as (target percent, duration in seconds), in order.
+fn pattern(repetitions: u32, parts: &[(u32, u32)]) -> Block {
+    let parts: Vec<PatternPart> = parts
+        .iter()
+        .map(|&(target_percent, duration_secs)| PatternPart {
+            target_percent,
+            duration_secs,
+        })
+        .collect();
+    Block::pattern(repetitions, &parts).expect("a valid pattern block")
+}
+
+fn part_target_rows(window: &adw::ApplicationWindow, number: usize) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, &format!("Part {number} target"))
+}
+
+fn part_duration_rows(window: &adw::ApplicationWindow, number: usize) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, &format!("Part {number} duration"))
+}
+
+/// Whether part `number`, counted from 1, shows the target `percent`, its `watts` beside the target, and the duration `duration`.
+fn part_shows(
+    window: &adw::ApplicationWindow,
+    number: usize,
+    percent: &str,
+    watts: &str,
+    duration: &str,
+) -> bool {
+    let target = part_target_rows(window, number).into_iter().next();
+    let length = part_duration_rows(window, number).into_iter().next();
+    target.is_some_and(|row| row.text().as_str() == percent && find_label(&row, watts).is_some())
+        && length.is_some_and(|row| row.text().as_str() == duration)
+}
+
+/// The Remove part buttons of every part shown in the window.
+fn remove_part_buttons(window: &adw::ApplicationWindow) -> Vec<gtk::Button> {
+    (1..=8)
+        .flat_map(|number| find_buttons_by_tooltip(window, &format!("Remove part {number}")))
+        .collect()
 }
 
 fn free_ride(secs: u32) -> Block {
@@ -3194,6 +3235,390 @@ fn a_restart_reloads_each_ramp_shape_with_its_steps_and_total_time() {
             ui.wait_until(SHOWN_DEADLINE, || find_label(relaunched, "Total time 8:00")
                 .is_some()),
             "the reopened composer does not show the saved total time of 8:00"
+        );
+    });
+}
+
+#[test]
+fn adding_a_two_part_pattern_shows_its_defaults_and_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add two-part pattern")
+                .expect("the composer has an Add two-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 180), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Pattern").is_some()),
+            "the pattern block is not labelled Pattern"
+        );
+
+        let repetitions = first_row(repetitions_rows(window), "Repetitions");
+        let first_target = first_row(part_target_rows(window, 1), "Part 1 target");
+        let first_duration = first_row(part_duration_rows(window, 1), "Part 1 duration");
+        let second_target = first_row(part_target_rows(window, 2), "Part 2 target");
+        let second_duration = first_row(part_duration_rows(window, 2), "Part 2 duration");
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || repetitions.text().as_str() == "4"
+                && first_target.text().as_str() == "90"
+                && first_duration.text().as_str() == "03:00"
+                && second_target.text().as_str() == "55"
+                && second_duration.text().as_str() == "03:00"),
+            "a new two-part pattern is not 4 repetitions of 90 percent for 03:00, then 55 percent for 03:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&first_target, "180 W")
+                .is_some()),
+            "90 percent of the FTP 200 is not shown as 180 W beside Part 1 target"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&second_target, "110 W")
+                .is_some()),
+            "55 percent of the FTP 200 is not shown as 110 W beside Part 2 target"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 24:00")
+                .is_some()),
+            "the pattern block does not show its 24:00 length"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 24:00")
+                .is_some()),
+            "the composer does not total the pattern block as 24:00"
+        );
+    });
+}
+
+#[test]
+fn adding_a_three_part_pattern_shows_its_defaults_and_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add three-part pattern")
+                .expect("the composer has an Add three-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(80, 180), (95, 180), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "4")
+                && part_shows(window, 1, "80", "160 W", "03:00")
+                && part_shows(window, 2, "95", "190 W", "03:00")
+                && part_shows(window, 3, "55", "110 W", "03:00")),
+            "a new three-part pattern is not 4 repetitions of 80, 95 and 55 percent for 03:00 each, with watts beside them"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 36:00")
+                .is_some()),
+            "four repetitions of three 3:00 parts are not shown as a 36:00 block"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 36:00")
+                .is_some()),
+            "the composer does not total the three-part pattern as 36:00"
+        );
+    });
+}
+
+#[test]
+fn editing_each_part_and_the_repetitions_of_a_pattern_changes_its_file_its_watts_and_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add two-part pattern")
+                .expect("the composer has an Add two-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 180), (55, 180)])],
+        );
+
+        first_row(part_target_rows(window, 2), "Part 2 target").set_text("70");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 180), (70, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || part_shows(
+                window, 2, "70", "140 W", "03:00"
+            )),
+            "70 percent of the FTP 200 is not shown as 140 W beside Part 2 target"
+        );
+
+        first_row(part_duration_rows(window, 1), "Part 1 duration").set_text("02:00");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 120), (70, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 20:00")
+                .is_some()),
+            "four repetitions of 2:00 and 3:00 parts are not shown as a 20:00 block"
+        );
+
+        first_row(repetitions_rows(window), "Repetitions").set_text("2");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(2, &[(90, 120), (70, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 10:00")
+                .is_some()),
+            "two repetitions of 5:00 are not shown as a 10:00 block"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+                .is_some()),
+            "the total time does not follow the 10:00 pattern"
+        );
+    });
+}
+
+#[test]
+fn each_limit_of_a_pattern_shows_its_message_and_writes_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add two-part pattern")
+                .expect("the composer has an Add two-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 180), (55, 180)])],
+        );
+        let file = only_workout_file(&workouts);
+
+        refused(
+            ui,
+            window,
+            &first_row(part_target_rows(window, 1), "Part 1 target"),
+            &file,
+            "0",
+            "90",
+            "Target must be a whole percent from 1 to 300.",
+        );
+        refused(
+            ui,
+            window,
+            &first_row(part_duration_rows(window, 2), "Part 2 duration"),
+            &file,
+            "00:00",
+            "03:00",
+            "Duration must be mm:ss, from 0:01 to 360:00.",
+        );
+        refused(
+            ui,
+            window,
+            &first_row(repetitions_rows(window), "Repetitions"),
+            &file,
+            "0",
+            "4",
+            "Repetitions must be a whole number from 1 to 99.",
+        );
+    });
+}
+
+#[test]
+fn adding_and_removing_parts_keeps_each_watts_with_its_target_and_limits_the_count() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add three-part pattern")
+                .expect("the composer has an Add three-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(80, 180), (95, 180), (55, 180)])],
+        );
+
+        click(
+            &find_buttons_by_tooltip(window, "Remove part 1")
+                .into_iter()
+                .next()
+                .expect("Part 1 has a Remove part 1 button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(95, 180), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || part_shows(
+                window, 1, "95", "190 W", "03:00"
+            ) && part_shows(
+                window, 2, "55", "110 W", "03:00"
+            )),
+            "after removing part 1 the watts do not stay beside their targets"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !remove_part_buttons(window).is_empty()
+                && remove_part_buttons(window)
+                    .iter()
+                    .all(|button| !button.is_sensitive())),
+            "the remove part buttons stay sensitive at 2 parts"
+        );
+
+        click(&find_button(window, "Add part").expect("the composer has an Add part button"));
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(95, 180), (55, 180), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || part_shows(
+                window, 3, "55", "110 W", "03:00"
+            )),
+            "the added part is not a copy of the last part"
+        );
+
+        let mut expected = vec![(95, 180), (55, 180), (55, 180)];
+        for _ in 4..=8 {
+            click(&find_button(window, "Add part").expect("the composer has an Add part button"));
+            let last = *expected.last().expect("a part to copy");
+            expected.push(last);
+            wait_for_block_rows(ui, window, &workouts, &[pattern(4, &expected)]);
+        }
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                "Block length 1:36:00"
+            )
+            .is_some()),
+            "four repetitions of eight 3:00 parts are not shown as a 1:36:00 block"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Add part")
+                .is_some_and(|button| !button.is_sensitive())),
+            "the Add part button stays sensitive at 8 parts"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || remove_part_buttons(window)
+                .iter()
+                .all(|button| button.is_sensitive())),
+            "the remove part buttons are not sensitive at 8 parts"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_pattern_with_its_edits_and_total_time() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add two-part pattern")
+                .expect("the composer has an Add two-part pattern button"),
+        );
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(4, &[(90, 180), (55, 180)])],
+        );
+        first_row(part_target_rows(window, 2), "Part 2 target").set_text("70");
+        first_row(repetitions_rows(window), "Repetitions").set_text("2");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[pattern(2, &[(90, 180), (70, 180)])],
+        );
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("12:00"))),
+            "the library does not list the saved pattern's 12:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(relaunched)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "2")
+                && part_shows(relaunched, 2, "70", "140 W", "03:00")),
+            "the reopened composer does not show the saved 2 repetitions and Part 2 at 70 percent"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                relaunched,
+                "Total time 12:00"
+            )
+            .is_some()),
+            "the reopened composer does not show the saved pattern's total time"
         );
     });
 }

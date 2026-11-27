@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, Purpose, Workout, format_total, stepped_level};
+use crate::{Block, Ftp, PatternPart, Purpose, Workout, format_total, stepped_level};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
@@ -24,16 +24,18 @@ const NUDGE_MAX: u32 = 150;
 const GRADE_MIN: i32 = -10;
 const GRADE_MAX: i32 = 20;
 
-/// Which part of an intervals block a part is.
+/// Which part a planned part is: the work or rest of an intervals block, or the part of a pattern block, counted from 1 among the parts of one repetition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IntervalPart {
     /// The work part of a repetition.
     Work,
     /// The rest part of a repetition.
     Rest,
+    /// Part `number` of `count` parts in each repetition of a pattern block.
+    Part { number: u32, count: u32 },
 }
 
-/// The label of a part of an intervals block: whether it is work or rest, and which repetition of how many it belongs to. Repetitions count from 1.
+/// The label of a planned part: which part it is and which repetition of how many it belongs to. Repetitions count from 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PartLabel {
     pub part: IntervalPart,
@@ -44,11 +46,15 @@ pub struct PartLabel {
 impl fmt::Display for PartLabel {
     /// Writes the label as the rider reads it, such as "Work 2 of 4".
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self.part {
-            IntervalPart::Work => "Work",
-            IntervalPart::Rest => "Rest",
-        };
-        write!(f, "{name} {} of {}", self.repetition, self.repetitions)
+        match self.part {
+            IntervalPart::Work => write!(f, "Work {} of {}", self.repetition, self.repetitions),
+            IntervalPart::Rest => write!(f, "Rest {} of {}", self.repetition, self.repetitions),
+            IntervalPart::Part { number, count } => write!(
+                f,
+                "Part {number} of {count}, repetition {} of {}",
+                self.repetition, self.repetitions
+            ),
+        }
     }
 }
 
@@ -216,6 +222,9 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                     })
                     .collect(),
             )),
+            Block::Pattern { repetitions, parts } => {
+                Ok(pattern_block(*block, repetitions, parts.as_slice()))
+            }
             Block::FreeRide { duration_secs } => Ok(PlannedBlock::new(
                 *block,
                 vec![PlannedPart {
@@ -263,6 +272,27 @@ fn intervals_block(
         }
     }
     PlannedBlock::new(source, parts)
+}
+
+/// The parts of a pattern block: every repetition runs each of its parts in order, so a part is planned once per repetition. Each planned part is labelled with its place among the parts of one repetition.
+fn pattern_block(source: Block, repetitions: u32, parts: &[PatternPart]) -> PlannedBlock {
+    let count = u32::try_from(parts.len()).unwrap_or(u32::MAX);
+    let mut planned = Vec::new();
+    for repetition in 1..=repetitions {
+        for (index, part) in parts.iter().enumerate() {
+            let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
+            planned.push(PlannedPart {
+                target: PartTarget::Hold(part.target_percent),
+                duration: secs(part.duration_secs),
+                label: Some(PartLabel {
+                    part: IntervalPart::Part { number, count },
+                    repetition,
+                    repetitions,
+                }),
+            });
+        }
+    }
+    PlannedBlock::new(source, planned)
 }
 
 /// What the trainer must be told. `Start` and `Resume` both start the trainer; `Pause` pauses it, and `Stop` ends the ride.
@@ -607,6 +637,9 @@ impl Ride {
             } => format!(
                 "Stepped ramp {start_percent}% to {end_percent}%, {steps} steps, {duration}"
             ),
+            Block::Pattern {
+                repetitions, parts, ..
+            } => format!("Pattern {repetitions} × {} parts, {duration}", parts.len()),
             Block::FreeRide { .. } => format!("Free ride, {duration}"),
         }
     }

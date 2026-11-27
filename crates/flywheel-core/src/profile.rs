@@ -149,6 +149,13 @@ pub fn profile(workout: &Workout) -> Profile {
                     builder.level(level, level, step_secs);
                 }
             }
+            Block::Pattern { repetitions, parts } => {
+                for _ in 0..repetitions {
+                    for part in parts.as_slice() {
+                        builder.level(part.target_percent, part.target_percent, part.duration_secs);
+                    }
+                }
+            }
             Block::FreeRide { duration_secs } => builder.free(duration_secs),
         }
     }
@@ -312,13 +319,9 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
             rest_percent,
             rest_secs,
         } => {
-            let times = if repetitions == 1 {
-                "1 time".to_owned()
-            } else {
-                format!("{repetitions} times")
-            };
             let work = format!(
-                "{times} {} at {}",
+                "{} {} at {}",
+                times_text(repetitions),
                 duration_text(work_secs),
                 target_text(work_percent, ftp)
             );
@@ -343,6 +346,21 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
             target_text(start_percent, ftp),
             target_text(end_percent, ftp)
         ),
+        Block::Pattern { repetitions, parts } => {
+            let each = parts
+                .as_slice()
+                .iter()
+                .map(|part| {
+                    format!(
+                        "{} at {}",
+                        duration_text(part.duration_secs),
+                        target_text(part.target_percent, ftp)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" then ");
+            format!("pattern, {} {each}", times_text(repetitions))
+        }
         Block::FreeRide { duration_secs } => {
             format!("free ride, {}, no target", duration_text(duration_secs))
         }
@@ -355,6 +373,15 @@ fn kind_word(purpose: Option<Purpose>, kind: &str) -> String {
     match purpose {
         Some(purpose) => purpose.label().to_lowercase(),
         None => kind.to_owned(),
+    }
+}
+
+/// A repetition count as the rider reads it: "1 time", or "4 times" and so on.
+fn times_text(repetitions: u32) -> String {
+    if repetitions == 1 {
+        "1 time".to_owned()
+    } else {
+        format!("{repetitions} times")
     }
 }
 

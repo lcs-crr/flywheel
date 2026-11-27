@@ -1,12 +1,14 @@
 //! One block of a workout, and the watts its target resolves to for an FTP.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Ftp;
 use crate::limits::{
-    BLOCK_SECS_MAX, LimitError, check_block_secs, check_end_percent, check_repetitions,
-    check_rest_percent, check_rest_secs, check_start_percent, check_steps, check_target_percent,
-    check_work_percent, check_work_secs,
+    BLOCK_SECS_MAX, LimitError, PATTERN_PARTS_MAX, check_block_secs, check_end_percent,
+    check_parts_count, check_repetitions, check_rest_percent, check_rest_secs, check_start_percent,
+    check_steps, check_target_percent, check_work_percent, check_work_secs,
 };
 
 /// What a steady or ramp block is for: an optional label that names the part of the workout it belongs to. It changes nothing about how the block is ridden.
@@ -35,7 +37,82 @@ impl Purpose {
     }
 }
 
-/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. A stepped ramp block holds a series of equal steady levels that go in even stages from its start target to its end target, each for the same step duration, so its length is its steps times its step duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. A steady or ramp block may also carry an optional purpose, a label that says what the block is for. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
+/// One part of a pattern block: hold `target_percent` of FTP for `duration_secs` seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PatternPart {
+    pub target_percent: u32,
+    pub duration_secs: u32,
+}
+
+/// The parts of a pattern block, two to eight of them in order. The parts are stored inline, so a `Block` stays `Copy`. The slots past the used parts always hold the same filler, so two patterns with the same parts are equal. It serializes as a plain array of the parts.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(try_from = "Vec<PatternPart>", into = "Vec<PatternPart>")]
+pub struct PatternParts {
+    parts: [PatternPart; PATTERN_PARTS_MAX],
+    len: u8,
+}
+
+/// The filler in the slots past the used parts of a pattern.
+const UNUSED_PART: PatternPart = PatternPart {
+    target_percent: 0,
+    duration_secs: 0,
+};
+
+impl PatternParts {
+    /// The parts of a pattern block, in order, checked against the part count limits: two to eight parts.
+    pub fn new(parts: &[PatternPart]) -> Result<Self, LimitError> {
+        check_parts_count(parts.len())?;
+        let mut slots = [UNUSED_PART; PATTERN_PARTS_MAX];
+        slots[..parts.len()].copy_from_slice(parts);
+        Ok(Self {
+            parts: slots,
+            len: parts.len() as u8,
+        })
+    }
+
+    /// The parts, in order.
+    pub fn as_slice(&self) -> &[PatternPart] {
+        &self.parts[..self.len()]
+    }
+
+    /// How many parts there are, from 2 to 8. A pattern is never empty, so there is no `is_empty`.
+    #[allow(clippy::len_without_is_empty)]
+    pub fn len(&self) -> usize {
+        usize::from(self.len)
+    }
+}
+
+impl PartialEq for PatternParts {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl Eq for PatternParts {}
+
+impl fmt::Debug for PatternParts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("PatternParts")
+            .field(&self.as_slice())
+            .finish()
+    }
+}
+
+impl TryFrom<Vec<PatternPart>> for PatternParts {
+    type Error = LimitError;
+
+    fn try_from(parts: Vec<PatternPart>) -> Result<Self, Self::Error> {
+        Self::new(&parts)
+    }
+}
+
+impl From<PatternParts> for Vec<PatternPart> {
+    fn from(parts: PatternParts) -> Self {
+        parts.as_slice().to_vec()
+    }
+}
+
+/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. A stepped ramp block holds a series of equal steady levels that go in even stages from its start target to its end target, each for the same step duration, so its length is its steps times its step duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A pattern block repeats a series of two or more parts, each with its own target and duration, and its length is its repetitions times the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. A steady or ramp block may also carry an optional purpose, a label that says what the block is for. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
@@ -70,6 +147,11 @@ pub enum Block {
         end_percent: u32,
         steps: u32,
         step_secs: u32,
+    },
+    /// Repeat `repetitions` times the series of `parts`, each part holding its own target for its own duration. The parts go in order within every repetition, so the block lasts `repetitions` times the sum of its parts.
+    Pattern {
+        repetitions: u32,
+        parts: PatternParts,
     },
     /// Last `duration_secs` seconds with no target power: the trainer leaves ERG mode and the rider chooses the effort.
     FreeRide { duration_secs: u32 },
@@ -139,6 +221,13 @@ impl Block {
         })
     }
 
+    /// A pattern block, checked against the limits of its repetitions, of each part's target and duration, of the number of parts, and of the length of the whole block.
+    pub fn pattern(repetitions: u32, parts: &[PatternPart]) -> Result<Self, LimitError> {
+        let parts = PatternParts::new(parts)?;
+        check_pattern(repetitions, parts.as_slice())?;
+        Ok(Self::Pattern { repetitions, parts })
+    }
+
     /// A stepped ramp block, checked against the limits of each end, of the step count, of the step duration and of the length of the whole block.
     pub fn stepped_ramp(
         start_percent: u32,
@@ -155,11 +244,14 @@ impl Block {
         })
     }
 
-    /// The purpose of a steady or ramp block, or None when it has none. A stepped ramp, an intervals block or a free-ride block has no purpose.
+    /// The purpose of a steady or ramp block, or None when it has none. A stepped ramp, an intervals block, a pattern block or a free-ride block has no purpose.
     pub fn purpose(self) -> Option<Purpose> {
         match self {
             Self::Steady { purpose, .. } | Self::Ramp { purpose, .. } => purpose,
-            Self::Intervals { .. } | Self::SteppedRamp { .. } | Self::FreeRide { .. } => None,
+            Self::Intervals { .. }
+            | Self::SteppedRamp { .. }
+            | Self::Pattern { .. }
+            | Self::FreeRide { .. } => None,
         }
     }
 
@@ -170,6 +262,7 @@ impl Block {
             Self::Ramp { .. }
             | Self::SteppedRamp { .. }
             | Self::Intervals { .. }
+            | Self::Pattern { .. }
             | Self::FreeRide { .. } => None,
         }
     }
@@ -185,11 +278,12 @@ impl Block {
             Self::Steady { .. }
             | Self::SteppedRamp { .. }
             | Self::Intervals { .. }
+            | Self::Pattern { .. }
             | Self::FreeRide { .. } => None,
         }
     }
 
-    /// The duration in seconds, for every kind. An intervals block lasts its repetitions times its work and rest. A block read from a file can hold values that make that longer than a u32, so the length saturates at the largest u32 instead of overflowing.
+    /// The duration in seconds, for every kind. An intervals block lasts its repetitions times its work and rest, and a pattern block lasts its repetitions times the sum of its parts. A block read from a file can hold values that make that longer than a u32, so the length saturates at the largest u32 instead of overflowing.
     pub fn duration_secs(self) -> u32 {
         match self {
             Self::Steady { duration_secs, .. }
@@ -206,10 +300,13 @@ impl Block {
             Self::SteppedRamp {
                 steps, step_secs, ..
             } => u32::try_from(stepped_secs(steps, step_secs)).unwrap_or(u32::MAX),
+            Self::Pattern { repetitions, parts } => {
+                u32::try_from(pattern_secs(repetitions, parts.as_slice())).unwrap_or(u32::MAX)
+            }
         }
     }
 
-    /// Checks the limits of a block that was not made by a constructor, such as one read from a file. An intervals block is checked by the same rules as its constructor.
+    /// Checks the limits of a block that was not made by a constructor, such as one read from a file. An intervals block and a pattern block are checked by the same rules as their constructors.
     pub(crate) fn check(self) -> Result<(), LimitError> {
         match self {
             Self::Steady {
@@ -249,9 +346,29 @@ impl Block {
                 steps,
                 step_secs,
             } => check_stepped_ramp(start_percent, end_percent, steps, step_secs),
+            Self::Pattern { repetitions, parts } => check_pattern(repetitions, parts.as_slice()),
             Self::FreeRide { duration_secs } => check_block_secs(duration_secs),
         }
     }
+}
+
+/// Checks the fields of a pattern block: the repetitions first, then each part's target and then its duration, in order, then the length of the whole block. The constructor and `check` share it, so a block made in code and one read from a file are held to the same limits.
+fn check_pattern(repetitions: u32, parts: &[PatternPart]) -> Result<(), LimitError> {
+    check_repetitions(repetitions)?;
+    for part in parts {
+        check_target_percent(part.target_percent)?;
+        check_block_secs(part.duration_secs)?;
+    }
+    if pattern_secs(repetitions, parts) > u64::from(BLOCK_SECS_MAX) {
+        return Err(LimitError::BlockTooLong);
+    }
+    Ok(())
+}
+
+/// The length of a pattern block in seconds, as a u64: its repetitions times the sum of its parts. The sum cannot overflow, and the product saturates, so any u32 inputs are safe.
+fn pattern_secs(repetitions: u32, parts: &[PatternPart]) -> u64 {
+    let each_repetition: u64 = parts.iter().map(|part| u64::from(part.duration_secs)).sum();
+    u64::from(repetitions).saturating_mul(each_repetition)
 }
 
 /// A steady block with the given purpose, checked against the target and duration limits.
