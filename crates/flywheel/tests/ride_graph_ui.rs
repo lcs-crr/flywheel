@@ -1,4 +1,4 @@
-// Checks the ride page's profile graph under Broadway: it is shown on an ordinary ride and on an FTP test, it sits between the readings and the buttons, its now marker follows the ride clock and holds through a pause, its stretch and axis follow the workout, the rider can scroll it by wheel, trackpad or drag and it returns to following the ride by itself, it reads out the workout, and it is hidden once the ride is over or stopped. The test moves the clock itself, so a ride of half an hour takes well under a second.
+// Checks the ride page's profile graph under Broadway: it is shown on an ordinary ride and on an FTP test, it sits between the readings and the buttons, its now marker follows the ride clock and holds through a pause, its stretch and axis follow the workout, the rider can scroll it by wheel, trackpad or drag, or from the keyboard once Tab has given it the focus (Left and Right move it, Home returns it to following the ride, and Escape still asks before leaving), and it returns to following the ride by itself, it reads out the workout, and it is hidden once the ride is over or stopped. The test moves the clock itself, so a ride of half an hour takes well under a second.
 
 mod common;
 
@@ -21,8 +21,9 @@ use flywheel_core::{
     Block, Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
     RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Viewport, Workout, summary,
 };
-use flywheel_trainer::fake::FakeBackend;
+use flywheel_trainer::fake::{Command, FakeBackend};
 use flywheel_trainer::{Features, Reading};
+use gtk::glib::translate::IntoGlib;
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -433,6 +434,65 @@ fn drag_cancel(window: &impl IsA<gtk::Widget>) {
 /// Whether the Back to now button is shown on the ride page. `find_button` finds only the buttons that are mapped.
 fn back_to_now_shown(window: &impl IsA<gtk::Widget>) -> bool {
     find_button(window, "Back to now").is_some()
+}
+
+/// How many Tab presses the rider may need to reach the ride graph from the start of the ride page.
+const TAB_STEPS: usize = 20;
+
+/// Moves the keyboard focus forward with Tab, as the rider does, until the ride graph has it. It returns whether the graph has the focus within `TAB_STEPS` presses.
+///
+/// GTK shows focus rings once the window's focus-visible is set, and it sets that from keyboard input. The tests send no key events to the window, so this sets it as the Tab key does; without it the graph would have the focus but not show it.
+fn tab_to_graph(window: &adw::ApplicationWindow) -> bool {
+    window.set_focus_visible(true);
+    for _ in 0..TAB_STEPS {
+        if graph(window).is_some_and(|profile| profile.is_focus()) {
+            return true;
+        }
+        window.child_focus(gtk::DirectionType::TabForward);
+    }
+    graph(window).is_some_and(|profile| profile.is_focus())
+}
+
+/// Presses a key while the ride graph has the keyboard focus. The press goes to the graph's key controller, as GTK delivers it to the focused widget, and the result is whether the graph stops it. A press it does not stop goes on to the ride page.
+fn press_graph_key(
+    window: &impl IsA<gtk::Widget>,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+) -> bool {
+    assert_graph_shown(window, "press a key on");
+    assert!(
+        graph(window).is_some_and(|profile| profile.is_focus()),
+        "the ride graph does not have the keyboard focus, so the key does not reach it"
+    );
+    graph_controller::<gtk::EventControllerKey>(window)
+        .emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0u32, &state])
+}
+
+/// The ride page, which holds the Escape-to-leave handler. It is the page whose title is the ride's workout.
+fn ride_page(window: &impl IsA<gtk::Widget>) -> Option<adw::NavigationPage> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
+        .find(|page| page.is_mapped() && page.title().as_str() == WORKOUT)
+}
+
+/// Presses Escape on the ride page, and checks that the page takes the key. The ride graph has the focus in the tests that use this, so the press passes the graph first.
+fn press_escape(window: &impl IsA<gtk::Widget>) {
+    let page = ride_page(window).expect("the ride page is shown");
+    let controllers = page.observe_controllers();
+    let key = (0..controllers.n_items())
+        .filter_map(|index| controllers.item(index))
+        .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
+        .expect("the ride page has a key controller");
+    let handled = key.emit_by_name::<bool>(
+        "key-pressed",
+        &[
+            &gtk::gdk::Key::Escape.into_glib(),
+            &0u32,
+            &gtk::gdk::ModifierType::empty(),
+        ],
+    );
+    assert!(handled, "the ride page does not take Escape");
 }
 
 #[test]
@@ -1833,6 +1893,522 @@ fn a_drag_cancelled_while_held_still_returns_the_profile_ten_seconds_after_the_c
             following.start_secs(),
             following.end_secs(),
             "the profile does not return to following the ride 10 s after the drag was cancelled",
+        );
+    });
+}
+
+#[test]
+fn tab_moves_the_keyboard_focus_to_the_ride_graph_and_the_graph_shows_it_has_focus() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        start_ride(ui, &window, &backend, WORKOUT);
+
+        assert!(
+            tab_to_graph(&window),
+            "Tab does not move the keyboard focus to the ride graph within {TAB_STEPS} presses"
+        );
+        let profile = graph(&window).expect("the ride page has the graph");
+        assert!(
+            profile.has_focus(),
+            "the ride graph is not the focus of the window"
+        );
+        assert!(
+            profile
+                .state_flags()
+                .contains(gtk::StateFlags::FOCUS_VISIBLE),
+            "the ride graph has the focus but does not show it"
+        );
+    });
+}
+
+#[test]
+fn left_and_right_move_the_profile_thirty_seconds_and_show_back_to_now() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert_eq!(view(&window), Some((750, 1350)));
+        assert!(
+            tab_to_graph(&window),
+            "Tab does not move the keyboard focus to the ride graph"
+        );
+
+        let none = gtk::gdk::ModifierType::empty();
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Left, none),
+            "the ride graph does not take Left"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            720,
+            1320,
+            "Left does not move the profile 30 s earlier",
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "the Back to now button is not shown after Left"
+        );
+
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Right, none),
+            "the ride graph does not take Right"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            750,
+            1350,
+            "Right does not move the profile 30 s later",
+        );
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Right, none),
+            "the ride graph does not take Right"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            780,
+            1380,
+            "a second Right does not move the profile 30 s later",
+        );
+    });
+}
+
+#[test]
+fn many_right_presses_stop_the_profile_at_the_end_of_the_workout() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        // From 750 s, fifteen presses of 30 s reach the last start the workout allows, 1200 s, and the rest do nothing.
+        for _ in 0..20 {
+            assert!(
+                press_graph_key(
+                    &window,
+                    gtk::gdk::Key::Right,
+                    gtk::gdk::ModifierType::empty()
+                ),
+                "the ride graph does not take Right"
+            );
+        }
+        wait_for_view(
+            ui,
+            &window,
+            1200,
+            1800,
+            "the profile does not stop at the end of the workout",
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((1200, 1800)),
+            "the profile moves past the end of the workout"
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "Back to now is hidden at the end of the workout"
+        );
+    });
+}
+
+#[test]
+fn a_left_press_at_the_start_of_the_workout_does_nothing_and_shows_no_back_to_now() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "the profile does not start at the start of the workout"
+        );
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        assert!(
+            press_graph_key(
+                &window,
+                gtk::gdk::Key::Left,
+                gtk::gdk::ModifierType::empty()
+            ),
+            "the ride graph does not take Left"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((0, 600)),
+            "Left moves the profile before the start of the workout"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "Back to now is shown after Left at the start of the workout"
+        );
+    });
+}
+
+#[test]
+fn home_returns_the_profile_to_following_the_ride_and_hides_back_to_now() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+        assert!(
+            press_graph_key(
+                &window,
+                gtk::gdk::Key::Left,
+                gtk::gdk::ModifierType::empty()
+            ),
+            "the ride graph does not take Left"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            720,
+            1320,
+            "Left does not move the profile 30 s earlier",
+        );
+
+        assert!(
+            press_graph_key(
+                &window,
+                gtk::gdk::Key::Home,
+                gtk::gdk::ModifierType::empty()
+            ),
+            "the ride graph does not take Home"
+        );
+        let following = Viewport::following(900, 1_800);
+        wait_for_view(
+            ui,
+            &window,
+            following.start_secs(),
+            following.end_secs(),
+            "Home does not return the profile to following the ride",
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !back_to_now_shown(&window)),
+            "Back to now stays shown after Home returns the profile to following the ride"
+        );
+    });
+}
+
+#[test]
+fn home_while_the_profile_already_follows_the_ride_does_nothing() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        assert!(
+            press_graph_key(
+                &window,
+                gtk::gdk::Key::Home,
+                gtk::gdk::ModifierType::empty()
+            ),
+            "the ride graph does not take Home"
+        );
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((750, 1350)),
+            "Home moves the profile that follows the ride"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "Back to now is shown after Home while following"
+        );
+    });
+}
+
+#[test]
+fn the_keys_return_the_profile_to_following_ten_seconds_after_the_last_key_press() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+        let none = gtk::gdk::ModifierType::empty();
+
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Left, none),
+            "the ride graph does not take Left"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            720,
+            1320,
+            "Left does not move the profile 30 s earlier",
+        );
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((720, 1320)),
+            "the profile returned to following 9 s after the key press"
+        );
+
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Left, none),
+            "the ride graph does not take Left"
+        );
+        wait_for_view(
+            ui,
+            &window,
+            690,
+            1290,
+            "a second Left does not move the profile 30 s earlier",
+        );
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((690, 1290)),
+            "the profile returned to following 9 s after the last key press"
+        );
+        assert!(
+            back_to_now_shown(&window),
+            "Back to now is hidden before the profile returns"
+        );
+
+        advance(ui, &clock, secs(2));
+        let following = Viewport::following(920, 1_800);
+        wait_for_view(
+            ui,
+            &window,
+            following.start_secs(),
+            following.end_secs(),
+            "the profile does not return to following 10 s after the last key press",
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !back_to_now_shown(&window)),
+            "the Back to now button stays shown after the profile returns"
+        );
+    });
+}
+
+#[test]
+fn escape_on_the_focused_graph_still_asks_before_leaving_and_does_not_stop_the_ride() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 300);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        assert!(
+            !press_graph_key(
+                &window,
+                gtk::gdk::Key::Escape,
+                gtk::gdk::ModifierType::empty()
+            ),
+            "the ride graph takes Escape, so the ride page cannot ask before leaving"
+        );
+        press_escape(&window);
+        wait_for_label(ui, &window, STOP_QUESTION);
+        let trainer = backend.last_connected().expect("the trainer is connected");
+        assert_eq!(
+            trainer.commands(),
+            vec![Command::Start],
+            "Escape sent the trainer a command before the rider answered the question"
+        );
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 305.0);
+    });
+}
+
+#[test]
+fn keys_during_the_countdown_riding_and_a_pause_never_change_the_ride_its_targets_or_the_clock() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        let trainer = backend.last_connected().expect("the trainer is connected");
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+        let none = gtk::gdk::ModifierType::empty();
+
+        // During the countdown, Right moves the profile and nothing else.
+        let targets = trainer.target_history();
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Right, none),
+            "the ride graph does not take Right"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((30, 630))),
+            "Right during the countdown does not move the profile; it shows {:?}",
+            view(&window)
+        );
+        assert!(
+            shows(&window, "Starting in 5"),
+            "the countdown moved during a key press"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "the trainer was sent a target by a key press during the countdown"
+        );
+
+        // While riding, Left moves the profile and nothing else.
+        ride_to(ui, &window, &clock, 300);
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "the ride is not in its first block"
+        );
+        assert!(
+            shows(&window, "Target 100% (200 W)"),
+            "the ride does not show its target"
+        );
+        let before = view(&window);
+        let targets = trainer.target_history();
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Left, none),
+            "the ride graph does not take Left"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) != before),
+            "Left while riding does not move the profile"
+        );
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "a key press while riding changed the block"
+        );
+        assert!(
+            shows(&window, "Target 100% (200 W)"),
+            "a key press while riding changed the target"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "a key press while riding sent the trainer a target"
+        );
+        assert_eq!(
+            now_secs(&window),
+            Some(300.0),
+            "a key press while riding moved the now marker"
+        );
+
+        // While paused, Right moves the profile and nothing else.
+        click(&find_button(&window, "Pause").expect("the Pause button"));
+        wait_for_label(ui, &window, "Resume");
+        let before = view(&window);
+        let targets = trainer.target_history();
+        assert!(
+            press_graph_key(&window, gtk::gdk::Key::Right, none),
+            "the ride graph does not take Right"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) != before),
+            "Right while paused does not move the profile"
+        );
+        assert!(
+            shows(&window, "Resume"),
+            "a key press while paused resumed the ride"
+        );
+        assert!(
+            shows(&window, "Block 1 of 3"),
+            "a key press while paused changed the block"
+        );
+        assert_eq!(
+            trainer.target_history(),
+            targets,
+            "a key press while paused sent the trainer a target"
+        );
+        assert_eq!(
+            now_secs(&window),
+            Some(300.0),
+            "a key press while paused moved the now marker"
+        );
+
+        click(&find_button(&window, "Resume").expect("the Resume button"));
+        wait_for_label(ui, &window, "Pause");
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 305.0);
+    });
+}
+
+#[test]
+fn other_keys_and_control_alt_or_shift_with_left_right_or_home_do_not_move_the_profile() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        let none = gtk::gdk::ModifierType::empty();
+        for (key, state) in [
+            (gtk::gdk::Key::Up, none),
+            (gtk::gdk::Key::Down, none),
+            (gtk::gdk::Key::Page_Up, none),
+            (gtk::gdk::Key::Page_Down, none),
+            (gtk::gdk::Key::Left, gtk::gdk::ModifierType::CONTROL_MASK),
+            (gtk::gdk::Key::Right, gtk::gdk::ModifierType::CONTROL_MASK),
+            (gtk::gdk::Key::Home, gtk::gdk::ModifierType::CONTROL_MASK),
+            (gtk::gdk::Key::Right, gtk::gdk::ModifierType::SHIFT_MASK),
+            (gtk::gdk::Key::Left, gtk::gdk::ModifierType::ALT_MASK),
+        ] {
+            assert!(
+                !press_graph_key(&window, key, state),
+                "the ride graph takes {key:?} held with {state:?}"
+            );
+        }
+        ui.pump_for(Duration::from_millis(250));
+        assert_eq!(
+            view(&window),
+            Some((750, 1350)),
+            "a key the profile does not take moved it"
+        );
+        assert!(
+            !back_to_now_shown(&window),
+            "a key the profile does not take shows Back to now"
         );
     });
 }

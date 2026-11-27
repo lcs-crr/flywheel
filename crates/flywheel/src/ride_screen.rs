@@ -27,6 +27,26 @@ const TICK: Duration = Duration::from_millis(100);
 /// The height of the profile on the ride page in pixels, a little shorter than the composer's.
 const GRAPH_HEIGHT_PX: i32 = 140;
 
+/// The focus ring of the profile on the ride page. GTK draws no focus ring for a plain drawing area, so the rule draws the outline itself, in the theme's accent colour and only while the focus is visible, as keyboard focus is.
+const GRAPH_FOCUS_CSS: &str = "#ride-profile:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -2px; }";
+
+/// Adds `GRAPH_FOCUS_CSS` to the display once for the whole process, so that the ride pages do not each add a provider.
+fn load_graph_focus_css() {
+    static LOADED: std::sync::Once = std::sync::Once::new();
+    LOADED.call_once(|| {
+        let Some(display) = gdk::Display::default() else {
+            return;
+        };
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(GRAPH_FOCUS_CSS);
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    });
+}
+
 const COUNTDOWN_PAGE: &str = "countdown";
 const RIDING_PAGE: &str = "riding";
 const COMPLETE_PAGE: &str = "complete";
@@ -444,10 +464,14 @@ impl SimpleComponent for RideScreen {
         grades.append(&grade_down);
         grades.append(&grade_up);
 
+        load_graph_focus_css();
         let graph = Chart::new();
         graph.set_widget_name("ride-profile");
         graph.set_content_height(GRAPH_HEIGHT_PX);
         graph.update_property(&[gtk::accessible::Property::Label("Ride profile")]);
+        // The rider reaches the profile with Tab and scrolls it from the keyboard, so it takes focus here, on the ride page's copy only.
+        graph.set_can_focus(true);
+        graph.set_focusable(true);
 
         let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
         let scroll_chart = graph.clone();
@@ -458,6 +482,23 @@ impl SimpleComponent for RideScreen {
             glib::Propagation::Stop
         });
         graph.add_controller(scroll);
+
+        // Left, Right and Home scroll the profile from the keyboard while it has the focus. Any other key, and Escape in particular, goes on to the page.
+        let graph_keys = gtk::EventControllerKey::new();
+        let graph_key_sender = sender.clone();
+        graph_keys.connect_key_pressed(move |_, key, _, state| {
+            match key_scroll(key, state) {
+                Some(GraphKeyAction::Scroll { seconds }) => {
+                    graph_key_sender.input(RideScreenInput::ScrollGraph { seconds });
+                }
+                Some(GraphKeyAction::BackToNow) => {
+                    graph_key_sender.input(RideScreenInput::BackToNow)
+                }
+                None => return glib::Propagation::Proceed,
+            }
+            glib::Propagation::Stop
+        });
+        graph.add_controller(graph_keys);
 
         let drag = gtk::GestureDrag::new();
         drag.set_button(gdk::BUTTON_PRIMARY);
@@ -1250,12 +1291,44 @@ impl RideScreen {
 /// How far one notch of a mouse wheel moves the profile on the ride page, in seconds.
 const WHEEL_STEP_SECS: f64 = 30.0;
 
+/// How far one press of the Left or Right key moves the profile on the ride page, in seconds.
+const KEY_STEP_SECS: f64 = 30.0;
+
 /// How far a scroll moves the profile, in seconds, from its deltas on each axis and the unit they come in. A wheel moves it by `WHEEL_STEP_SECS` a notch, and a trackpad moves it by its pixels, converted through the plot's width. The two axes add up, so a vertical wheel scrolls the profile sideways too.
 fn scroll_seconds(dx: f64, dy: f64, unit: gdk::ScrollUnit, plot_width_px: f64) -> f64 {
     let delta = dx + dy;
     match unit {
         gdk::ScrollUnit::Surface => Viewport::seconds_for_pixels(delta, plot_width_px),
         _ => delta * WHEEL_STEP_SECS,
+    }
+}
+
+/// What a key press does to the profile on the ride page.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum GraphKeyAction {
+    /// Moves the profile by `seconds`, as `RideScreenInput::ScrollGraph` does: later for a positive step and earlier for a negative one.
+    Scroll { seconds: f64 },
+    /// Returns the profile to following the ride now, as `RideScreenInput::BackToNow` does.
+    BackToNow,
+}
+
+/// The action that a key press with `state` held does to the profile on the ride page, or None when the profile does not take the key. Left and Right move it a step earlier and later, and Home (or the keypad's Home) returns it to following the ride. A press with Control, Alt or Shift held is left to the page, and Caps Lock does not count.
+fn key_scroll(key: gdk::Key, state: gdk::ModifierType) -> Option<GraphKeyAction> {
+    let held = gdk::ModifierType::CONTROL_MASK
+        | gdk::ModifierType::ALT_MASK
+        | gdk::ModifierType::SHIFT_MASK;
+    if state.intersects(held) {
+        return None;
+    }
+    match key {
+        gdk::Key::Left => Some(GraphKeyAction::Scroll {
+            seconds: -KEY_STEP_SECS,
+        }),
+        gdk::Key::Right => Some(GraphKeyAction::Scroll {
+            seconds: KEY_STEP_SECS,
+        }),
+        gdk::Key::Home | gdk::Key::KP_Home => Some(GraphKeyAction::BackToNow),
+        _ => None,
     }
 }
 
@@ -1317,5 +1390,75 @@ mod tests {
             scroll_seconds(0.0, 100.0, gdk::ScrollUnit::Surface, -4.0),
             0.0
         );
+    }
+
+    #[test]
+    fn left_and_right_move_the_profile_thirty_seconds_earlier_and_later() {
+        let none = gdk::ModifierType::empty();
+        assert_eq!(
+            key_scroll(gdk::Key::Left, none),
+            Some(GraphKeyAction::Scroll { seconds: -30.0 })
+        );
+        assert_eq!(
+            key_scroll(gdk::Key::Right, none),
+            Some(GraphKeyAction::Scroll { seconds: 30.0 })
+        );
+    }
+
+    #[test]
+    fn home_and_the_keypad_home_return_the_profile_to_following_now() {
+        let none = gdk::ModifierType::empty();
+        assert_eq!(
+            key_scroll(gdk::Key::Home, none),
+            Some(GraphKeyAction::BackToNow)
+        );
+        assert_eq!(
+            key_scroll(gdk::Key::KP_Home, none),
+            Some(GraphKeyAction::BackToNow)
+        );
+    }
+
+    #[test]
+    fn a_key_with_control_alt_or_shift_held_is_left_to_the_page() {
+        for held in [
+            gdk::ModifierType::CONTROL_MASK,
+            gdk::ModifierType::ALT_MASK,
+            gdk::ModifierType::SHIFT_MASK,
+        ] {
+            assert_eq!(key_scroll(gdk::Key::Left, held), None, "{held:?} with Left");
+            assert_eq!(
+                key_scroll(gdk::Key::Right, held),
+                None,
+                "{held:?} with Right"
+            );
+            assert_eq!(key_scroll(gdk::Key::Home, held), None, "{held:?} with Home");
+        }
+    }
+
+    #[test]
+    fn caps_lock_does_not_stop_the_keys() {
+        let caps = gdk::ModifierType::LOCK_MASK;
+        assert_eq!(
+            key_scroll(gdk::Key::Right, caps),
+            Some(GraphKeyAction::Scroll { seconds: 30.0 })
+        );
+        assert_eq!(
+            key_scroll(gdk::Key::Home, caps),
+            Some(GraphKeyAction::BackToNow)
+        );
+    }
+
+    #[test]
+    fn other_keys_are_left_to_the_page_so_escape_still_leaves() {
+        let none = gdk::ModifierType::empty();
+        for key in [
+            gdk::Key::Escape,
+            gdk::Key::Up,
+            gdk::Key::Down,
+            gdk::Key::Tab,
+            gdk::Key::Page_Up,
+        ] {
+            assert_eq!(key_scroll(key, none), None, "{key:?}");
+        }
     }
 }

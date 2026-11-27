@@ -1,4 +1,4 @@
-//! The workout profile in the composer: power against time, drawn with cairo on a `gtk::DrawingArea`. Screen readers get the sentence that `flywheel_core::summary` writes for the workout, and the same sentence is the read-only `summary` property that the tests read. The chart itself takes no focus and no clicks; the ride page adds its own scroll and drag controllers to its own copy of the chart.
+//! The workout profile in the composer: power against time, drawn with cairo on a `gtk::DrawingArea`. Screen readers get the sentence that `flywheel_core::summary` writes for the workout, and the same sentence is the read-only `summary` property that the tests read. The chart itself takes no focus and no clicks; the ride page adds its own scroll, drag and key controllers to its own copy of the chart, and makes that copy focusable so the rider can scroll it from the keyboard.
 
 use std::cell::RefCell;
 use std::rc::Rc;
