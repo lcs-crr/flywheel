@@ -13,6 +13,36 @@ pub struct Settings {
     /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trainer: Option<RememberedTrainer>,
+    /// The main window's size from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<RememberedWindow>,
+}
+
+/// The size the main window had when it was last closed, in logical pixels. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RememberedWindow {
+    pub width: i32,
+    pub height: i32,
+}
+
+impl RememberedWindow {
+    /// The smallest width and height that count as a real size.
+    pub const MIN_WIDTH: i32 = 400;
+    pub const MIN_HEIGHT: i32 = 300;
+
+    /// A window size of the given width and height in logical pixels, not yet checked. [`RememberedWindow::size`] is what decides whether it is a real size.
+    pub fn new(width: i32, height: i32) -> Self {
+        Self { width, height }
+    }
+
+    /// The saved size as (width, height), or None when either side is smaller than the minimum (which covers zero and negative), so the window opens at its default size instead. A size of exactly 400 × 300 is valid.
+    pub fn size(&self) -> Option<(i32, i32)> {
+        if self.width >= Self::MIN_WIDTH && self.height >= Self::MIN_HEIGHT {
+            Some((self.width, self.height))
+        } else {
+            None
+        }
+    }
 }
 
 /// The trainer the rider picked last. The ID is whatever the Bluetooth backend uses to find the trainer again, and the name is what the rider sees.
@@ -33,12 +63,13 @@ impl Settings {
     /// The schema version this release writes, and the newest it reads.
     pub const VERSION: u32 = 1;
 
-    /// Settings in the current schema version, with no remembered trainer.
+    /// Settings in the current schema version, with no remembered trainer and no remembered window size.
     pub fn new(ftp: Ftp) -> Self {
         Self {
             version: Self::VERSION,
             ftp,
             trainer: None,
+            window: None,
         }
     }
 

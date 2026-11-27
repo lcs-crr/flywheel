@@ -2,7 +2,9 @@
 
 use std::fs;
 
-use flywheel_core::{Ftp, LoadOutcome, RememberedTrainer, Settings, SettingsError, SettingsStore};
+use flywheel_core::{
+    Ftp, LoadOutcome, RememberedTrainer, RememberedWindow, Settings, SettingsError, SettingsStore,
+};
 use tempfile::TempDir;
 
 fn ftp(watts: i64) -> Ftp {
@@ -205,4 +207,97 @@ fn a_remembered_trainer_is_saved_beside_the_ftp() {
     };
     assert_eq!(loaded.ftp, ftp(230));
     assert_eq!(loaded.trainer, Some(remembered()));
+}
+
+#[test]
+fn a_file_from_before_window_sizes_loads_with_no_window() {
+    let settings = Settings::from_json(r#"{ "version": 1, "ftp": 240 }"#).expect("the file loads");
+    assert_eq!(settings.ftp, ftp(240));
+    assert_eq!(settings.window, None);
+    assert_eq!(Settings::VERSION, 1);
+}
+
+#[test]
+fn settings_without_a_window_are_written_without_a_window_key() {
+    let value: serde_json::Value =
+        serde_json::from_str(&Settings::new(ftp(250)).to_json()).expect("the JSON parses");
+    assert!(
+        value.get("window").is_none(),
+        "the file has a window key: {value}"
+    );
+}
+
+#[test]
+fn a_remembered_window_survives_a_json_round_trip() {
+    let mut settings = Settings::new(ftp(250));
+    settings.window = Some(RememberedWindow::new(1000, 700));
+
+    let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
+
+    assert_eq!(loaded, settings);
+}
+
+#[test]
+fn a_remembered_window_is_saved_beside_the_ftp() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = store_in(&dir);
+    let mut settings = Settings::new(ftp(230));
+    settings.window = Some(RememberedWindow::new(1000, 700));
+
+    store.save(&settings).expect("the settings are saved");
+
+    let LoadOutcome::Valid(loaded) = store.load() else {
+        panic!("the saved settings do not load");
+    };
+    assert_eq!(loaded.ftp, ftp(230));
+    assert_eq!(loaded.window, Some(RememberedWindow::new(1000, 700)));
+}
+
+#[test]
+fn a_window_of_1000_by_700_and_one_of_exactly_400_by_300_are_valid() {
+    assert_eq!(RememberedWindow::new(1000, 700).size(), Some((1000, 700)));
+    assert_eq!(RememberedWindow::new(400, 300).size(), Some((400, 300)));
+}
+
+#[test]
+fn a_window_with_a_side_under_the_minimum_or_not_positive_is_refused() {
+    for (width, height) in [
+        (0, 700),
+        (1000, 0),
+        (-5, 700),
+        (1000, -5),
+        (399, 300),
+        (400, 299),
+    ] {
+        assert_eq!(
+            RememberedWindow::new(width, height).size(),
+            None,
+            "a {width} by {height} window was accepted"
+        );
+    }
+}
+
+#[test]
+fn a_window_from_this_release_with_an_unknown_field_still_loads() {
+    let text = r#"{ "version": 1, "ftp": 240, "window": { "width": 1000, "height": 700 }, "a_field_from_a_later_release": true }"#;
+    let settings = Settings::from_json(text).expect("the file loads");
+    assert_eq!(settings.ftp, ftp(240));
+    assert_eq!(settings.window, Some(RememberedWindow::new(1000, 700)));
+}
+
+#[test]
+fn a_window_with_a_zero_or_negative_size_loads_but_is_refused() {
+    let dir = TempDir::new().expect("a temporary folder");
+    fs::write(
+        dir.path().join("settings.json"),
+        r#"{ "version": 1, "ftp": 200, "window": { "width": -5, "height": 0 } }"#,
+    )
+    .expect("the file is written");
+
+    let LoadOutcome::Valid(settings) = store_in(&dir).load() else {
+        panic!("settings with a zero or negative window do not load");
+    };
+    assert_eq!(settings.ftp, ftp(200));
+    let window = settings.window.expect("the window is there");
+    assert_eq!(window.size(), None);
 }

@@ -54,7 +54,7 @@ pub use ride::{
     IntensityChange, IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock,
     PlannedPart, Ride, RideCommand, RideState, plan,
 };
-pub use settings::{RememberedTrainer, Settings, SettingsError};
+pub use settings::{RememberedTrainer, RememberedWindow, Settings, SettingsError};
 pub use store::{LoadOutcome, SettingsStore};
 pub use viewport::{RETURN_AFTER, ViewControl, Viewport};
 pub use workout::{Workout, WorkoutError, sort_workouts};
