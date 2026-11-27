@@ -2,6 +2,7 @@
 
 mod chart;
 mod composer;
+pub mod diagnostics;
 mod library;
 mod preferences;
 mod prompt;
@@ -131,7 +132,7 @@ impl SimpleComponent for MainWindow {
         let (settings, may_write, needs_ftp) = match store.load() {
             LoadOutcome::Valid(settings) => (Some(settings), true, false),
             LoadOutcome::NoValidSettings(cause) => {
-                eprintln!("flywheel: no valid settings, so the FTP is asked for: {cause}");
+                log::warn!("no valid settings, so the FTP is asked for: {cause}");
                 let newer = matches!(cause, SettingsError::NewerVersion { .. });
                 (None, !newer, true)
             }
@@ -297,7 +298,7 @@ impl MainWindow {
     /// Sets the remembered trainer, or clears it, and writes the settings. Nothing can be written before the settings exist, which is only while the first-launch prompt is open.
     fn set_trainer(&mut self, trainer: Option<RememberedTrainer>) {
         let Some(settings) = self.settings.as_mut() else {
-            eprintln!("flywheel: the trainer is not remembered, because there are no settings yet");
+            log::warn!("the trainer is not remembered, because there are no settings yet");
             return;
         };
         settings.trainer = trainer;
@@ -310,13 +311,11 @@ impl MainWindow {
             return;
         };
         if !self.may_write {
-            eprintln!(
-                "flywheel: the settings file is from a newer version, so it is not overwritten"
-            );
+            log::warn!("the settings file is from a newer version, so it is not overwritten");
             return;
         }
         if let Err(error) = self.store.save(settings) {
-            eprintln!("flywheel: the settings could not be saved: {error}");
+            log::warn!("the settings could not be saved: {error}");
         }
     }
 }
@@ -456,6 +455,7 @@ fn app_for(options: RunOptions) -> adw::Application {
 
 /// Starts the application, which opens the main window on the settings file in the user's config folder. A second launch hands its activation to the running instance and returns.
 pub fn run() {
+    diagnostics::install_stderr();
     app_for(RunOptions {
         app_id: APP_ID.to_owned(),
         settings_path: glib::user_config_dir()
@@ -470,5 +470,6 @@ pub fn run() {
 
 /// Starts the application as [`run`] does, on the given options. GLib is handed only the program name, never the rest of the command line, so a program that parses its own flags can call this without GLib refusing them.
 pub fn run_with(options: RunOptions) {
+    diagnostics::install_stderr();
     app_for(options).run_with_args(&["flywheel"]);
 }

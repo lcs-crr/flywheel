@@ -367,7 +367,7 @@ impl Workspace {
         match fs::write(path, text) {
             Ok(()) => self.toast(&format!("Exported \"{}\".", workout.name)),
             Err(error) => {
-                eprintln!("flywheel: the export could not be written: {error}");
+                log::warn!("the export could not be written: {error}");
                 self.toast("Could not write the file.");
             }
         }

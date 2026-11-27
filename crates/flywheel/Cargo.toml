@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 adw.workspace = true
 gtk.workspace = true
+log.workspace = true
 relm4.workspace = true
 flywheel-core = { path = "../flywheel-core" }
 uuid.workspace = true

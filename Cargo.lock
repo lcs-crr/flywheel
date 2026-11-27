@@ -283,6 +283,7 @@ dependencies = [
  "flywheel-trainer",
  "gtk4",
  "libadwaita",
+ "log",
  "relm4",
  "serde_json",
  "tempfile",
@@ -310,6 +311,7 @@ dependencies = [
  "bluer",
  "futures",
  "libdbus-sys",
+ "log",
  "thiserror",
  "tokio",
 ]

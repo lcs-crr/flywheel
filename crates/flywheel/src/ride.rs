@@ -52,7 +52,7 @@ enum Item {
     Flushed(oneshot::Sender<()>),
 }
 
-/// Sends the trainer its commands one after another, in the order they were queued, on relm4's runtime. A command that the trainer refuses is reported on stderr, and the ride goes on.
+/// Sends the trainer its commands one after another, in the order they were queued, on relm4's runtime. A command that the trainer refuses is reported as a diagnostic, and the ride goes on.
 pub struct CommandQueue {
     sender: mpsc::UnboundedSender<Item>,
 }
@@ -66,7 +66,7 @@ impl CommandQueue {
                 match item {
                     Item::Command(command) => {
                         if let Err(error) = send_command(trainer.as_ref(), command).await {
-                            eprintln!("flywheel: the trainer did not take {command:?}: {error}");
+                            log::warn!("the trainer did not take {command:?}: {error}");
                         }
                     }
                     Item::Flushed(done) => {

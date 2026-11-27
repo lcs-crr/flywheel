@@ -11,7 +11,7 @@ use crate::{Settings, SettingsError};
 pub enum LoadOutcome {
     /// The file holds valid settings.
     Valid(Settings),
-    /// There are no valid settings, so the rider has to enter an FTP first. The cause is for a log message.
+    /// There are no valid settings, so the rider has to enter an FTP first. The cause is for a diagnostic.
     NoValidSettings(SettingsError),
 }
 

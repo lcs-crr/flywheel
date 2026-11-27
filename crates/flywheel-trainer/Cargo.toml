@@ -13,6 +13,7 @@ bluer = { version = "0.17", features = ["bluetoothd"] }
 # bluer needs libdbus. The vendored build compiles it from source with the C compiler, so no dbus-1.pc is needed.
 libdbus-sys = { version = "0.2", features = ["vendored"] }
 futures = "0.3"
+log.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 
