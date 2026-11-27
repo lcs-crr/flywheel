@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::block::{Block, Purpose};
 use crate::limits::{
     LimitError, TARGET_PERCENT_MAX, check_block_secs, check_end_percent, check_repetitions,
-    check_rest_percent, check_rest_secs, check_start_percent, check_target_percent,
+    check_rest_percent, check_rest_secs, check_start_percent, check_steps, check_target_percent,
     check_work_percent, check_work_secs, check_workout_secs, checked_name,
 };
 
@@ -16,6 +16,9 @@ const FORMAT_VERSION: u32 = 1;
 
 /// How many percent a steady warm-up rises when it is made to rise, before the end is capped at the top of the range.
 const WARM_UP_RISE_PERCENT: u32 = 30;
+
+/// The number of steps a continuous ramp becomes when `make_stepped` makes it a stepped ramp.
+const STEPS_FROM_RAMP: u32 = 4;
 
 /// A workout: a name, a description and an ordered list of blocks. Its id is also the stem of its file name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +67,15 @@ struct IntervalsParts {
     work_secs: u32,
     rest_percent: u32,
     rest_secs: u32,
+}
+
+/// The four fields of a stepped ramp, copied out so that some of them can change and the block be built again.
+#[derive(Clone, Copy)]
+struct SteppedParts {
+    start_percent: u32,
+    end_percent: u32,
+    steps: u32,
+    step_secs: u32,
 }
 
 impl Workout {
@@ -194,29 +206,88 @@ impl Workout {
         Ok(())
     }
 
-    /// Sets the start target of the ramp block at `index`, keeping its other fields. A start outside 1 to 300 percent is refused. A steady block at `index` is left alone.
+    /// Sets the start target of the ramp or stepped ramp block at `index`, keeping its other fields. A start outside 1 to 300 percent is refused. A steady block at `index` is left alone.
     pub fn set_start(&mut self, index: usize, start_percent: u32) -> Result<(), LimitError> {
         check_start_percent(start_percent)?;
-        if let Some(Block::Ramp {
-            start_percent: start,
-            ..
-        }) = self.blocks.get_mut(index)
+        if let Some(
+            Block::Ramp {
+                start_percent: start,
+                ..
+            }
+            | Block::SteppedRamp {
+                start_percent: start,
+                ..
+            },
+        ) = self.blocks.get_mut(index)
         {
             *start = start_percent;
         }
         Ok(())
     }
 
-    /// Sets the end target of the ramp block at `index`, keeping its other fields. An end outside 1 to 300 percent is refused. A steady block at `index` is left alone.
+    /// Sets the end target of the ramp or stepped ramp block at `index`, keeping its other fields. An end outside 1 to 300 percent is refused. A steady block at `index` is left alone.
     pub fn set_end(&mut self, index: usize, end_percent: u32) -> Result<(), LimitError> {
         check_end_percent(end_percent)?;
-        if let Some(Block::Ramp {
-            end_percent: end, ..
-        }) = self.blocks.get_mut(index)
+        if let Some(
+            Block::Ramp {
+                end_percent: end, ..
+            }
+            | Block::SteppedRamp {
+                end_percent: end, ..
+            },
+        ) = self.blocks.get_mut(index)
         {
             *end = end_percent;
         }
         Ok(())
+    }
+
+    /// Sets the number of steps of the stepped ramp at `index`, keeping its other fields. A count outside 2 to 99 is refused whatever the block at `index` is. A block that would make the stepped ramp longer than six hours, or the workout pass six hours, is refused and the workout is unchanged. A block of another kind is left alone.
+    pub fn set_steps(&mut self, index: usize, steps: u32) -> Result<(), LimitError> {
+        check_steps(steps)?;
+        self.replace_stepped(index, |parts| SteppedParts { steps, ..parts })
+    }
+
+    /// Sets the duration of each step of the stepped ramp at `index` in seconds, keeping its other fields. A duration outside one second to six hours is refused whatever the block at `index` is. A block that would make the stepped ramp longer than six hours, or the workout pass six hours, is refused and the workout is unchanged. A block of another kind is left alone.
+    pub fn set_step_duration(&mut self, index: usize, step_secs: u32) -> Result<(), LimitError> {
+        check_block_secs(step_secs)?;
+        self.replace_stepped(index, |parts| SteppedParts { step_secs, ..parts })
+    }
+
+    /// Turns the ramp at `index` into a stepped ramp from the same start to the same end, in four equal steps that last a quarter of the ramp each, and at least a second. A ramp with a purpose, a block of another kind and a missing index are left alone. A stepped ramp that takes the workout past six hours is refused and the workout is unchanged.
+    pub fn make_stepped(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(&old) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        let Block::Ramp {
+            start_percent,
+            end_percent,
+            duration_secs,
+            purpose: None,
+        } = old
+        else {
+            return Ok(());
+        };
+        let step_secs = (duration_secs / STEPS_FROM_RAMP).max(1);
+        let block = Block::stepped_ramp(start_percent, end_percent, STEPS_FROM_RAMP, step_secs)?;
+        self.replace_block(index, old, block)
+    }
+
+    /// Turns the stepped ramp at `index` into a ramp with no purpose from the same start to the same end, lasting as long as its steps together. A block of another kind and a missing index are left alone. A ramp that takes the workout past six hours is refused and the workout is unchanged.
+    pub fn make_continuous(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(&old) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        let Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            ..
+        } = old
+        else {
+            return Ok(());
+        };
+        let block = Block::ramp(start_percent, end_percent, old.duration_secs())?;
+        self.replace_block(index, old, block)
     }
 
     /// Sets the repetitions of the intervals block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
@@ -258,7 +329,7 @@ impl Workout {
         self.replace_intervals(index, |parts| IntervalsParts { rest_secs, ..parts })
     }
 
-    /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
+    /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals or stepped ramp block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
         let Some(&old) = self.blocks.get(index) else {
@@ -286,8 +357,8 @@ impl Workout {
                 purpose,
             },
             Block::FreeRide { .. } => Block::FreeRide { duration_secs },
-            // An intervals block lasts as long as its parts, so its length is set through them.
-            Block::Intervals { .. } => return Ok(()),
+            // An intervals or stepped ramp block lasts as long as its parts, so its length is set through them.
+            Block::Intervals { .. } | Block::SteppedRamp { .. } => return Ok(()),
         };
         let total = self.total_secs() - u64::from(old.duration_secs()) + u64::from(duration_secs);
         check_workout_secs(total)?;
@@ -330,6 +401,50 @@ impl Workout {
             parts.rest_percent,
             parts.rest_secs,
         )?;
+        let total =
+            self.total_secs() - u64::from(old.duration_secs()) + u64::from(block.duration_secs());
+        check_workout_secs(total)?;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = block;
+        }
+        Ok(())
+    }
+
+    /// Rebuilds the stepped ramp at `index` with some of its fields changed by `change`. The new block is checked as a whole, and the workout total with it, before anything is written. A missing block, or one of another kind, is left alone.
+    fn replace_stepped(
+        &mut self,
+        index: usize,
+        change: impl FnOnce(SteppedParts) -> SteppedParts,
+    ) -> Result<(), LimitError> {
+        let Some(&old) = self.blocks.get(index) else {
+            return Ok(());
+        };
+        let Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+            step_secs,
+        } = old
+        else {
+            return Ok(());
+        };
+        let parts = change(SteppedParts {
+            start_percent,
+            end_percent,
+            steps,
+            step_secs,
+        });
+        let block = Block::stepped_ramp(
+            parts.start_percent,
+            parts.end_percent,
+            parts.steps,
+            parts.step_secs,
+        )?;
+        self.replace_block(index, old, block)
+    }
+
+    /// Puts `block` in place of `old`, the block at `index`, after checking the workout total with it. A refused total changes nothing.
+    fn replace_block(&mut self, index: usize, old: Block, block: Block) -> Result<(), LimitError> {
         let total =
             self.total_secs() - u64::from(old.duration_secs()) + u64::from(block.duration_secs());
         check_workout_secs(total)?;

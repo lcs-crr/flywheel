@@ -39,7 +39,7 @@ A read-only workout that ships with Flywheel, such as an FTP test. Duplicating o
 _Avoid_: Template, preset, starter workout
 
 **Block**:
-One building piece of a workout, with a fixed duration. There are exactly four kinds: steady, ramp, intervals and free-ride.
+One building piece of a workout, with a fixed duration. There are exactly five kinds: steady, ramp, stepped ramp, intervals and free-ride.
 _Avoid_: Step, segment, interval (for a block)
 
 **Steady block**:
@@ -66,7 +66,7 @@ A low-power block intended for recovery between efforts.
 A steady block intended for low-power riding at the end of a workout.
 
 **Stepped ramp**:
-A progression in which target power increases or decreases in distinct steps.
+A block that moves from a start target power to an end target power in a set number of equal steps, each held at a steady level for the same time.
 
 **Intervals block**:
 A block that repeats a work part and a rest part a set number of times, each part with its own duration and target power.

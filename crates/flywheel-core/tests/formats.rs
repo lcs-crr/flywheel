@@ -718,3 +718,38 @@ fn a_missing_or_blank_name_takes_the_file_name_with_a_note() {
         assert_eq!(imported.notes, vec![ImportNote::NameMissing]);
     }
 }
+
+#[test]
+fn a_stepped_ramp_up_is_written_as_one_steady_state_per_step_at_its_level() {
+    assert_eq!(
+        written_blocks(&[Block::stepped_ramp(60, 90, 4, 60).unwrap()]),
+        concat!(
+            "    <SteadyState Duration=\"60\" Power=\"0.6\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.7\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.8\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.9\"/>\n",
+        )
+    );
+}
+
+#[test]
+fn a_stepped_ramp_down_is_written_in_reverse_and_its_levels_round_half_up() {
+    assert_eq!(
+        written_blocks(&[Block::stepped_ramp(90, 60, 4, 60).unwrap()]),
+        concat!(
+            "    <SteadyState Duration=\"60\" Power=\"0.9\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.8\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.7\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.6\"/>\n",
+        )
+    );
+    assert_eq!(
+        written_blocks(&[Block::stepped_ramp(50, 100, 4, 60).unwrap()]),
+        concat!(
+            "    <SteadyState Duration=\"60\" Power=\"0.5\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.67\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"0.83\"/>\n",
+            "    <SteadyState Duration=\"60\" Power=\"1\"/>\n",
+        )
+    );
+}

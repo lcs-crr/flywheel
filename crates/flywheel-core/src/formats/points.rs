@@ -8,7 +8,8 @@ use super::{
     ExportError, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, imported_name,
 };
 use crate::{
-    BLOCK_SECS_MAX, Block, Ftp, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, Workout, target_watts,
+    BLOCK_SECS_MAX, Block, Ftp, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, Workout, stepped_level,
+    target_watts,
 };
 
 /// How a point file gives power.
@@ -91,6 +92,17 @@ fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
                 start_percent,
                 end_percent,
             ),
+            Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                step_secs,
+            } => {
+                for index in 0..steps {
+                    let percent = stepped_level(start_percent, end_percent, steps, index);
+                    push(&mut stretches, &mut at, step_secs, percent, percent);
+                }
+            }
             Block::Intervals {
                 repetitions,
                 work_percent,

@@ -53,6 +53,10 @@ fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
 }
 
+fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
+    Block::stepped_ramp(start, end, steps, step_secs).expect("a valid stepped ramp block")
+}
+
 fn intervals(
     repetitions: u32,
     work_percent: u32,
@@ -146,6 +150,37 @@ fn a_ramp_block_is_a_slope_from_its_start_to_its_end_in_either_direction() {
 
     let falling = profile(&workout(&[ramp(150, 40, 60)]));
     assert_eq!(falling.segments(), &[level(0, 60, 150, 40)]);
+}
+
+#[test]
+fn a_stepped_ramp_up_is_four_flat_levels_of_a_minute_in_order() {
+    let profile = profile(&workout(&[stepped(60, 90, 4, 60)]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 60, 60, 60),
+            level(60, 120, 70, 70),
+            level(120, 180, 80, 80),
+            level(180, 240, 90, 90),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 240);
+    assert_eq!(profile.peak_percent(), 90);
+}
+
+#[test]
+fn a_stepped_ramp_down_is_four_flat_levels_of_a_minute_in_reverse() {
+    let profile = profile(&workout(&[stepped(90, 60, 4, 60)]));
+    assert_eq!(
+        profile.segments(),
+        &[
+            level(0, 60, 90, 90),
+            level(60, 120, 80, 80),
+            level(120, 180, 70, 70),
+            level(180, 240, 60, 60),
+        ]
+    );
+    assert_eq!(profile.total_secs(), 240);
 }
 
 #[test]
@@ -346,6 +381,24 @@ fn the_summary_omits_watts_without_an_ftp() {
     assert_eq!(
         summary(&session, None),
         "Workout of 44:00 in 3 blocks. Block 1: steady, 10:00 at 55%. Block 2: intervals, 4 times 3:00 at 100% then 3:00 at 50%. Block 3: ramp, 10:00 from 50% to 100%."
+    );
+}
+
+#[test]
+fn a_stepped_ramp_is_summarised_by_its_steps_with_watts_when_the_ftp_is_known() {
+    let up = workout(&[stepped(60, 90, 4, 60)]);
+    assert_eq!(
+        summary(&up, Some(ftp(200))),
+        "Workout of 4:00 in 1 block. Block 1: stepped ramp, 4:00 from 60% (120 W) to 90% (180 W) in 4 steps."
+    );
+    assert_eq!(
+        summary(&up, None),
+        "Workout of 4:00 in 1 block. Block 1: stepped ramp, 4:00 from 60% to 90% in 4 steps."
+    );
+    let down = workout(&[stepped(90, 60, 4, 60)]);
+    assert_eq!(
+        summary(&down, Some(ftp(200))),
+        "Workout of 4:00 in 1 block. Block 1: stepped ramp, 4:00 from 90% (180 W) to 60% (120 W) in 4 steps."
     );
 }
 

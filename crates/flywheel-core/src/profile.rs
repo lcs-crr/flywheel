@@ -1,6 +1,8 @@
 //! The drawable profile of a workout: where each piece of power sits on the time axis, plus the axis labels and the sentence that describes the workout to a screen reader. Everything is whole seconds and whole percents; only the app turns these into pixels.
 
-use crate::{Block, Ftp, IntensityChange, Purpose, Workout, format_total, target_watts};
+use crate::{
+    Block, Ftp, IntensityChange, Purpose, Workout, format_total, stepped_level, target_watts,
+};
 
 /// What a segment of the profile draws: a level in percent of FTP, or a free-ride band with no level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +136,17 @@ pub fn profile(workout: &Workout) -> Profile {
                     if rest_secs > 0 {
                         builder.level(rest_percent, rest_percent, rest_secs);
                     }
+                }
+            }
+            Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                step_secs,
+            } => {
+                for index in 0..steps {
+                    let level = stepped_level(start_percent, end_percent, steps, index);
+                    builder.level(level, level, step_secs);
                 }
             }
             Block::FreeRide { duration_secs } => builder.free(duration_secs),
@@ -319,6 +332,17 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
                 )
             }
         }
+        Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+            ..
+        } => format!(
+            "stepped ramp, {} from {} to {} in {steps} steps",
+            duration_text(block.duration_secs()),
+            target_text(start_percent, ftp),
+            target_text(end_percent, ftp)
+        ),
         Block::FreeRide { duration_secs } => {
             format!("free ride, {}, no target", duration_text(duration_secs))
         }

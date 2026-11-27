@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, Purpose, Workout, format_total};
+use crate::{Block, Ftp, Purpose, Workout, format_total, stepped_level};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
@@ -145,7 +145,7 @@ pub enum PlanError {
     Empty,
 }
 
-/// The plan of a workout: its blocks as the ride runs them. A steady block is one part at its target, a ramp block is one part that moves from its start to its end, an intervals block is a work part and a rest part for each repetition, and a free-ride block is one part with no target.
+/// The plan of a workout: its blocks as the ride runs them. A steady block is one part at its target, a ramp block is one part that moves from its start to its end, a stepped ramp block is one part at each step's level, an intervals block is a work part and a rest part for each repetition, and a free-ride block is one part with no target.
 pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
     if workout.blocks.is_empty() {
         return Err(PlanError::Empty);
@@ -195,6 +195,26 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 work_secs,
                 rest_percent,
                 rest_secs,
+            )),
+            Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                step_secs,
+            } => Ok(PlannedBlock::new(
+                *block,
+                (0..steps)
+                    .map(|index| PlannedPart {
+                        target: PartTarget::Hold(stepped_level(
+                            start_percent,
+                            end_percent,
+                            steps,
+                            index,
+                        )),
+                        duration: secs(step_secs),
+                        label: None,
+                    })
+                    .collect(),
             )),
             Block::FreeRide { duration_secs } => Ok(PlannedBlock::new(
                 *block,
@@ -578,6 +598,14 @@ impl Ride {
                 "Intervals {repetitions} × {} / {}, {duration}",
                 format_total(u64::from(work_secs)),
                 format_total(u64::from(rest_secs)),
+            ),
+            Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                ..
+            } => format!(
+                "Stepped ramp {start_percent}% to {end_percent}%, {steps} steps, {duration}"
             ),
             Block::FreeRide { .. } => format!("Free ride, {duration}"),
         }

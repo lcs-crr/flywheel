@@ -677,3 +677,46 @@ fn a_ramp_that_starts_and_ends_at_one_power_comes_back_as_a_steady_block() {
     let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
     assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
 }
+
+#[test]
+fn a_stepped_ramp_up_is_written_as_a_step_at_each_level_of_its_steps() {
+    let workout = workout_with(&[Block::stepped_ramp(60, 90, 4, 60).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        mrc_expected(
+            "Test Workout A",
+            &[
+                "0.00\t60.00",
+                "1.00\t60.00",
+                "1.00\t70.00",
+                "2.00\t70.00",
+                "2.00\t80.00",
+                "3.00\t80.00",
+                "3.00\t90.00",
+                "4.00\t90.00",
+            ],
+        )
+    );
+}
+
+#[test]
+fn a_stepped_ramp_down_is_written_in_watts_at_each_level_of_its_steps() {
+    let workout = workout_with(&[Block::stepped_ramp(90, 60, 4, 60).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Erg, &workout, Some(ftp(200))).expect("ERG export"),
+        erg_expected(
+            "Test Workout A",
+            200,
+            &[
+                "0.00\t180",
+                "1.00\t180",
+                "1.00\t160",
+                "2.00\t160",
+                "2.00\t140",
+                "3.00\t140",
+                "3.00\t120",
+                "4.00\t120",
+            ],
+        )
+    );
+}

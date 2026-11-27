@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::Ftp;
 use crate::limits::{
     BLOCK_SECS_MAX, LimitError, check_block_secs, check_end_percent, check_repetitions,
-    check_rest_percent, check_rest_secs, check_start_percent, check_target_percent,
+    check_rest_percent, check_rest_secs, check_start_percent, check_steps, check_target_percent,
     check_work_percent, check_work_secs,
 };
 
@@ -35,7 +35,7 @@ impl Purpose {
     }
 }
 
-/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. A steady or ramp block may also carry an optional purpose, a label that says what the block is for. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
+/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. A stepped ramp block holds a series of equal steady levels that go in even stages from its start target to its end target, each for the same step duration, so its length is its steps times its step duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. A steady or ramp block may also carry an optional purpose, a label that says what the block is for. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
@@ -63,6 +63,13 @@ pub enum Block {
         work_secs: u32,
         rest_percent: u32,
         rest_secs: u32,
+    },
+    /// Move from `start_percent` to `end_percent` of FTP in `steps` equal steps of `step_secs` seconds each. Step `i` (counted from 0) holds the level `stepped_level` gives it, so the first step is at the start and the last at the end. The direction is not stored: the start below the end is a stepped ramp up, above it a stepped ramp down.
+    SteppedRamp {
+        start_percent: u32,
+        end_percent: u32,
+        steps: u32,
+        step_secs: u32,
     },
     /// Last `duration_secs` seconds with no target power: the trainer leaves ERG mode and the rider chooses the effort.
     FreeRide { duration_secs: u32 },
@@ -132,11 +139,27 @@ impl Block {
         })
     }
 
-    /// The purpose of a steady or ramp block, or None when it has none. An intervals or free-ride block has no purpose.
+    /// A stepped ramp block, checked against the limits of each end, of the step count, of the step duration and of the length of the whole block.
+    pub fn stepped_ramp(
+        start_percent: u32,
+        end_percent: u32,
+        steps: u32,
+        step_secs: u32,
+    ) -> Result<Self, LimitError> {
+        check_stepped_ramp(start_percent, end_percent, steps, step_secs)?;
+        Ok(Self::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+            step_secs,
+        })
+    }
+
+    /// The purpose of a steady or ramp block, or None when it has none. A stepped ramp, an intervals block or a free-ride block has no purpose.
     pub fn purpose(self) -> Option<Purpose> {
         match self {
             Self::Steady { purpose, .. } | Self::Ramp { purpose, .. } => purpose,
-            Self::Intervals { .. } | Self::FreeRide { .. } => None,
+            Self::Intervals { .. } | Self::SteppedRamp { .. } | Self::FreeRide { .. } => None,
         }
     }
 
@@ -144,7 +167,10 @@ impl Block {
     pub fn steady_target(self) -> Option<u32> {
         match self {
             Self::Steady { target_percent, .. } => Some(target_percent),
-            Self::Ramp { .. } | Self::Intervals { .. } | Self::FreeRide { .. } => None,
+            Self::Ramp { .. }
+            | Self::SteppedRamp { .. }
+            | Self::Intervals { .. }
+            | Self::FreeRide { .. } => None,
         }
     }
 
@@ -156,7 +182,10 @@ impl Block {
                 end_percent,
                 ..
             } => Some((start_percent, end_percent)),
-            Self::Steady { .. } | Self::Intervals { .. } | Self::FreeRide { .. } => None,
+            Self::Steady { .. }
+            | Self::SteppedRamp { .. }
+            | Self::Intervals { .. }
+            | Self::FreeRide { .. } => None,
         }
     }
 
@@ -174,6 +203,9 @@ impl Block {
             } => {
                 u32::try_from(intervals_secs(repetitions, work_secs, rest_secs)).unwrap_or(u32::MAX)
             }
+            Self::SteppedRamp {
+                steps, step_secs, ..
+            } => u32::try_from(stepped_secs(steps, step_secs)).unwrap_or(u32::MAX),
         }
     }
 
@@ -211,6 +243,12 @@ impl Block {
                 rest_percent,
                 rest_secs,
             ),
+            Self::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                step_secs,
+            } => check_stepped_ramp(start_percent, end_percent, steps, step_secs),
             Self::FreeRide { duration_secs } => check_block_secs(duration_secs),
         }
     }
@@ -268,6 +306,28 @@ fn check_intervals(
     Ok(())
 }
 
+/// Checks the fields of a stepped ramp: each end's target first, then the step count, then the duration of a step, then the length of the whole block. The constructor and `check` share it, so a block made in code and one read from a file are held to the same limits.
+fn check_stepped_ramp(
+    start_percent: u32,
+    end_percent: u32,
+    steps: u32,
+    step_secs: u32,
+) -> Result<(), LimitError> {
+    check_start_percent(start_percent)?;
+    check_end_percent(end_percent)?;
+    check_steps(steps)?;
+    check_block_secs(step_secs)?;
+    if stepped_secs(steps, step_secs) > u64::from(BLOCK_SECS_MAX) {
+        return Err(LimitError::BlockTooLong);
+    }
+    Ok(())
+}
+
+/// The length of a stepped ramp in seconds, as a u64. Both factors are u32, so the product cannot overflow.
+fn stepped_secs(steps: u32, step_secs: u32) -> u64 {
+    u64::from(steps) * u64::from(step_secs)
+}
+
 /// The length of an intervals block in seconds, as a u64. The sum of the parts cannot overflow, and the product saturates, so any u32 inputs are safe.
 fn intervals_secs(repetitions: u32, work_secs: u32, rest_secs: u32) -> u64 {
     u64::from(repetitions).saturating_mul(u64::from(work_secs) + u64::from(rest_secs))
@@ -277,4 +337,16 @@ fn intervals_secs(repetitions: u32, work_secs: u32, rest_secs: u32) -> u64 {
 pub fn target_watts(ftp: Ftp, percent: u32) -> u32 {
     let watts = (u64::from(ftp.watts()) * u64::from(percent) + 50) / 100;
     u32::try_from(watts).unwrap_or(u32::MAX)
+}
+
+/// The target of step `index` of a stepped ramp, as a whole percent of FTP. Counted from 0, the steps go in even stages from `start_percent` at the first step to `end_percent` at the last, and each level is rounded half up. An index past the last step gives the end, and a ramp with fewer than two steps has only its start.
+pub fn stepped_level(start_percent: u32, end_percent: u32, steps: u32, index: u32) -> u32 {
+    if steps < 2 {
+        return start_percent;
+    }
+    let last = u64::from(steps - 1);
+    let index = u64::from(index).min(last);
+    let weighted = u64::from(start_percent) * (last - index) + u64::from(end_percent) * index;
+    let level = (2 * weighted + last) / (2 * last);
+    u32::try_from(level).unwrap_or(u32::MAX)
 }

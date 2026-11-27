@@ -1742,3 +1742,101 @@ fn a_recovery_block_is_scaled_by_the_ride_intensity_like_a_steady_block() {
         "the percent is the plan's, and the nudge is shown apart"
     );
 }
+
+fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
+    Block::stepped_ramp(start, end, steps, step_secs).expect("a valid stepped ramp block")
+}
+
+#[test]
+fn a_stepped_ramp_makes_a_plan_block_with_one_hold_part_per_step() {
+    let mut stepped_workout = workout(&[]);
+    stepped_workout
+        .add_block(stepped(60, 90, 4, 60))
+        .expect("room for the block");
+
+    let plan = plan(&stepped_workout).expect("a stepped ramp is rideable");
+
+    assert_eq!(plan.blocks().len(), 1);
+    assert_eq!(plan.blocks()[0].duration, s(240));
+    assert_eq!(plan.total(), s(240));
+    let parts = plan.blocks()[0].parts();
+    assert_eq!(parts.len(), 4);
+    for (part, percent) in parts.iter().zip([60, 70, 80, 90]) {
+        assert_eq!(part.target, PartTarget::Hold(percent));
+        assert_eq!(part.duration, s(60));
+        assert_eq!(part.label, None);
+    }
+}
+
+#[test]
+fn a_stepped_ramp_up_holds_each_step_level_for_its_step() {
+    let mut ride = ride_of(&[stepped(60, 90, 4, 60)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(120)]);
+    assert_eq!(ride.target_percent(), Some(60));
+    assert_eq!(ride.part_label(), None);
+    assert_eq!(ride.advance(s(59)), vec![]);
+    assert_eq!(ride.advance(s(1)), vec![SetTargetWatts(140)]);
+    assert_eq!(ride.target_percent(), Some(70));
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(160)]);
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(180)]);
+    assert_eq!(ride.target_percent(), Some(90));
+    assert_eq!(ride.advance(s(59)), vec![]);
+    assert_eq!(ride.advance(s(1)), vec![Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn a_stepped_ramp_down_holds_each_step_level_in_reverse() {
+    let mut ride = ride_of(&[stepped(90, 60, 4, 60)]);
+    ride.start();
+
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(180)]);
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(160)]);
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(140)]);
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(120)]);
+    assert_eq!(ride.target_percent(), Some(60));
+    assert_eq!(ride.advance(s(59)), vec![]);
+    assert_eq!(ride.advance(s(1)), vec![Stop]);
+}
+
+#[test]
+fn one_big_advance_across_a_stepped_ramp_emits_every_step_in_order() {
+    let mut ride = ride_of(&[stepped(60, 90, 4, 60)]);
+    ride.start();
+
+    assert_eq!(
+        ride.advance(s(250)),
+        vec![
+            SetTargetWatts(120),
+            SetTargetWatts(140),
+            SetTargetWatts(160),
+            SetTargetWatts(180),
+            Stop,
+        ]
+    );
+}
+
+#[test]
+fn a_nudge_scales_the_step_being_ridden_and_the_steps_after_it() {
+    let mut ride = ride_of(&[stepped(60, 90, 4, 60)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(120)]);
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(126)]);
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(147)]);
+    assert_eq!(ride.target_percent(), Some(70));
+}
+
+#[test]
+fn the_next_line_names_a_stepped_ramp_by_its_levels_steps_and_total() {
+    let mut ride = ride_of(&[steady(100, 60), stepped(60, 90, 4, 60)]);
+    ride.start();
+    ride.advance(s(5));
+
+    assert_eq!(
+        ride.next_text(),
+        Some("Next: Stepped ramp 60% to 90%, 4 steps, 4:00".to_owned())
+    );
+}

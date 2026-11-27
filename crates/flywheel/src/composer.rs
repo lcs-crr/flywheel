@@ -1,10 +1,12 @@
 //! The composer: one workout's name, description and blocks. Each valid change is saved to the workout's file as it is made, and each refused one shows its message and leaves the file as it was.
 
+use std::cmp::Ordering;
+
 use adw::prelude::*;
 use flywheel_core::{
     Block, Ftp, LimitError, Purpose, Workout, WorkoutStore, format_mm_ss, format_total,
-    parse_block_duration, parse_repetitions, parse_rest_duration, parse_target_percent,
-    parse_work_duration, target_watts,
+    parse_block_duration, parse_repetitions, parse_rest_duration, parse_steps,
+    parse_target_percent, parse_work_duration, target_watts,
 };
 use flywheel_trainer::Features;
 use relm4::prelude::*;
@@ -39,6 +41,18 @@ const NEW_RAMP_START_PERCENT: u32 = 50;
 const NEW_RAMP_END_PERCENT: u32 = 100;
 /// The duration of a ramp block that Add ramp block makes: ten minutes.
 const NEW_RAMP_SECS: u32 = 600;
+/// The start target of the ramp up block that Add ramp up makes: 60 percent of the FTP.
+const NEW_RAMP_UP_START_PERCENT: u32 = 60;
+/// The end target of the ramp up block that Add ramp up makes: 90 percent of the FTP.
+const NEW_RAMP_UP_END_PERCENT: u32 = 90;
+/// The duration of the ramp up block that Add ramp up makes: four minutes.
+const NEW_RAMP_UP_SECS: u32 = 240;
+/// The start target of the ramp down block that Add ramp down makes: 90 percent of the FTP.
+const NEW_RAMP_DOWN_START_PERCENT: u32 = 90;
+/// The end target of the ramp down block that Add ramp down makes: 60 percent of the FTP.
+const NEW_RAMP_DOWN_END_PERCENT: u32 = 60;
+/// The duration of the ramp down block that Add ramp down makes: four minutes.
+const NEW_RAMP_DOWN_SECS: u32 = 240;
 /// The repetitions of an intervals block that Add intervals block makes: four.
 const NEW_INTERVALS_REPETITIONS: u32 = 4;
 /// The work target of an intervals block that Add intervals block makes: 100 percent of the FTP.
@@ -97,6 +111,16 @@ pub enum ComposerInput {
     WarmUpShapeChosen { index: usize, rising: bool },
     /// The rider pressed Add ramp block.
     AddRampBlock,
+    /// The rider pressed Add ramp up.
+    AddRampUpBlock,
+    /// The rider pressed Add ramp down.
+    AddRampDownBlock,
+    /// The rider chose Stepped (`stepped` true) or Continuous in the Ramp shape row of the ramp block at `index`.
+    RampShapeChosen { index: usize, stepped: bool },
+    /// The rider changed the steps of the stepped ramp block at `index`.
+    StepsEdited { index: usize, text: String },
+    /// The rider changed the step duration of the stepped ramp block at `index`.
+    StepDurationEdited { index: usize, text: String },
     /// The rider pressed Add intervals block.
     AddIntervalsBlock,
     /// The rider pressed Add free-ride block.
@@ -155,14 +179,25 @@ pub struct Composer {
     trainer: Option<Features>,
 }
 
-/// The widgets of one block that change after it is built: its target fields, the message under its duration, and for an intervals block its own messages and length.
+/// The widgets of one block that change after it is built: its group, its target fields, the message under its duration, and for an intervals or stepped ramp block its own messages and length.
 struct BlockRows {
-    /// One per target field of the block: the target of a steady block, the start and the end of a ramp block, or the work and the rest of an intervals block.
+    /// The group of the block, whose description says what the block is.
+    group: adw::PreferencesGroup,
+    /// One per target field of the block: the target of a steady block, the start and the end of a ramp or stepped ramp block, or the work and the rest of an intervals block.
     targets: Vec<TargetRow>,
-    /// The message under the Duration row of a steady or ramp block. An intervals block has no such row.
+    /// The message under the Duration row of a steady or continuous ramp block. An intervals or stepped ramp block has no such row.
     duration_message: Option<gtk::Label>,
-    /// The messages and the length of an intervals block, or None for a steady or ramp block.
+    /// The messages and the length of an intervals block, or None for another kind.
     intervals: Option<IntervalsRows>,
+    /// The messages and the length of a stepped ramp block, or None for another kind.
+    stepped: Option<SteppedRows>,
+}
+
+/// The widgets of a stepped ramp block that change after it is built: the messages under its steps and its step duration, and its length.
+struct SteppedRows {
+    steps_message: gtk::Label,
+    step_duration_message: gtk::Label,
+    length: gtk::Label,
 }
 
 /// The widgets of an intervals block that change after it is built: the messages under its repetitions and its part durations, and its length.
@@ -200,7 +235,7 @@ fn hide(label: &gtk::Label) {
     label.set_visible(false);
 }
 
-/// The target percents a block shows, in the order of its target fields: the target of a steady block, or the start and the end of a ramp block.
+/// The target percents a block shows, in the order of its target fields: the target of a steady block, or the start and the end of a ramp or stepped ramp block.
 fn field_percents(block: Block) -> Vec<u32> {
     match block {
         Block::Steady { target_percent, .. } => vec![target_percent],
@@ -214,6 +249,11 @@ fn field_percents(block: Block) -> Vec<u32> {
             rest_percent,
             ..
         } => vec![work_percent, rest_percent],
+        Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            ..
+        } => vec![start_percent, end_percent],
         Block::FreeRide { .. } => Vec::new(),
     }
 }
@@ -308,6 +348,38 @@ fn duration_field(
     message_label()
 }
 
+/// Adds the Ramp shape row to `group`, showing Stepped when `stepped` is true and Continuous otherwise. Choosing a shape sends `RampShapeChosen` for the block at `index`. The shape is set before the change signal is connected, so building the row sends no choice.
+fn ramp_shape_row(
+    group: &adw::PreferencesGroup,
+    stepped: bool,
+    index: usize,
+    sender: &ComponentSender<Composer>,
+) {
+    let shapes = gtk::StringList::new(&["Continuous", "Stepped"]);
+    let row = adw::ComboRow::builder()
+        .title("Ramp shape")
+        .model(&shapes)
+        .build();
+    row.set_selected(u32::from(stepped));
+    let choices = sender.clone();
+    row.connect_selected_notify(move |row| {
+        choices.input(ComposerInput::RampShapeChosen {
+            index,
+            stepped: row.selected() == 1,
+        });
+    });
+    group.add(&row);
+}
+
+/// The description of a stepped ramp block: its direction, or plain when its start and end targets are equal.
+fn stepped_description(start_percent: u32, end_percent: u32) -> &'static str {
+    match start_percent.cmp(&end_percent) {
+        Ordering::Less => "Stepped ramp up",
+        Ordering::Greater => "Stepped ramp down",
+        Ordering::Equal => "Stepped ramp",
+    }
+}
+
 /// The widgets of block `index` out of `count` blocks: its group with the target fields, the duration row and the block's buttons, and the messages under the group.
 fn block_widgets(
     index: usize,
@@ -320,7 +392,7 @@ fn block_widgets(
     if block.purpose() == Some(Purpose::WarmUp) {
         shape_row(&group, index, matches!(block, Block::Ramp { .. }), sender);
     }
-    let (targets, duration_message, intervals) = match block {
+    let (targets, duration_message, intervals, stepped) = match block {
         Block::Steady {
             target_percent,
             duration_secs,
@@ -343,7 +415,7 @@ fn block_widgets(
                 |index, text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (vec![target], Some(duration), None)
+            (vec![target], Some(duration), None, None)
         }
         Block::Ramp {
             start_percent,
@@ -352,6 +424,9 @@ fn block_widgets(
             purpose,
         } => {
             group.set_description(Some(purpose.map_or("Ramp", Purpose::label)));
+            if purpose.is_none() {
+                ramp_shape_row(&group, false, index, sender);
+            }
             let start = target_field(
                 &group,
                 "Start target",
@@ -376,7 +451,7 @@ fn block_widgets(
                 |index, text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (vec![start, end], Some(duration), None)
+            (vec![start, end], Some(duration), None, None)
         }
         Block::Intervals {
             repetitions,
@@ -436,7 +511,7 @@ fn block_widgets(
                 rest_duration_message,
                 length,
             };
-            (vec![work, rest], None, Some(intervals))
+            (vec![work, rest], None, Some(intervals), None)
         }
         Block::FreeRide { duration_secs } => {
             group.set_title("Free ride");
@@ -449,7 +524,58 @@ fn block_widgets(
                 |index, text| ComposerInput::DurationEdited { index, text },
                 sender,
             );
-            (Vec::new(), Some(duration), None)
+            (Vec::new(), Some(duration), None, None)
+        }
+        Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+            step_secs,
+        } => {
+            group.set_description(Some(stepped_description(start_percent, end_percent)));
+            ramp_shape_row(&group, true, index, sender);
+            let start = target_field(
+                &group,
+                "Start target",
+                start_percent,
+                index,
+                |index, text| ComposerInput::StartEdited { index, text },
+                sender,
+            );
+            let end = target_field(
+                &group,
+                "End target",
+                end_percent,
+                index,
+                |index, text| ComposerInput::EndEdited { index, text },
+                sender,
+            );
+            entry_row(
+                &group,
+                "Steps",
+                &steps.to_string(),
+                index,
+                |index, text| ComposerInput::StepsEdited { index, text },
+                sender,
+            );
+            let steps_message = message_label();
+            let step_duration_message = duration_field(
+                &group,
+                "Step duration",
+                step_secs,
+                index,
+                |index, text| ComposerInput::StepDurationEdited { index, text },
+                sender,
+            );
+            let length = gtk::Label::new(None);
+            length.add_css_class("dim-label");
+            length.set_xalign(0.0);
+            let stepped_rows = SteppedRows {
+                steps_message,
+                step_duration_message,
+                length,
+            };
+            (vec![start, end], None, None, Some(stepped_rows))
         }
     };
 
@@ -502,13 +628,20 @@ fn block_widgets(
         container.append(&intervals.rest_duration_message);
         container.append(&intervals.length);
     }
+    if let Some(stepped) = &stepped {
+        container.append(&stepped.steps_message);
+        container.append(&stepped.step_duration_message);
+        container.append(&stepped.length);
+    }
 
     (
         container,
         BlockRows {
+            group,
             targets,
             duration_message,
             intervals,
+            stepped,
         },
     )
 }
@@ -532,14 +665,32 @@ impl Composer {
         self.update_total();
     }
 
-    /// Shows the length of each intervals block, worked out from its repetitions and parts.
+    /// Shows the length of each intervals block, worked out from its repetitions and parts, and the length of each stepped ramp block, worked out from its steps.
     fn update_lengths(&self) {
         for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
-            if let Some(intervals) = &rows.intervals {
-                intervals.length.set_label(&format!(
-                    "Block length {}",
-                    format_total(u64::from(block.duration_secs()))
-                ));
+            let length = match (&rows.intervals, &rows.stepped) {
+                (Some(intervals), _) => &intervals.length,
+                (None, Some(stepped)) => &stepped.length,
+                (None, None) => continue,
+            };
+            length.set_label(&format!(
+                "Block length {}",
+                format_total(u64::from(block.duration_secs()))
+            ));
+        }
+    }
+
+    /// Shows the description of each stepped ramp block, which follows its start and end targets.
+    fn update_descriptions(&self) {
+        for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
+            if let Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                ..
+            } = *block
+            {
+                rows.group
+                    .set_description(Some(stepped_description(start_percent, end_percent)));
             }
         }
     }
@@ -583,6 +734,11 @@ impl Composer {
         self.rows.get(index)?.intervals.as_ref()
     }
 
+    /// The messages and the length of the stepped ramp block at `index`, if the composer shows a stepped ramp block there.
+    fn stepped_rows(&self, index: usize) -> Option<&SteppedRows> {
+        self.rows.get(index)?.stepped.as_ref()
+    }
+
     /// Shows the message of a refused edit in `message`, or clears it and saves an accepted edit.
     fn apply_edit(&mut self, result: Result<(), LimitError>, message: &gtk::Label) {
         match result {
@@ -590,6 +746,7 @@ impl Composer {
                 hide(message);
                 self.update_watts();
                 self.update_lengths();
+                self.update_descriptions();
                 self.update_total();
                 self.autosave();
             }
@@ -712,6 +869,13 @@ impl SimpleComponent for Composer {
         let add_ramp = gtk::Button::with_label("Add ramp block");
         let ramp_sender = sender.clone();
         add_ramp.connect_clicked(move |_| ramp_sender.input(ComposerInput::AddRampBlock));
+        let add_ramp_up = gtk::Button::with_label("Add ramp up");
+        let ramp_up_sender = sender.clone();
+        add_ramp_up.connect_clicked(move |_| ramp_up_sender.input(ComposerInput::AddRampUpBlock));
+        let add_ramp_down = gtk::Button::with_label("Add ramp down");
+        let ramp_down_sender = sender.clone();
+        add_ramp_down
+            .connect_clicked(move |_| ramp_down_sender.input(ComposerInput::AddRampDownBlock));
         let add_intervals = gtk::Button::with_label("Add intervals block");
         let intervals_sender = sender.clone();
         add_intervals
@@ -726,6 +890,8 @@ impl SimpleComponent for Composer {
         add_blocks.append(&add_active);
         add_blocks.append(&add_recovery);
         add_blocks.append(&add_ramp);
+        add_blocks.append(&add_ramp_up);
+        add_blocks.append(&add_ramp_down);
         add_blocks.append(&add_intervals);
         add_blocks.append(&add_free_ride);
         let save_error = message_label();
@@ -939,6 +1105,58 @@ impl SimpleComponent for Composer {
                     Block::ramp(NEW_RAMP_START_PERCENT, NEW_RAMP_END_PERCENT, NEW_RAMP_SECS)
                         .expect("the new ramp block is within the limits");
                 self.add_block(block, &sender);
+            }
+            ComposerInput::AddRampUpBlock => {
+                let block = Block::ramp(
+                    NEW_RAMP_UP_START_PERCENT,
+                    NEW_RAMP_UP_END_PERCENT,
+                    NEW_RAMP_UP_SECS,
+                )
+                .expect("the new ramp up block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddRampDownBlock => {
+                let block = Block::ramp(
+                    NEW_RAMP_DOWN_START_PERCENT,
+                    NEW_RAMP_DOWN_END_PERCENT,
+                    NEW_RAMP_DOWN_SECS,
+                )
+                .expect("the new ramp down block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::RampShapeChosen { index, stepped } => {
+                let result = if stepped {
+                    self.workout.make_stepped(index)
+                } else {
+                    self.workout.make_continuous(index)
+                };
+                match result {
+                    Ok(()) => self.blocks_changed(&sender),
+                    Err(error) => {
+                        show(&self.blocks_message, &error.to_string());
+                        self.rebuild_blocks(&sender);
+                    }
+                }
+            }
+            ComposerInput::StepsEdited { index, text } => {
+                let result =
+                    parse_steps(&text).and_then(|steps| self.workout.set_steps(index, steps));
+                if let Some(message) = self
+                    .stepped_rows(index)
+                    .map(|rows| rows.steps_message.clone())
+                {
+                    self.apply_edit(result, &message);
+                }
+            }
+            ComposerInput::StepDurationEdited { index, text } => {
+                let result = parse_block_duration(&text)
+                    .and_then(|secs| self.workout.set_step_duration(index, secs));
+                if let Some(message) = self
+                    .stepped_rows(index)
+                    .map(|rows| rows.step_duration_message.clone())
+                {
+                    self.apply_edit(result, &message);
+                }
             }
             ComposerInput::AddIntervalsBlock => {
                 let block = Block::intervals(

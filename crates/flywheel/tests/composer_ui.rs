@@ -46,6 +46,8 @@ const WORK_DURATION_MESSAGE: &str = "Work duration must be mm:ss, from 0:01 to 3
 const REST_DURATION_MESSAGE: &str = "Rest duration must be mm:ss, from 0:00 to 360:00.";
 /// The message of an intervals block longer than six hours.
 const BLOCK_TOO_LONG_MESSAGE: &str = "A block can last at most 6 hours.";
+/// The message of a steps value that is not a whole number from 2 to 99.
+const STEPS_MESSAGE: &str = "Steps must be a whole number from 2 to 99.";
 
 /// How long a typed value takes to reach the composer and its message to appear on the Broadway display.
 const SETTLE: Duration = Duration::from_millis(300);
@@ -140,6 +142,41 @@ fn intervals(
 
 fn free_ride(secs: u32) -> Block {
     Block::free_ride(secs).expect("a valid free-ride block")
+}
+
+fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
+    Block::stepped_ramp(start, end, steps, step_secs).expect("a valid stepped ramp block")
+}
+
+fn steps_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Steps")
+}
+
+fn step_duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
+    find_entry_rows(window, "Step duration")
+}
+
+/// The Ramp shape rows the composer shows, one per continuous or stepped ramp block, in order.
+fn ramp_shape_rows(window: &adw::ApplicationWindow) -> Vec<adw::ComboRow> {
+    find_combo_rows(window, "Ramp shape")
+}
+
+/// Chooses Stepped (`stepped` true) or Continuous in the `nth` Ramp shape row that the composer shows.
+fn choose_shape(window: &adw::ApplicationWindow, nth: usize, stepped: bool) {
+    ramp_shape_rows(window)
+        .get(nth)
+        .expect("the composer shows that Ramp shape row")
+        .set_selected(u32::from(stepped));
+}
+
+/// Waits until the saved workout has the blocks `expected`, stepped ramp blocks included. A stepped ramp has no Duration row, so a test that saves one checks its rows itself.
+fn wait_for_saved(ui: &Ui, dir: &Path, expected: &[Block]) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || saved_block_list(dir).as_deref()
+            == Some(expected)),
+        "the saved blocks are {:?}, not {expected:?}",
+        saved_block_list(dir)
+    );
 }
 
 /// The watts labels the rider can see, such as "200 W" beside a target.
@@ -2661,6 +2698,502 @@ fn a_restart_reloads_a_saved_rising_warm_up_as_a_rising_warm_up() {
                     .first()
                     .is_some_and(|row| row.text().as_str() == "75")),
             "the reopened composer does not show the saved warm-up as a Rising warm-up from 45 to 75 percent"
+        );
+    });
+}
+
+#[test]
+fn add_ramp_up_and_add_ramp_down_add_ramps_with_their_targets_and_durations() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
+        click(
+            &find_button(window, "Add ramp down")
+                .expect("the composer has an Add ramp down button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[ramp(60, 90, 240), ramp(90, 60, 240)],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || start_rows(window)
+                .get(1)
+                .is_some_and(|row| row.text().as_str() == "90")
+                && end_rows(window)
+                    .get(1)
+                    .is_some_and(|row| row.text().as_str() == "60")
+                && duration_rows(window)
+                    .get(1)
+                    .is_some_and(|row| row.text().as_str() == "04:00")),
+            "the ramp down is not 90 to 60 percent over 04:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 8:00")
+                .is_some()),
+            "the two ramps do not make a total time of 8:00"
+        );
+    });
+}
+
+#[test]
+fn a_continuous_ramp_block_shows_a_ramp_shape_row_set_to_continuous() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ramp_shape_rows(window).len() == 1
+                && ramp_shape_rows(window)[0].selected() == 0),
+            "the new ramp block does not show a Ramp shape row set to Continuous"
+        );
+        assert!(
+            find_label(window, "Continuous").is_some(),
+            "the Ramp shape row does not show Continuous"
+        );
+        assert!(
+            find_label(window, "Ramp").is_some(),
+            "the continuous ramp block is not labelled Ramp"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+                .is_some()),
+            "the continuous ramp does not keep its 10:00 total"
+        );
+    });
+}
+
+#[test]
+fn choosing_stepped_turns_a_ramp_into_four_steps_that_share_its_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || steps_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "4")
+                && step_duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "02:30")
+                && start_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "50")
+                && end_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "100")
+                && duration_rows(window).is_empty()),
+            "the stepped ramp does not show 4 steps of 02:30 from 50 to 100 and no Duration row"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
+                .is_some()),
+            "the stepped ramp is not described as Stepped ramp up"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 10:00")
+                .is_some()),
+            "the stepped ramp does not show its length of 10:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+                .is_some()),
+            "the stepped ramp does not keep the 10:00 total"
+        );
+        assert!(
+            shown_watts(window).contains(&"100 W".to_string()),
+            "50 percent of the FTP 200 is not shown as 100 W beside the stepped start"
+        );
+    });
+}
+
+#[test]
+fn the_steps_and_step_duration_of_a_stepped_ramp_are_edited_and_bad_values_are_refused() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+
+        let file = only_workout_file(&workouts);
+        let steps = first_row(steps_rows(window), "Steps");
+        refused(ui, window, &steps, &file, "1", "6", STEPS_MESSAGE);
+        refused(ui, window, &steps, &file, "100", "6", STEPS_MESSAGE);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 6, 150)]);
+
+        let step_duration = first_row(step_duration_rows(window), "Step duration");
+        refused(
+            ui,
+            window,
+            &step_duration,
+            &file,
+            "00:00",
+            "01:00",
+            DURATION_MESSAGE,
+        );
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 6, 60)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 6:00")
+                .is_some()),
+            "the steps and the step duration do not make a total time of 6:00"
+        );
+    });
+}
+
+#[test]
+fn a_stepped_ramp_is_described_as_up_down_or_plain_as_its_targets_change() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
+                .is_some()),
+            "a rising stepped ramp is not described as Stepped ramp up"
+        );
+
+        first_row(end_rows(window), "End target").set_text("50");
+        wait_for_saved(ui, &workouts, &[stepped(50, 50, 4, 150)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp")
+                .is_some()),
+            "a level stepped ramp is not described as Stepped ramp"
+        );
+
+        first_row(start_rows(window), "Start target").set_text("80");
+        wait_for_saved(ui, &workouts, &[stepped(80, 50, 4, 150)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp down")
+                .is_some()),
+            "a falling stepped ramp is not described as Stepped ramp down"
+        );
+    });
+}
+
+#[test]
+fn a_stepped_ramp_down_saves_its_steps_and_shows_its_watts_at_the_ftp() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add ramp down")
+                .expect("the composer has an Add ramp down button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[ramp(90, 60, 240)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(90, 60, 4, 60)]);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || steps_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "4")
+                && step_duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "01:00")
+                && find_label(window, "Stepped ramp down").is_some()),
+            "the stepped ramp down does not show 4 steps of 01:00 described as Stepped ramp down"
+        );
+        assert!(
+            shown_watts(window).contains(&"180 W".to_string())
+                && shown_watts(window).contains(&"120 W".to_string()),
+            "90 and 60 percent of the FTP 200 are not shown as 180 W and 120 W"
+        );
+    });
+}
+
+#[test]
+fn choosing_continuous_turns_a_stepped_ramp_back_into_a_ramp_of_the_same_length() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 60)]);
+
+        choose_shape(window, 0, false);
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || duration_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "04:00")),
+            "the continuous ramp does not show its 04:00 duration again"
+        );
+    });
+}
+
+#[test]
+fn a_stepped_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), ramp(50, 100, 600)],
+        );
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[steady(100, 300), stepped(50, 100, 4, 150)]);
+
+        click(&find_buttons_by_tooltip(window, "Move block up")[1]);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150), steady(100, 300)]);
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[0]);
+        wait_for_saved(
+            ui,
+            &workouts,
+            &[
+                stepped(50, 100, 4, 150),
+                stepped(50, 100, 4, 150),
+                steady(100, 300),
+            ],
+        );
+        click(&find_buttons_by_tooltip(window, "Delete block")[1]);
+        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150), steady(100, 300)]);
+    });
+}
+
+#[test]
+fn a_stepped_shape_that_would_pass_six_hours_is_refused_and_the_ramp_stays_continuous() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        click(
+            &find_button(window, "Add ramp block")
+                .expect("the composer has an Add ramp block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), ramp(50, 100, 600)],
+        );
+        duration_rows(window)[1].set_text("00:01");
+        wait_for_block_list(ui, window, &workouts, &[steady(100, 300), ramp(50, 100, 1)]);
+        duration_rows(window)[0].set_text("359:59");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 21599), ramp(50, 100, 1)],
+        );
+
+        choose_shape(window, 0, true);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, SIX_HOURS_MESSAGE)
+                .is_some()),
+            "a stepped shape that passes six hours does not show the six-hour message"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ramp_shape_rows(window)
+                .first()
+                .is_some_and(|row| row.selected() == 0)),
+            "the refused stepped shape does not snap back to Continuous"
+        );
+        assert_eq!(
+            saved_block_list(&workouts),
+            Some(vec![steady(100, 21599), ramp(50, 100, 1)]),
+            "the refused stepped shape changed the saved workout"
+        );
+    });
+}
+
+#[test]
+fn a_ramp_with_a_purpose_shows_no_ramp_shape_row() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Warm-up ride", &[]);
+    saved
+        .add_block(
+            Block::labelled_ramp(Purpose::WarmUp, 50, 100, 300)
+                .expect("a valid labelled ramp block"),
+        )
+        .expect("room for the block");
+    save(&workouts, &saved);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Warm-up ride")
+                .is_some()),
+            "the library does not list the saved workout"
+        );
+        let row = find_action_row(window, "Warm-up ride").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                Purpose::WarmUp.label()
+            )
+            .is_some()),
+            "the labelled ramp is not described by its purpose"
+        );
+        assert!(
+            ramp_shape_rows(window).is_empty(),
+            "a ramp with a purpose shows a Ramp shape row"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_each_ramp_shape_with_its_steps_and_total_time() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
+        click(
+            &find_button(window, "Add ramp down")
+                .expect("the composer has an Add ramp down button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[ramp(60, 90, 240), ramp(90, 60, 240)],
+        );
+        choose_shape(window, 1, true);
+        wait_for_saved(ui, &workouts, &[ramp(60, 90, 240), stepped(90, 60, 4, 60)]);
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("8:00"))),
+            "the library does not list the saved 8:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ramp_shape_rows(relaunched)
+                .iter()
+                .map(|row| row.selected())
+                .collect::<Vec<_>>()
+                == vec![0, 1]),
+            "the reopened composer does not show Continuous then Stepped"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || steps_rows(relaunched)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "4")
+                && step_duration_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "01:00")),
+            "the reopened composer does not show the stepped ramp's 4 steps of 01:00"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(relaunched, "Total time 8:00")
+                .is_some()),
+            "the reopened composer does not show the saved total time of 8:00"
         );
     });
 }

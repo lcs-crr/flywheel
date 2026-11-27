@@ -2,8 +2,8 @@
 
 use flywheel_core::{
     Block, Ftp, LimitError, Purpose, Workout, WorkoutError, parse_block_duration,
-    parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
-    sort_workouts, target_watts,
+    parse_repetitions, parse_rest_duration, parse_steps, parse_target_percent, parse_work_duration,
+    sort_workouts, stepped_level, target_watts,
 };
 use uuid::Uuid;
 
@@ -1537,4 +1537,296 @@ fn a_rising_warm_up_survives_a_json_round_trip_as_a_ramp_with_its_purpose() {
     let loaded = Workout::from_json(&text).expect("the written JSON is valid");
     assert_eq!(loaded.blocks, vec![warm_up_ramp(45, 75, 300)]);
     assert_eq!(loaded.blocks[0].purpose(), Some(Purpose::WarmUp));
+}
+
+fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
+    Block::stepped_ramp(start, end, steps, step_secs).expect("a valid stepped ramp block")
+}
+
+#[test]
+fn a_stepped_ramp_level_goes_in_even_stages_rounded_half_up() {
+    assert_eq!(stepped_level(60, 90, 4, 0), 60);
+    assert_eq!(stepped_level(60, 90, 4, 1), 70);
+    assert_eq!(stepped_level(60, 90, 4, 2), 80);
+    assert_eq!(stepped_level(60, 90, 4, 3), 90);
+    assert_eq!(stepped_level(90, 60, 4, 0), 90);
+    assert_eq!(stepped_level(90, 60, 4, 1), 80);
+    assert_eq!(stepped_level(90, 60, 4, 2), 70);
+    assert_eq!(stepped_level(90, 60, 4, 3), 60);
+    assert_eq!(stepped_level(50, 100, 4, 1), 67);
+    assert_eq!(stepped_level(50, 100, 4, 2), 83);
+    assert_eq!(stepped_level(100, 50, 4, 1), 83);
+    assert_eq!(stepped_level(100, 50, 4, 2), 67);
+}
+
+#[test]
+fn a_stepped_ramp_has_two_to_ninety_nine_steps() {
+    assert_eq!(
+        Block::stepped_ramp(60, 90, 1, 60),
+        Err(LimitError::InvalidSteps)
+    );
+    assert_eq!(
+        Block::stepped_ramp(60, 90, 100, 60),
+        Err(LimitError::InvalidSteps)
+    );
+    assert!(Block::stepped_ramp(60, 90, 2, 60).is_ok());
+    assert!(Block::stepped_ramp(60, 90, 99, 60).is_ok());
+    assert_eq!(parse_steps("1"), Err(LimitError::InvalidSteps));
+    assert_eq!(parse_steps("100"), Err(LimitError::InvalidSteps));
+    assert_eq!(parse_steps(" 2 "), Ok(2));
+    assert_eq!(parse_steps("99"), Ok(99));
+}
+
+#[test]
+fn a_stepped_ramp_step_lasts_one_second_to_six_hours_and_the_block_six_hours_at_most() {
+    assert_eq!(
+        Block::stepped_ramp(60, 90, 4, 0),
+        Err(LimitError::InvalidDuration)
+    );
+    assert!(Block::stepped_ramp(60, 90, 4, 5400).is_ok());
+    assert_eq!(
+        Block::stepped_ramp(60, 90, 4, 5401),
+        Err(LimitError::BlockTooLong)
+    );
+}
+
+#[test]
+fn a_stepped_ramp_checks_its_start_then_its_end_then_steps_then_step_duration() {
+    assert_eq!(
+        Block::stepped_ramp(0, 90, 4, 60),
+        Err(LimitError::InvalidStartTarget)
+    );
+    assert_eq!(
+        Block::stepped_ramp(60, 301, 4, 60),
+        Err(LimitError::InvalidEndTarget)
+    );
+    assert_eq!(
+        Block::stepped_ramp(0, 90, 1, 60),
+        Err(LimitError::InvalidStartTarget)
+    );
+}
+
+#[test]
+fn a_stepped_ramp_lasts_its_steps_times_its_step_and_has_no_purpose() {
+    let block = stepped(60, 90, 4, 60);
+    assert_eq!(block.duration_secs(), 240);
+    assert_eq!(block.purpose(), None);
+}
+
+#[test]
+fn set_start_and_set_end_edit_a_stepped_ramp_and_refuse_out_of_limit_targets() {
+    let mut workout = workout("Edit");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    workout.set_start(0, 50).expect("a valid start");
+    assert_eq!(workout.blocks, vec![stepped(50, 90, 4, 60)]);
+    workout.set_end(0, 100).expect("a valid end");
+    assert_eq!(workout.blocks, vec![stepped(50, 100, 4, 60)]);
+    assert_eq!(workout.set_start(0, 0), Err(LimitError::InvalidStartTarget));
+    assert_eq!(workout.set_end(0, 301), Err(LimitError::InvalidEndTarget));
+    assert_eq!(
+        workout.blocks,
+        vec![stepped(50, 100, 4, 60)],
+        "the refused edits changed nothing"
+    );
+}
+
+#[test]
+fn set_steps_changes_only_the_steps_and_refuses_a_count_out_of_limits_or_a_block_too_long() {
+    let mut workout = workout("Edit");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    workout.set_steps(0, 6).expect("a valid count");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 6, 60)]);
+    assert_eq!(workout.total_secs(), 360);
+    assert_eq!(workout.set_steps(0, 1), Err(LimitError::InvalidSteps));
+    assert_eq!(workout.set_steps(0, 100), Err(LimitError::InvalidSteps));
+    assert_eq!(
+        workout.blocks,
+        vec![stepped(60, 90, 6, 60)],
+        "the refused counts changed nothing"
+    );
+
+    let mut long = workout_with_steps_of_five_minutes();
+    assert_eq!(long.set_steps(0, 73), Err(LimitError::BlockTooLong));
+    assert_eq!(long.blocks, vec![stepped(60, 90, 4, 300)]);
+    long.set_steps(0, 72)
+        .expect("72 steps of five minutes is six hours");
+    assert_eq!(long.total_secs(), 21600);
+}
+
+fn workout_with_steps_of_five_minutes() -> Workout {
+    let mut workout = workout("Long");
+    workout.add_block(stepped(60, 90, 4, 300)).expect("fits");
+    workout
+}
+
+#[test]
+fn set_steps_past_six_hours_for_the_workout_changes_nothing() {
+    let mut workout = workout("Edit");
+    workout.add_block(steady(100, 21300)).expect("fits");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    assert_eq!(workout.set_steps(1, 9), Err(LimitError::WorkoutTooLong));
+    assert_eq!(
+        workout.blocks,
+        vec![steady(100, 21300), stepped(60, 90, 4, 60)]
+    );
+    workout
+        .set_steps(1, 5)
+        .expect("five minutes more fits exactly");
+    assert_eq!(workout.total_secs(), 21600);
+}
+
+#[test]
+fn set_step_duration_changes_only_the_step_and_refuses_a_bad_duration() {
+    let mut workout = workout("Edit");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    workout.set_step_duration(0, 120).expect("a valid step");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 120)]);
+    assert_eq!(workout.total_secs(), 480);
+    assert_eq!(
+        workout.set_step_duration(0, 0),
+        Err(LimitError::InvalidDuration)
+    );
+    assert_eq!(
+        workout.set_step_duration(0, 5401),
+        Err(LimitError::BlockTooLong)
+    );
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 120)]);
+}
+
+#[test]
+fn set_duration_leaves_a_stepped_ramp_alone_because_its_length_is_its_steps() {
+    let mut workout = workout("Edit");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    workout.set_duration(0, 600).expect("nothing to refuse");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 60)]);
+}
+
+#[test]
+fn make_stepped_turns_a_continuous_ramp_into_four_steps_of_a_quarter_of_its_length() {
+    let mut workout = workout("Ramp");
+    workout.add_block(ramp(60, 90, 240)).expect("fits");
+    workout.make_stepped(0).expect("fits");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 60)]);
+}
+
+#[test]
+fn make_stepped_of_a_ten_minute_ramp_gives_four_steps_of_two_and_a_half_minutes() {
+    let mut workout = workout("Ramp");
+    workout.add_block(ramp(60, 90, 600)).expect("fits");
+    workout.make_stepped(0).expect("fits");
+    assert_eq!(workout.blocks, vec![stepped(60, 90, 4, 150)]);
+}
+
+#[test]
+fn make_stepped_leaves_a_purposed_ramp_a_steady_block_and_a_missing_index_alone() {
+    let mut workout = workout("Mixed");
+    workout
+        .add_block(Block::labelled_ramp(Purpose::WarmUp, 60, 90, 240).expect("fits"))
+        .expect("fits");
+    workout.add_block(steady(70, 300)).expect("fits");
+    workout.make_stepped(0).expect("nothing to change");
+    workout.make_stepped(1).expect("nothing to change");
+    workout.make_stepped(7).expect("no block there");
+    assert_eq!(
+        workout.blocks,
+        vec![
+            Block::labelled_ramp(Purpose::WarmUp, 60, 90, 240).expect("fits"),
+            steady(70, 300)
+        ]
+    );
+}
+
+#[test]
+fn make_stepped_past_six_hours_changes_nothing() {
+    let mut workout = workout("Full");
+    workout.add_block(steady(100, 21597)).expect("fits");
+    workout.add_block(ramp(60, 90, 3)).expect("fits");
+    assert_eq!(workout.make_stepped(1), Err(LimitError::WorkoutTooLong));
+    assert_eq!(workout.blocks, vec![steady(100, 21597), ramp(60, 90, 3)]);
+}
+
+#[test]
+fn make_continuous_turns_steps_back_into_a_ramp_of_their_total_length() {
+    let mut workout = workout("Ramp");
+    workout.add_block(stepped(90, 60, 4, 60)).expect("fits");
+    workout.make_continuous(0).expect("fits");
+    assert_eq!(workout.blocks, vec![ramp(90, 60, 240)]);
+    assert_eq!(workout.blocks[0].purpose(), None);
+}
+
+#[test]
+fn make_continuous_leaves_a_steady_block_and_a_missing_index_alone() {
+    let mut workout = workout("Mixed");
+    workout.add_block(steady(70, 300)).expect("fits");
+    workout.make_continuous(0).expect("nothing to change");
+    workout.make_continuous(3).expect("no block there");
+    assert_eq!(workout.blocks, vec![steady(70, 300)]);
+}
+
+#[test]
+fn a_stepped_ramp_survives_a_json_round_trip_tagged_with_its_kind_and_four_fields() {
+    let mut workout = workout("Steps");
+    workout.add_block(stepped(60, 90, 4, 60)).expect("fits");
+    workout.add_block(stepped(90, 60, 3, 120)).expect("fits");
+    let text = workout.to_json();
+    let value: serde_json::Value = serde_json::from_str(&text).expect("the JSON parses");
+    assert_eq!(
+        value["blocks"][0],
+        serde_json::json!({"kind": "stepped_ramp", "start_percent": 60, "end_percent": 90, "steps": 4, "step_secs": 60})
+    );
+    let loaded = Workout::from_json(&text).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+}
+
+#[test]
+fn a_file_with_a_continuous_ramp_still_reads_as_a_ramp_and_saves_back_unchanged() {
+    let text = r#"{
+  "version": 1,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Continuous",
+  "description": "",
+  "blocks": [
+    {
+      "kind": "ramp",
+      "start_percent": 90,
+      "end_percent": 60,
+      "duration_secs": 240
+    }
+  ]
+}
+"#;
+    let workout = Workout::from_json(text).expect("the file loads");
+    assert_eq!(workout.blocks, vec![ramp(90, 60, 240)]);
+    assert_eq!(workout.to_json(), text, "re-saving changed the file");
+}
+
+#[test]
+fn a_stepped_ramp_in_a_file_is_held_to_the_same_limits_as_one_made_in_code() {
+    let block = |start: u32, end: u32, steps: u32, step_secs: u32| {
+        format!(
+            r#"{{"kind": "stepped_ramp", "start_percent": {start}, "end_percent": {end}, "steps": {steps}, "step_secs": {step_secs}}}"#
+        )
+    };
+    let file = |blocks: &str| {
+        format!(
+            r#"{{"version": 1, "id": "{ID}", "name": "Steps", "description": "", "blocks": [{blocks}]}}"#
+        )
+    };
+    let cases = [
+        (file(&block(0, 90, 4, 60)), LimitError::InvalidStartTarget),
+        (file(&block(60, 301, 4, 60)), LimitError::InvalidEndTarget),
+        (file(&block(60, 90, 1, 60)), LimitError::InvalidSteps),
+        (file(&block(60, 90, 100, 60)), LimitError::InvalidSteps),
+        (file(&block(60, 90, 4, 0)), LimitError::InvalidDuration),
+        (file(&block(60, 90, 4, 5401)), LimitError::BlockTooLong),
+    ];
+    for (text, expected) in cases {
+        assert!(
+            matches!(
+                Workout::from_json(&text),
+                Err(WorkoutError::Invalid(ref error)) if *error == expected
+            ),
+            "{text} was not refused with {expected:?}"
+        );
+    }
 }

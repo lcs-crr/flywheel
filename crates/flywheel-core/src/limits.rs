@@ -25,6 +25,12 @@ pub const REPETITIONS_MIN: u32 = 1;
 /// The most repetitions an intervals block can have.
 pub const REPETITIONS_MAX: u32 = 99;
 
+/// The fewest steps a stepped ramp can have.
+pub const STEPS_MIN: u32 = 2;
+
+/// The most steps a stepped ramp can have.
+pub const STEPS_MAX: u32 = 99;
+
 /// The most characters a workout name can have, after its surrounding spaces are trimmed.
 pub const NAME_CHARS_MAX: usize = 100;
 
@@ -47,6 +53,8 @@ pub enum LimitError {
     InvalidEndTarget,
     #[error("Repetitions must be a whole number from {REPETITIONS_MIN} to {REPETITIONS_MAX}.")]
     InvalidRepetitions,
+    #[error("Steps must be a whole number from {STEPS_MIN} to {STEPS_MAX}.")]
+    InvalidSteps,
     #[error(
         "Work target must be a whole percent from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}."
     )]
@@ -98,6 +106,18 @@ pub fn parse_repetitions(text: &str) -> Result<u32, LimitError> {
         .ok_or(LimitError::InvalidRepetitions)
 }
 
+/// Reads a step count from what the rider typed: a whole number from 2 to 99, with spaces around it allowed. Anything else is an invalid step count.
+pub fn parse_steps(text: &str) -> Result<u32, LimitError> {
+    let text = text.trim();
+    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(LimitError::InvalidSteps);
+    }
+    text.parse::<u32>()
+        .ok()
+        .filter(|count| (STEPS_MIN..=STEPS_MAX).contains(count))
+        .ok_or(LimitError::InvalidSteps)
+}
+
 /// Reads the duration of a work part from what the rider typed, in mm:ss, from 0:01 to 360:00. Any other text, zero included, is an invalid work duration.
 pub fn parse_work_duration(text: &str) -> Result<u32, LimitError> {
     let secs = parse_mm_ss(text).map_err(|_| LimitError::InvalidWorkDuration)?;
@@ -141,6 +161,15 @@ pub(crate) fn check_repetitions(count: u32) -> Result<(), LimitError> {
         Ok(())
     } else {
         Err(LimitError::InvalidRepetitions)
+    }
+}
+
+/// Checks the step count of a stepped ramp: a count from 2 to 99.
+pub(crate) fn check_steps(count: u32) -> Result<(), LimitError> {
+    if (STEPS_MIN..=STEPS_MAX).contains(&count) {
+        Ok(())
+    } else {
+        Err(LimitError::InvalidSteps)
     }
 }
 

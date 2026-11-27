@@ -6,7 +6,7 @@ use quick_xml::{Reader, Writer, XmlVersion};
 use super::{ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, imported_name};
 use crate::{
     BLOCK_SECS_MAX, BLOCK_SECS_MIN, Block, REPETITIONS_MAX, REPETITIONS_MIN, TARGET_PERCENT_MAX,
-    TARGET_PERCENT_MIN, Workout,
+    TARGET_PERCENT_MIN, Workout, stepped_level,
 };
 
 /// The most elements a file may nest. A Zwift file nests four deep, so this only stops a garbage file from running the reader on.
@@ -43,19 +43,7 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
             target_percent,
             duration_secs,
             ..
-        } => {
-            let duration = duration_secs.to_string();
-            let power = percent_fraction(target_percent);
-            emit(
-                writer,
-                Event::Empty(
-                    BytesStart::new("SteadyState").with_attributes([
-                        ("Duration", duration.as_str()),
-                        ("Power", power.as_str()),
-                    ]),
-                ),
-            );
-        }
+        } => steady_state(writer, duration_secs, target_percent),
         Block::Ramp {
             start_percent,
             end_percent,
@@ -103,6 +91,17 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
                 ])),
             );
         }
+        Block::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+            step_secs,
+        } => {
+            for index in 0..steps {
+                let percent = stepped_level(start_percent, end_percent, steps, index);
+                steady_state(writer, step_secs, percent);
+            }
+        }
         Block::FreeRide { duration_secs } => {
             let duration = duration_secs.to_string();
             emit(
@@ -126,6 +125,19 @@ fn percent_fraction(percent: u32) -> String {
     } else {
         format!("{whole}.{hundredths:02}")
     }
+}
+
+/// Writes one `SteadyState` element that holds `target_percent` of FTP for `duration_secs` seconds.
+fn steady_state(writer: &mut Writer<Vec<u8>>, duration_secs: u32, target_percent: u32) {
+    let duration = duration_secs.to_string();
+    let power = percent_fraction(target_percent);
+    emit(
+        writer,
+        Event::Empty(
+            BytesStart::new("SteadyState")
+                .with_attributes([("Duration", duration.as_str()), ("Power", power.as_str())]),
+        ),
+    );
 }
 
 /// Writes `<name>text</name>`, with the text escaped.

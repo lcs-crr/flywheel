@@ -19,7 +19,7 @@ mod viewport;
 mod workout;
 mod workout_store;
 
-pub use block::{Block, Purpose, target_watts};
+pub use block::{Block, Purpose, stepped_level, target_watts};
 pub use builtin::{
     BuiltIn, EIGHT_EFFORT_SECS, EIGHT_MINUTE_TEST_ID, EIGHT_RECOVERY, EIGHT_ROUTINE, EIGHT_WARM_UP,
     RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS, RAMP_WARM_UP_PERCENT,
@@ -38,8 +38,9 @@ pub use ftp_test::{
 };
 pub use limits::{
     BLOCK_SECS_MAX, BLOCK_SECS_MIN, LimitError, NAME_CHARS_MAX, REPETITIONS_MAX, REPETITIONS_MIN,
-    TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, WORKOUT_SECS_MAX, parse_block_duration,
-    parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
+    STEPS_MAX, STEPS_MIN, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, WORKOUT_SECS_MAX,
+    parse_block_duration, parse_repetitions, parse_rest_duration, parse_steps,
+    parse_target_percent, parse_work_duration,
 };
 pub use power_log::PowerLog;
 pub use power_trace::{MAX_JOIN_GAP, PowerTrace, TracePoint};

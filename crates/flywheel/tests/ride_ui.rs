@@ -855,6 +855,40 @@ fn a_ramp_block_sends_a_target_each_second_and_ends_on_its_end_level() {
 }
 
 #[test]
+fn a_stepped_ramp_up_then_a_continuous_ramp_down_sends_each_step_then_each_second() {
+    run(|ui| {
+        let stepped = Block::stepped_ramp(50, 100, 2, 2).expect("a valid stepped ramp");
+        let down = Block::ramp(80, 40, 4).expect("a valid ramp");
+        let mut saved = workout_with("Stepped ramp ride", stepped);
+        saved.add_block(down).expect("room for the ramp");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Stepped ramp ride");
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        advance(ui, &clock, secs(2));
+        wait_for_targets(ui, &backend, &[100, 200]);
+        advance(ui, &clock, secs(2));
+        wait_for_targets(ui, &backend, &[100, 200, 160]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 200, 160, 140]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 200, 160, 140, 120]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 200, 160, 140, 120, 100]);
+        advance(ui, &clock, secs(1));
+        wait_for_targets(ui, &backend, &[100, 200, 160, 140, 120, 100, 80]);
+
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+    });
+}
+
+#[test]
 fn intervals_show_each_work_and_rest_part_and_send_its_target() {
     run(|ui| {
         let intervals = Block::intervals(2, 100, 10, 50, 5).expect("a valid intervals block");
