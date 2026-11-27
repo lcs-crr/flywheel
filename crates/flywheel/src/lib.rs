@@ -43,6 +43,12 @@ use workspace::{Workspace, WorkspaceInit, WorkspaceInput, WorkspaceOutput};
 /// The application ID, used wherever Flywheel needs one. It is the project's reverse-DNS ID, `io.github.lcs_crr.Flywheel`. The desktop entry, the metainfo, the GResource and the icon file names carry the same ID, and `crates/flywheel/tests/app_data.rs` fails if they disagree.
 pub const APP_ID: &str = "io.github.lcs_crr.Flywheel";
 
+/// The width of the main window in logical pixels, which a fresh launch opens at instead of the width that its content asks for.
+const DEFAULT_WINDOW_WIDTH: i32 = 1000;
+
+/// The height of the main window in logical pixels, which a fresh launch opens at instead of the height that its content asks for.
+const DEFAULT_WINDOW_HEIGHT: i32 = 700;
+
 /// What the main window starts from.
 pub struct MainWindowInit {
     /// The settings file that holds the FTP and the remembered trainer. The app puts it in the user's config folder.
@@ -120,6 +126,7 @@ impl SimpleComponent for MainWindow {
     view! {
         adw::ApplicationWindow {
             set_title: Some("Flywheel"),
+            set_default_size: (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT),
         }
     }
 
