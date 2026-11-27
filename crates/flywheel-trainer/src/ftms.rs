@@ -140,6 +140,31 @@ pub fn decode_control_response(bytes: &[u8]) -> Result<ControlResponse, TrainerE
     })
 }
 
+/// The name of a Control Point request opcode, for diagnostics. Stop and Pause share the opcode 0x08, and the answer does not say which of the two was sent, so they share one name. An opcode that this crate does not send is named "unknown".
+pub(crate) fn request_name(opcode: u8) -> &'static str {
+    match opcode {
+        0x00 => "request control",
+        0x01 => "reset",
+        0x05 => "set target power",
+        0x07 => "start or resume",
+        0x08 => "stop or pause",
+        0x11 => "set simulation parameters",
+        _ => "unknown",
+    }
+}
+
+/// The name of a Control Point result code, for diagnostics. A code that the decoder rejects as reserved is named "unknown".
+pub(crate) fn result_name(code: u8) -> &'static str {
+    match code {
+        0x01 => "success",
+        0x02 => "op code not supported",
+        0x03 => "invalid parameter",
+        0x04 => "operation failed",
+        0x05 => "control not permitted",
+        _ => "unknown",
+    }
+}
+
 /// Decodes an Indoor Bike Data notification (0x2AD2). The flags word says which optional fields
 /// follow, in bit order. Fields this crate does not expose are skipped by their sizes.
 pub fn decode_indoor_bike_data(bytes: &[u8]) -> Result<Reading, TrainerError> {
@@ -554,5 +579,66 @@ mod tests {
             decode_indoor_bike_data(&[0x41, 0x00, 0xFB]),
             Err(malformed(3))
         );
+    }
+
+    #[test]
+    fn names_each_result_code_the_decoder_knows() {
+        let names = [
+            (0x01, "success"),
+            (0x02, "op code not supported"),
+            (0x03, "invalid parameter"),
+            (0x04, "operation failed"),
+            (0x05, "control not permitted"),
+        ];
+
+        for (code, name) in names {
+            assert_eq!(result_name(code), name);
+        }
+    }
+
+    #[test]
+    fn names_an_unknown_result_code_unknown() {
+        for code in [0x00, 0x06, 0x7F, 0x80, 0xFF] {
+            assert_eq!(result_name(code), "unknown");
+        }
+    }
+
+    #[test]
+    fn a_result_code_has_a_name_exactly_when_the_decoder_accepts_it() {
+        for code in u8::MIN..=u8::MAX {
+            let accepted = decode_control_response(&[0x80, 0x05, code]).is_ok();
+
+            assert_eq!(accepted, result_name(code) != "unknown", "code {code:#04x}");
+        }
+    }
+
+    #[test]
+    fn names_each_request_the_crate_sends() {
+        let requests = [
+            (ControlRequest::RequestControl, "request control"),
+            (ControlRequest::Reset, "reset"),
+            (
+                ControlRequest::SetTargetPower { watts: 150 },
+                "set target power",
+            ),
+            (ControlRequest::Start, "start or resume"),
+            (ControlRequest::Stop, "stop or pause"),
+            (ControlRequest::Pause, "stop or pause"),
+            (
+                ControlRequest::SetSimulationParams(SimulationParams {
+                    wind_speed_mps: 0.0,
+                    grade_percent: 0.0,
+                    crr: 0.004,
+                    cw_kg_per_m: 0.51,
+                }),
+                "set simulation parameters",
+            ),
+        ];
+
+        for (request, name) in requests {
+            let opcode = encode_control_request(request)[0];
+            assert_eq!(request_name(opcode), name);
+        }
+        assert_eq!(request_name(0x02), "unknown");
     }
 }
