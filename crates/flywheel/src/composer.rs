@@ -2,7 +2,7 @@
 
 use adw::prelude::*;
 use flywheel_core::{
-    Block, Ftp, LimitError, Workout, WorkoutStore, format_mm_ss, format_total,
+    Block, Ftp, LimitError, Purpose, Workout, WorkoutStore, format_mm_ss, format_total,
     parse_block_duration, parse_repetitions, parse_rest_duration, parse_target_percent,
     parse_work_duration, target_watts,
 };
@@ -17,6 +17,10 @@ use crate::ride::blocked_reason;
 const NEW_BLOCK_TARGET_PERCENT: u32 = 100;
 /// The duration of a steady block that Add steady block makes: five minutes.
 const NEW_BLOCK_SECS: u32 = 300;
+/// The target of the cool-down block that Add cool-down makes: 45 percent of the FTP.
+const NEW_COOL_DOWN_PERCENT: u32 = 45;
+/// The duration of the cool-down block that Add cool-down makes: five minutes.
+const NEW_COOL_DOWN_SECS: u32 = 300;
 /// The start target of a ramp block that Add ramp block makes: 50 percent of the FTP.
 const NEW_RAMP_START_PERCENT: u32 = 50;
 /// The end target of a ramp block that Add ramp block makes: 100 percent of the FTP.
@@ -63,6 +67,8 @@ pub enum ComposerInput {
     DurationEdited { index: usize, text: String },
     /// The rider pressed Add steady block.
     AddSteadyBlock,
+    /// The rider pressed Add cool-down.
+    AddCoolDownBlock,
     /// The rider pressed Add ramp block.
     AddRampBlock,
     /// The rider pressed Add intervals block.
@@ -266,8 +272,9 @@ fn block_widgets(
         Block::Steady {
             target_percent,
             duration_secs,
+            purpose,
         } => {
-            group.set_description(Some("Steady"));
+            group.set_description(Some(purpose.map_or("Steady", Purpose::label)));
             let target = target_field(
                 &group,
                 "Target",
@@ -290,8 +297,9 @@ fn block_widgets(
             start_percent,
             end_percent,
             duration_secs,
+            purpose,
         } => {
-            group.set_description(Some("Ramp"));
+            group.set_description(Some(purpose.map_or("Ramp", Purpose::label)));
             let start = target_field(
                 &group,
                 "Start target",
@@ -635,6 +643,10 @@ impl SimpleComponent for Composer {
         let add_steady = gtk::Button::with_label("Add steady block");
         let steady_sender = sender.clone();
         add_steady.connect_clicked(move |_| steady_sender.input(ComposerInput::AddSteadyBlock));
+        let add_cool_down = gtk::Button::with_label("Add cool-down");
+        let cool_down_sender = sender.clone();
+        add_cool_down
+            .connect_clicked(move |_| cool_down_sender.input(ComposerInput::AddCoolDownBlock));
         let add_ramp = gtk::Button::with_label("Add ramp block");
         let ramp_sender = sender.clone();
         add_ramp.connect_clicked(move |_| ramp_sender.input(ComposerInput::AddRampBlock));
@@ -647,6 +659,7 @@ impl SimpleComponent for Composer {
         add_free_ride
             .connect_clicked(move |_| free_ride_sender.input(ComposerInput::AddFreeRideBlock));
         add_blocks.append(&add_steady);
+        add_blocks.append(&add_cool_down);
         add_blocks.append(&add_ramp);
         add_blocks.append(&add_intervals);
         add_blocks.append(&add_free_ride);
@@ -813,6 +826,15 @@ impl SimpleComponent for Composer {
             ComposerInput::AddSteadyBlock => {
                 let block = Block::steady(NEW_BLOCK_TARGET_PERCENT, NEW_BLOCK_SECS)
                     .expect("the new steady block is within the limits");
+                self.add_block(block, &sender);
+            }
+            ComposerInput::AddCoolDownBlock => {
+                let block = Block::labelled_steady(
+                    Purpose::CoolDown,
+                    NEW_COOL_DOWN_PERCENT,
+                    NEW_COOL_DOWN_SECS,
+                )
+                .expect("the new cool-down block is within the limits");
                 self.add_block(block, &sender);
             }
             ComposerInput::AddRampBlock => {

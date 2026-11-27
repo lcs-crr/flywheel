@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use flywheel_core::{Block, LimitError, SaveError, Workout, WorkoutError, WorkoutStore};
+use flywheel_core::{Block, LimitError, Purpose, SaveError, Workout, WorkoutError, WorkoutStore};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -24,6 +24,15 @@ fn workout_with_ramp(id: &str, name: &str) -> Workout {
         Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
     workout
         .add_block(Block::ramp(50, 100, 600).expect("a valid ramp block"))
+        .expect("the block fits");
+    workout
+}
+
+fn workout_with_cool_down(id: &str, name: &str) -> Workout {
+    let mut workout =
+        Workout::with_id(Uuid::parse_str(id).expect("a valid id"), name).expect("a valid name");
+    workout
+        .add_block(Block::labelled_steady(Purpose::CoolDown, 45, 300).expect("a valid block"))
         .expect("the block fits");
     workout
 }
@@ -82,6 +91,22 @@ fn a_saved_ramp_is_listed_again_with_the_same_content() {
 
     let loaded = store.load_all().expect("the folder is read");
     assert_eq!(loaded.workouts, vec![saved]);
+    assert!(loaded.skipped.is_empty());
+}
+
+#[test]
+fn a_saved_cool_down_is_listed_again_with_its_purpose() {
+    let dir = TempDir::new().expect("a temporary folder");
+    let store = WorkoutStore::new(dir.path().join("workouts"));
+    let saved = workout_with_cool_down(FIRST, "Easy ride");
+    store.save(&saved).expect("the workout is saved");
+
+    let loaded = store.load_all().expect("the folder is read");
+    assert_eq!(loaded.workouts, vec![saved]);
+    assert_eq!(
+        loaded.workouts[0].blocks[0].purpose(),
+        Some(Purpose::CoolDown)
+    );
     assert!(loaded.skipped.is_empty());
 }
 

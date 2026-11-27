@@ -19,7 +19,7 @@ mod viewport;
 mod workout;
 mod workout_store;
 
-pub use block::{Block, target_watts};
+pub use block::{Block, Purpose, target_watts};
 pub use builtin::{
     BuiltIn, EIGHT_EFFORT_SECS, EIGHT_MINUTE_TEST_ID, EIGHT_RECOVERY, EIGHT_ROUTINE, EIGHT_WARM_UP,
     RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS, RAMP_WARM_UP_PERCENT,

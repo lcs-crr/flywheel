@@ -839,11 +839,12 @@ impl RideScreen {
             RideState::Stopped => {}
             _ => match ride.block_index() {
                 Some(index) => {
-                    self.block.set_label(&format!(
-                        "Block {} of {}",
-                        index + 1,
-                        ride.plan().blocks().len()
-                    ));
+                    let position = format!("Block {} of {}", index + 1, ride.plan().blocks().len());
+                    let text = match ride.purpose() {
+                        Some(purpose) => format!("{position} · {}", purpose.label()),
+                        None => position,
+                    };
+                    self.block.set_label(&text);
                     match ride.part_label() {
                         Some(label) => {
                             self.part.set_label(&label.to_string());

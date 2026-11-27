@@ -225,18 +225,25 @@ impl Workout {
             return Ok(());
         };
         let resized = match old {
-            Block::Steady { target_percent, .. } => Block::Steady {
+            Block::Steady {
+                target_percent,
+                purpose,
+                ..
+            } => Block::Steady {
                 target_percent,
                 duration_secs,
+                purpose,
             },
             Block::Ramp {
                 start_percent,
                 end_percent,
+                purpose,
                 ..
             } => Block::Ramp {
                 start_percent,
                 end_percent,
                 duration_secs,
+                purpose,
             },
             Block::FreeRide { .. } => Block::FreeRide { duration_secs },
             // An intervals block lasts as long as its parts, so its length is set through them.

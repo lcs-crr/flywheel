@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntensityChange, Segment, Shape, Workout, axis_max_percent, format_axis_time,
-    level_ticks, profile, summary, time_ticks, time_ticks_between,
+    Block, Ftp, IntensityChange, Purpose, Segment, Shape, Workout, axis_max_percent,
+    format_axis_time, level_ticks, profile, summary, time_ticks, time_ticks_between,
 };
 use uuid::Uuid;
 
@@ -29,6 +29,10 @@ fn steady(percent: u32, secs: u32) -> Block {
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
+}
+
+fn cool_down(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
 fn intervals(
@@ -76,6 +80,16 @@ fn a_steady_block_is_a_flat_level_for_its_duration() {
     let profile = profile(&workout(&[steady(90, 300)]));
     assert_eq!(profile.segments(), &[level(0, 300, 90, 90)]);
     assert_eq!(profile.total_secs(), 300);
+}
+
+#[test]
+fn a_cool_down_has_the_profile_of_a_plain_steady_block_at_its_target() {
+    let cool = profile(&workout(&[cool_down(45, 300)]));
+    assert_eq!(cool.segments(), &[level(0, 300, 45, 45)]);
+    assert_eq!(
+        cool.segments(),
+        profile(&workout(&[steady(45, 300)])).segments()
+    );
 }
 
 #[test]
@@ -252,6 +266,15 @@ fn the_summary_describes_each_block_with_watts_when_the_ftp_is_known() {
         ramp(50, 100, 600),
     ]);
     assert_eq!(summary(&session, Some(ftp(200))), EXAMPLE_WITH_FTP);
+}
+
+#[test]
+fn a_cool_down_is_named_by_its_purpose_in_the_summary() {
+    let session = workout(&[steady(100, 300), cool_down(45, 300)]);
+    assert_eq!(
+        summary(&session, Some(ftp(200))),
+        "Workout of 10:00 in 2 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: cool-down, 5:00 at 45% (90 W)."
+    );
 }
 
 #[test]

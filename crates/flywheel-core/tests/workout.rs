@@ -1,8 +1,9 @@
 //! The workout model: its limits, the steady block, the watts a target resolves to, the editing rules, and the JSON file format.
 
 use flywheel_core::{
-    Block, Ftp, LimitError, Workout, WorkoutError, parse_block_duration, parse_repetitions,
-    parse_rest_duration, parse_target_percent, parse_work_duration, sort_workouts, target_watts,
+    Block, Ftp, LimitError, Purpose, Workout, WorkoutError, parse_block_duration,
+    parse_repetitions, parse_rest_duration, parse_target_percent, parse_work_duration,
+    sort_workouts, target_watts,
 };
 use uuid::Uuid;
 
@@ -26,6 +27,10 @@ fn ramp(start: u32, end: u32, secs: u32) -> Block {
 
 fn free_ride(secs: u32) -> Block {
     Block::free_ride(secs).expect("a valid free-ride block")
+}
+
+fn cool_down(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
 fn workout(name: &str) -> Workout {
@@ -1251,4 +1256,112 @@ fn set_duration_resizes_a_free_ride_block_and_refuses_a_total_past_six_hours() {
         vec![steady(100, 19800), free_ride(1800)],
         "the refused edits changed nothing"
     );
+}
+
+#[test]
+fn a_cool_down_survives_a_json_round_trip_with_its_purpose() {
+    let mut workout = workout("Ride");
+    workout.add_block(steady(88, 600)).expect("fits");
+    workout.add_block(cool_down(45, 300)).expect("fits");
+    let text = workout.to_json();
+    let value: serde_json::Value = serde_json::from_str(&text).expect("the JSON parses");
+    assert_eq!(value["blocks"][1]["purpose"], "cool_down");
+    let loaded = Workout::from_json(&text).expect("the written JSON is valid");
+    assert_eq!(loaded, workout);
+    assert_eq!(loaded.blocks[1].purpose(), Some(Purpose::CoolDown));
+}
+
+#[test]
+fn a_version_one_file_without_purposes_loads_with_none_and_saves_back_unchanged() {
+    let text = r#"{
+  "version": 1,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Before purposes",
+  "description": "",
+  "blocks": [
+    {
+      "kind": "steady",
+      "target_percent": 88,
+      "duration_secs": 600
+    },
+    {
+      "kind": "ramp",
+      "start_percent": 50,
+      "end_percent": 100,
+      "duration_secs": 300
+    }
+  ]
+}
+"#;
+    let workout = Workout::from_json(text).expect("the file loads");
+    assert_eq!(workout.blocks, vec![steady(88, 600), ramp(50, 100, 300)]);
+    assert_eq!(workout.blocks[0].purpose(), None);
+    assert_eq!(workout.blocks[1].purpose(), None);
+    assert_eq!(workout.to_json(), text, "re-saving changed the file");
+}
+
+#[test]
+fn a_cool_down_keeps_its_purpose_through_a_duration_change_a_target_change_and_a_duplicate() {
+    let mut workout = workout("Ride");
+    workout.add_block(cool_down(45, 300)).expect("fits");
+    workout.set_duration(0, 600).expect("fits");
+    assert_eq!(workout.blocks, vec![cool_down(45, 600)]);
+    workout
+        .set_steady_target(0, 50)
+        .expect("a target of 50 is valid");
+    assert_eq!(workout.blocks, vec![cool_down(50, 600)]);
+    workout.duplicate_block(0).expect("fits");
+    assert_eq!(workout.blocks, vec![cool_down(50, 600), cool_down(50, 600)]);
+}
+
+#[test]
+fn a_labelled_ramp_keeps_its_purpose_through_a_duration_change() {
+    let mut workout = workout("Ride");
+    let warm_up = Block::labelled_ramp(Purpose::WarmUp, 40, 60, 600).expect("a valid ramp");
+    workout.add_block(warm_up).expect("fits");
+    workout.set_duration(0, 300).expect("fits");
+    assert_eq!(workout.blocks[0].purpose(), Some(Purpose::WarmUp));
+    assert_eq!(workout.blocks[0].duration_secs(), 300);
+}
+
+#[test]
+fn a_cool_down_target_accepts_up_to_three_hundred_percent_and_refuses_more() {
+    assert_eq!(
+        Block::labelled_steady(Purpose::CoolDown, 301, 300),
+        Err(LimitError::InvalidTarget)
+    );
+    let mut workout = workout("Ride");
+    workout.add_block(cool_down(45, 300)).expect("fits");
+    assert_eq!(workout.set_steady_target(0, 300), Ok(()));
+    assert_eq!(workout.blocks, vec![cool_down(300, 300)]);
+    assert_eq!(
+        workout.set_steady_target(0, 301),
+        Err(LimitError::InvalidTarget)
+    );
+    assert_eq!(
+        workout.blocks,
+        vec![cool_down(300, 300)],
+        "the refused target changed nothing"
+    );
+}
+
+#[test]
+fn a_cool_down_is_only_there_when_it_is_added_and_goes_at_the_end() {
+    let mut workout = workout("Ride");
+    assert!(
+        workout.blocks.is_empty(),
+        "an empty workout has no cool-down"
+    );
+    workout.add_block(steady(88, 600)).expect("fits");
+    assert!(workout.blocks.iter().all(|block| block.purpose().is_none()));
+    workout.add_block(cool_down(45, 300)).expect("fits");
+    assert_eq!(workout.blocks.last(), Some(&cool_down(45, 300)));
+}
+
+#[test]
+fn each_purpose_has_the_label_the_rider_reads() {
+    assert_eq!(Purpose::WarmUp.label(), "Warm-up");
+    assert_eq!(Purpose::Active.label(), "Active");
+    assert_eq!(Purpose::Recovery.label(), "Recovery");
+    assert_eq!(Purpose::CoolDown.label(), "Cool-down");
 }

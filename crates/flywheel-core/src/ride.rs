@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, Workout, format_total};
+use crate::{Block, Ftp, Purpose, Workout, format_total};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
@@ -157,6 +157,7 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
             Block::Steady {
                 target_percent,
                 duration_secs,
+                ..
             } => Ok(PlannedBlock::new(
                 *block,
                 vec![PlannedPart {
@@ -169,6 +170,7 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 start_percent,
                 end_percent,
                 duration_secs,
+                ..
             } => Ok(PlannedBlock::new(
                 *block,
                 vec![PlannedPart {
@@ -549,15 +551,24 @@ impl Ride {
     fn describe(&self, next: &PlannedBlock) -> String {
         let duration = format_total(next.duration.as_secs());
         match next.block {
-            Block::Steady { target_percent, .. } => {
+            Block::Steady {
+                target_percent,
+                purpose,
+                ..
+            } => {
                 let watts = self.resolve(&next.parts[0], Duration::ZERO).watts;
-                format!("Steady {target_percent}% ({watts} W), {duration}")
+                let name = purpose.map_or("Steady", Purpose::label);
+                format!("{name} {target_percent}% ({watts} W), {duration}")
             }
             Block::Ramp {
                 start_percent,
                 end_percent,
+                purpose,
                 ..
-            } => format!("Ramp {start_percent}% to {end_percent}%, {duration}"),
+            } => {
+                let name = purpose.map_or("Ramp", Purpose::label);
+                format!("{name} {start_percent}% to {end_percent}%, {duration}")
+            }
             Block::Intervals {
                 repetitions,
                 work_secs,
@@ -570,6 +581,12 @@ impl Ride {
             ),
             Block::FreeRide { .. } => format!("Free ride, {duration}"),
         }
+    }
+
+    /// The purpose of the block being ridden, while it is running or paused. None before the start, after the end, and for a block with no purpose.
+    pub fn purpose(&self) -> Option<Purpose> {
+        let block = self.block_index()?;
+        self.plan.blocks[block].block().purpose()
     }
 
     /// The label of the part being ridden: which part of an intervals block it is. None while the countdown runs, and for a steady or ramp part.

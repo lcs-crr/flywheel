@@ -9,7 +9,33 @@ use crate::limits::{
     check_work_percent, check_work_secs,
 };
 
-/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
+/// What a steady or ramp block is for: an optional label that names the part of the workout it belongs to. It changes nothing about how the block is ridden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Purpose {
+    /// The portion intended to prepare the rider for the workout.
+    WarmUp,
+    /// The portion intended for the work of the workout.
+    Active,
+    /// A low-power portion intended for recovery between efforts.
+    Recovery,
+    /// The low-power portion at the end of a workout.
+    CoolDown,
+}
+
+impl Purpose {
+    /// The label the rider reads for this purpose, such as "Cool-down".
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::WarmUp => "Warm-up",
+            Self::Active => "Active",
+            Self::Recovery => "Recovery",
+            Self::CoolDown => "Cool-down",
+        }
+    }
+}
+
+/// One block of a workout. A steady block holds one target for a fixed duration. A ramp block moves linearly from its start target to its end target over a fixed duration. An intervals block repeats a work part and a rest part, and its length is the sum of its parts. A free-ride block lasts a fixed duration with no target, and the rider chooses the effort. A steady or ramp block may also carry an optional purpose, a label that says what the block is for. The `kind` tag in the JSON file names the kind of block, so a later release can add kinds that this one reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
@@ -17,12 +43,18 @@ pub enum Block {
     Steady {
         target_percent: u32,
         duration_secs: u32,
+        /// What the block is for. A file written before purposes existed has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        purpose: Option<Purpose>,
     },
     /// Move from `start_percent` to `end_percent` of FTP over `duration_secs` seconds. The ends may be higher, lower or equal.
     Ramp {
         start_percent: u32,
         end_percent: u32,
         duration_secs: u32,
+        /// What the block is for. A file written before purposes existed has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        purpose: Option<Purpose>,
     },
     /// Repeat `repetitions` times a work part of `work_secs` seconds at `work_percent` of FTP and a rest part of `rest_secs` seconds (zero allowed) at `rest_percent`. The rest follows every repetition, the last one too, so the block lasts `repetitions` times `work_secs` plus `rest_secs`.
     Intervals {
@@ -45,12 +77,16 @@ impl Block {
 
     /// A steady block, checked against the target and duration limits.
     pub fn steady(target_percent: u32, duration_secs: u32) -> Result<Self, LimitError> {
-        check_target_percent(target_percent)?;
-        check_block_secs(duration_secs)?;
-        Ok(Self::Steady {
-            target_percent,
-            duration_secs,
-        })
+        steady_with(None, target_percent, duration_secs)
+    }
+
+    /// A steady block with a purpose, checked against the same limits as `steady`.
+    pub fn labelled_steady(
+        purpose: Purpose,
+        target_percent: u32,
+        duration_secs: u32,
+    ) -> Result<Self, LimitError> {
+        steady_with(Some(purpose), target_percent, duration_secs)
     }
 
     /// A ramp block, checked against the limits of each end and of the duration.
@@ -59,14 +95,17 @@ impl Block {
         end_percent: u32,
         duration_secs: u32,
     ) -> Result<Self, LimitError> {
-        check_start_percent(start_percent)?;
-        check_end_percent(end_percent)?;
-        check_block_secs(duration_secs)?;
-        Ok(Self::Ramp {
-            start_percent,
-            end_percent,
-            duration_secs,
-        })
+        ramp_with(None, start_percent, end_percent, duration_secs)
+    }
+
+    /// A ramp block with a purpose, checked against the same limits as `ramp`.
+    pub fn labelled_ramp(
+        purpose: Purpose,
+        start_percent: u32,
+        end_percent: u32,
+        duration_secs: u32,
+    ) -> Result<Self, LimitError> {
+        ramp_with(Some(purpose), start_percent, end_percent, duration_secs)
     }
 
     /// An intervals block, checked against the limits of its repetitions, of each part's target and duration, and of the length of the whole block.
@@ -91,6 +130,14 @@ impl Block {
             rest_percent,
             rest_secs,
         })
+    }
+
+    /// The purpose of a steady or ramp block, or None when it has none. An intervals or free-ride block has no purpose.
+    pub fn purpose(self) -> Option<Purpose> {
+        match self {
+            Self::Steady { purpose, .. } | Self::Ramp { purpose, .. } => purpose,
+            Self::Intervals { .. } | Self::FreeRide { .. } => None,
+        }
     }
 
     /// The target of a steady block, as a whole percent of FTP, or None for any other kind.
@@ -136,6 +183,7 @@ impl Block {
             Self::Steady {
                 target_percent,
                 duration_secs,
+                ..
             } => {
                 check_target_percent(target_percent)?;
                 check_block_secs(duration_secs)
@@ -144,6 +192,7 @@ impl Block {
                 start_percent,
                 end_percent,
                 duration_secs,
+                ..
             } => {
                 check_start_percent(start_percent)?;
                 check_end_percent(end_percent)?;
@@ -165,6 +214,39 @@ impl Block {
             Self::FreeRide { duration_secs } => check_block_secs(duration_secs),
         }
     }
+}
+
+/// A steady block with the given purpose, checked against the target and duration limits.
+fn steady_with(
+    purpose: Option<Purpose>,
+    target_percent: u32,
+    duration_secs: u32,
+) -> Result<Block, LimitError> {
+    check_target_percent(target_percent)?;
+    check_block_secs(duration_secs)?;
+    Ok(Block::Steady {
+        target_percent,
+        duration_secs,
+        purpose,
+    })
+}
+
+/// A ramp block with the given purpose, checked against the limits of each end and of the duration.
+fn ramp_with(
+    purpose: Option<Purpose>,
+    start_percent: u32,
+    end_percent: u32,
+    duration_secs: u32,
+) -> Result<Block, LimitError> {
+    check_start_percent(start_percent)?;
+    check_end_percent(end_percent)?;
+    check_block_secs(duration_secs)?;
+    Ok(Block::Ramp {
+        start_percent,
+        end_percent,
+        duration_secs,
+        purpose,
+    })
 }
 
 /// Checks the fields of an intervals block: each field's range first, then the length of the whole block. The constructor and `check` share it, so a block made in code and one read from a file are held to the same limits.

@@ -148,6 +148,7 @@ pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
                 Block::Steady {
                     target_percent,
                     duration_secs,
+                    ..
                 } => (target_percent, duration_secs),
                 Block::Ramp { .. } => {
                     panic!("the workout has a ramp block, which saved_blocks cannot show")

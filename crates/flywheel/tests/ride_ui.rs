@@ -18,7 +18,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::{Block, Workout};
+use flywheel_core::{Block, Purpose, Workout};
 use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
 use gtk::glib::translate::IntoGlib;
@@ -1816,5 +1816,32 @@ fn resume_after_a_reconnect_sends_the_nudged_target_to_the_new_trainer() {
             [200, 210],
             "the old trainer was sent a target after the drop"
         );
+    });
+}
+
+#[test]
+fn a_cool_down_block_is_named_on_the_ride_screen_and_sends_its_target() {
+    run(|ui| {
+        let mut saved = workout(1, WORKOUT, &[(50, 60)]);
+        saved
+            .add_block(
+                Block::labelled_steady(Purpose::CoolDown, 45, 300).expect("a valid cool-down"),
+            )
+            .expect("room for the cool-down");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[100]);
+        wait_for_label(ui, &window, "Block 1 of 2");
+
+        advance(ui, &clock, secs(60));
+        wait_for_targets(ui, &backend, &[100, 90]);
+        wait_for_label(ui, &window, "Block 2 of 2 · Cool-down");
+        wait_for_label(ui, &window, "Target 45% (90 W)");
     });
 }

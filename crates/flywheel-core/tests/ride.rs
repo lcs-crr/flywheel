@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, Ride, RideCommand, RideState,
-    Workout, plan, profile,
+    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, Purpose, Ride, RideCommand,
+    RideState, Workout, plan, profile,
 };
 
 use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
@@ -15,6 +15,14 @@ fn s(secs: u64) -> Duration {
 
 fn ms(millis: u64) -> Duration {
     Duration::from_millis(millis)
+}
+
+fn steady(percent: u32, secs: u32) -> Block {
+    Block::steady(percent, secs).expect("a valid steady block")
+}
+
+fn cool_down(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
@@ -1097,6 +1105,51 @@ fn next_block_is_the_block_after_the_one_being_ridden() {
         ride.next_block().map(|block| block.duration),
         None,
         "on the last block"
+    );
+}
+
+#[test]
+fn riding_a_cool_down_names_its_purpose_and_sends_its_target_in_watts() {
+    let mut ride = ride_of(&[steady(100, 60), cool_down(45, 300)]);
+    assert_eq!(ride.purpose(), None, "not riding yet");
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+    assert_eq!(ride.purpose(), None, "the first block is not labelled");
+
+    assert_eq!(ride.advance(s(60)), vec![SetTargetWatts(90)]);
+    assert_eq!(ride.purpose(), Some(Purpose::CoolDown));
+    assert_eq!(ride.target_percent(), Some(45));
+    assert_eq!(ride.target_watts(), Some(90));
+
+    assert_eq!(ride.advance(s(300)), vec![Stop]);
+    assert_eq!(ride.purpose(), None, "the ride is over");
+}
+
+#[test]
+fn a_cool_down_is_scaled_by_the_ride_intensity_like_a_steady_block() {
+    let mut ride = ride_at_ftp(400, &[cool_down(45, 300)]);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(180)]);
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(189)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(180)]);
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(171)]);
+    assert_eq!(
+        ride.target_percent(),
+        Some(45),
+        "the percent is the plan's, and the nudge is shown apart"
+    );
+}
+
+#[test]
+fn the_next_line_names_a_cool_down_by_its_purpose_with_its_watts() {
+    let mut ride = ride_of(&[steady(100, 60), cool_down(45, 300)]);
+    ride.start();
+    ride.advance(s(5));
+    assert_eq!(
+        ride.next_text(),
+        Some("Next: Cool-down 45% (90 W), 5:00".to_owned())
     );
 }
 

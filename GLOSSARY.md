@@ -50,6 +50,9 @@ _Avoid_: Constant block, flat block
 A block that moves linearly from a start target power to an end target power over its duration.
 _Avoid_: Progression
 
+**Purpose**:
+An optional label on a steady or ramp block, one of warm-up, active, recovery or cool-down, that names what the block is for without changing how it is ridden.
+
 **Warm-up**:
 The portion intended to prepare the rider for the workout, with a steady or gradually increasing target power.
 

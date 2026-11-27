@@ -71,6 +71,7 @@ fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
             Block::Steady {
                 target_percent,
                 duration_secs,
+                ..
             } => push(
                 &mut stretches,
                 &mut at,
@@ -82,6 +83,7 @@ fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
                 start_percent,
                 end_percent,
                 duration_secs,
+                ..
             } => push(
                 &mut stretches,
                 &mut at,

@@ -42,6 +42,7 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
         Block::Steady {
             target_percent,
             duration_secs,
+            ..
         } => {
             let duration = duration_secs.to_string();
             let power = percent_fraction(target_percent);
@@ -59,6 +60,7 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
             start_percent,
             end_percent,
             duration_secs,
+            ..
         } => {
             // In Zwift's own files PowerLow is the power at the start of a Warmup or a Cooldown and PowerHigh the power at its end, whichever is larger: a cooldown is written PowerLow="1" PowerHigh="0.25". A ramp that falls is a Cooldown and any other ramp a Warmup.
             let element = if end_percent < start_percent {

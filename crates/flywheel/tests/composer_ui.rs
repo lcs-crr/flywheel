@@ -16,7 +16,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_entry_rows,
     find_label,
 };
-use flywheel_core::Block;
+use flywheel_core::{Block, Purpose};
 use relm4::ComponentController;
 use tempfile::TempDir;
 
@@ -82,6 +82,10 @@ fn first_row(rows: Vec<adw::EntryRow>, title: &str) -> adw::EntryRow {
 
 fn steady(percent: u32, secs: u32) -> Block {
     Block::steady(percent, secs).expect("a valid steady block")
+}
+
+fn cool_down(percent: u32, secs: u32) -> Block {
+    Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
@@ -1854,6 +1858,171 @@ fn a_restart_reloads_a_saved_free_ride_block_with_its_duration_and_total_time() 
         assert!(
             shown_watts(relaunched).is_empty(),
             "the reopened free-ride block shows watts"
+        );
+    });
+}
+
+#[test]
+fn adding_a_cool_down_shows_its_45_percent_target_and_five_minutes_and_is_labelled_cool_down() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+        assert_eq!(
+            shown_label_count(window, "Cool-down"),
+            0,
+            "a new workout already shows a cool-down"
+        );
+
+        click(
+            &find_button(window, "Add cool-down")
+                .expect("the composer has an Add cool-down button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[cool_down(45, 300)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || target_rows(window)
+                .first()
+                .is_some_and(|row| row.text().as_str() == "45")
+                && duration_rows(window)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "05:00")),
+            "a new cool-down is not 45 percent for 5:00"
+        );
+        assert_eq!(
+            shown_label_count(window, "Cool-down"),
+            1,
+            "the new block is not labelled Cool-down"
+        );
+    });
+}
+
+#[test]
+fn a_cool_down_can_be_edited_moved_duplicated_and_deleted_and_stays_a_cool_down() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add cool-down")
+                .expect("the composer has an Add cool-down button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[cool_down(45, 300)]);
+
+        target_rows(window)[0].set_text("300");
+        wait_for_block_list(ui, window, &workouts, &[cool_down(300, 300)]);
+        duration_rows(window)[0].set_text("10:00");
+        wait_for_block_list(ui, window, &workouts, &[cool_down(300, 600)]);
+        duration_rows(window)[0].set_text("5:00");
+        wait_for_block_list(ui, window, &workouts, &[cool_down(300, 300)]);
+        target_rows(window)[0].set_text("45");
+        wait_for_block_list(ui, window, &workouts, &[cool_down(45, 300)]);
+
+        click(
+            &find_button(window, "Add steady block")
+                .expect("the composer has an Add steady block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[cool_down(45, 300), steady(100, 300)],
+        );
+
+        click(&find_buttons_by_tooltip(window, "Move block down")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), cool_down(45, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Cool-down"),
+            1,
+            "the cool-down did not keep its label after it moved"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), cool_down(45, 300), cool_down(45, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Cool-down"),
+            2,
+            "the duplicated cool-down is not labelled Cool-down"
+        );
+
+        click(&find_buttons_by_tooltip(window, "Delete block")[2]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[steady(100, 300), cool_down(45, 300)],
+        );
+        assert_eq!(
+            shown_label_count(window, "Cool-down"),
+            1,
+            "the deleted cool-down is still shown"
+        );
+    });
+}
+
+#[test]
+fn a_restart_reloads_a_saved_cool_down_with_its_label_and_target() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let first = launch(ui, &folder);
+        let window = first.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(
+            &find_button(window, "Add cool-down")
+                .expect("the composer has an Add cool-down button"),
+        );
+        wait_for_block_list(ui, window, &workouts, &[cool_down(45, 300)]);
+        window.destroy();
+        drop(first);
+
+        let second = launch(ui, &folder);
+        let relaunched = second.widget();
+        relaunched.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(
+                relaunched,
+                "Untitled workout"
+            )
+            .is_some_and(|row| row.subtitle().as_deref() == Some("5:00"))),
+            "the library does not list the saved cool-down's 5:00 total"
+        );
+        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
+        adw::prelude::ActionRowExt::activate(&row);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || shown_label_count(
+                relaunched,
+                "Cool-down"
+            ) == 1
+                && target_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "45")
+                && duration_rows(relaunched)
+                    .first()
+                    .is_some_and(|row| row.text().as_str() == "05:00")),
+            "the reopened composer does not show the saved cool-down as Cool-down at 45 percent for 5:00"
         );
     });
 }

@@ -1,6 +1,6 @@
 //! The drawable profile of a workout: where each piece of power sits on the time axis, plus the axis labels and the sentence that describes the workout to a screen reader. Everything is whole seconds and whole percents; only the app turns these into pixels.
 
-use crate::{Block, Ftp, IntensityChange, Workout, format_total, target_watts};
+use crate::{Block, Ftp, IntensityChange, Purpose, Workout, format_total, target_watts};
 
 /// What a segment of the profile draws: a level in percent of FTP, or a free-ride band with no level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,11 +114,13 @@ pub fn profile(workout: &Workout) -> Profile {
             Block::Steady {
                 target_percent,
                 duration_secs,
+                ..
             } => builder.level(target_percent, target_percent, duration_secs),
             Block::Ramp {
                 start_percent,
                 end_percent,
                 duration_secs,
+                ..
             } => builder.level(start_percent, end_percent, duration_secs),
             Block::Intervals {
                 repetitions,
@@ -271,8 +273,10 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
         Block::Steady {
             target_percent,
             duration_secs,
+            purpose,
         } => format!(
-            "steady, {} at {}",
+            "{}, {} at {}",
+            kind_word(purpose, "steady"),
             duration_text(duration_secs),
             target_text(target_percent, ftp)
         ),
@@ -280,8 +284,10 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
             start_percent,
             end_percent,
             duration_secs,
+            purpose,
         } => format!(
-            "ramp, {} from {} to {}",
+            "{}, {} from {} to {}",
+            kind_word(purpose, "ramp"),
             duration_text(duration_secs),
             target_text(start_percent, ftp),
             target_text(end_percent, ftp)
@@ -318,6 +324,14 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
         }
     };
     format!("Block {number}: {body}.")
+}
+
+/// The word that names a steady or ramp block in the summary: its purpose's label in lower case when it has a purpose, and the kind's own word otherwise.
+fn kind_word(purpose: Option<Purpose>, kind: &str) -> String {
+    match purpose {
+        Some(purpose) => purpose.label().to_lowercase(),
+        None => kind.to_owned(),
+    }
 }
 
 /// A duration as the rider reads it, such as "10:00".
