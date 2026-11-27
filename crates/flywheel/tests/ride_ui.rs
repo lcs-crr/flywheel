@@ -16,12 +16,12 @@ use common::app::{
 use common::ui::{Ui, run};
 use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
+    press_escape, ride_page,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{Block, PatternPart, Purpose, Workout};
 use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
-use gtk::glib::translate::IntoGlib;
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -1544,33 +1544,6 @@ fn press_back(window: &impl IsA<gtk::Widget>) {
     click(&ride_back_button(window).expect("the ride has a back button"));
 }
 
-/// The ride page, which is shown with the workout's name as its title.
-fn ride_page(window: &impl IsA<gtk::Widget>) -> Option<adw::NavigationPage> {
-    descendants(window)
-        .into_iter()
-        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
-        .find(|page| page.is_mapped() && page.title().as_str() == WORKOUT)
-}
-
-/// Presses Escape on the ride page, and checks that the page takes the key.
-fn press_escape(window: &impl IsA<gtk::Widget>) {
-    let page = ride_page(window).expect("the ride page is shown");
-    let controllers = page.observe_controllers();
-    let key = (0..controllers.n_items())
-        .filter_map(|index| controllers.item(index))
-        .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
-        .expect("the ride page has a key controller");
-    let handled = key.emit_by_name::<bool>(
-        "key-pressed",
-        &[
-            &gtk::gdk::Key::Escape.into_glib(),
-            &0u32,
-            &gtk::gdk::ModifierType::empty(),
-        ],
-    );
-    assert!(handled, "the ride page does not take Escape");
-}
-
 /// How many "Stop the ride?" dialogs are open. A dialog that is stacked behind another is not mapped, so it is counted as a dialog and not as a visible label.
 fn stop_dialogs(window: &impl IsA<gtk::Widget>) -> usize {
     descendants(window)
@@ -1663,7 +1636,7 @@ fn escape_asks_first_and_stop_ride_stops_the_trainer_once() {
         let window = controller.widget().clone();
         ride_for_ten_seconds(ui, &window, &backend, &clock);
 
-        press_escape(&window);
+        press_escape(&window, WORKOUT);
         wait_for_label(ui, &window, STOP_QUESTION);
         click(&find_button(&window, STOP_RIDE).expect("the Stop ride button"));
         assert!(
@@ -1690,7 +1663,7 @@ fn only_one_stop_dialog_is_open_at_a_time() {
         ride_back_button(&window)
             .expect("the ride has a back button")
             .emit_clicked();
-        press_escape(&window);
+        press_escape(&window, WORKOUT);
         ui.pump_for(Duration::from_millis(250));
         assert_eq!(
             stop_dialogs(&window),
@@ -1848,7 +1821,7 @@ fn the_power_label_follows_the_new_trainer_after_a_reconnect() {
             .inject_reading(power(180));
         advance(ui, &clock, secs(1));
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || ride_page(&window)
+            ui.wait_until(SHOWN_DEADLINE, || ride_page(&window, WORKOUT)
                 .is_some_and(|page| shows(&page, "180 W"))),
             "the new trainer's power is not shown on the ride page"
         );

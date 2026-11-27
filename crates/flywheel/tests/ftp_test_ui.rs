@@ -12,12 +12,13 @@ use common::app::{
     workouts_path, write_valid_settings,
 };
 use common::ui::{Ui, run};
-use common::widgets::{click, descendants, find_button, find_buttons_by_tooltip, find_label};
+use common::widgets::{
+    click, descendants, find_button, find_buttons_by_tooltip, find_label, press_escape,
+};
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::Workout;
 use flywheel_trainer::fake::{Command, FakeBackend};
 use flywheel_trainer::{Features, Reading};
-use gtk::glib::translate::IntoGlib;
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -831,14 +832,6 @@ fn a_pause_starts_the_shortfall_count_again_on_resume() {
     });
 }
 
-/// The ride page of the ramp test, which is shown with the test's name as its title.
-fn ride_page(window: &impl IsA<gtk::Widget>) -> Option<adw::NavigationPage> {
-    descendants(window)
-        .into_iter()
-        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
-        .find(|page| page.is_mapped() && page.title().as_str() == RAMP)
-}
-
 /// Presses the ride's back button, as the rider does.
 fn press_back(window: &impl IsA<gtk::Widget>) {
     let back = find_buttons_by_tooltip(window, "Back")
@@ -846,25 +839,6 @@ fn press_back(window: &impl IsA<gtk::Widget>) {
         .next()
         .expect("the ride has a back button");
     click(&back);
-}
-
-/// Presses Escape on the ride page, and checks that the page takes the key.
-fn press_escape(window: &impl IsA<gtk::Widget>) {
-    let page = ride_page(window).expect("the ride page is shown");
-    let controllers = page.observe_controllers();
-    let key = (0..controllers.n_items())
-        .filter_map(|index| controllers.item(index))
-        .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
-        .expect("the ride page has a key controller");
-    let handled = key.emit_by_name::<bool>(
-        "key-pressed",
-        &[
-            &gtk::gdk::Key::Escape.into_glib(),
-            &0u32,
-            &gtk::gdk::ModifierType::empty(),
-        ],
-    );
-    assert!(handled, "the ride page does not take Escape");
 }
 
 /// The headings of every alert dialog in the window's tree, shown or not, so that a dialog that is stacked out of sight is still seen.
@@ -905,7 +879,7 @@ fn the_back_button_asks_first_and_stop_ride_leaves_an_ftp_test_without_a_score()
         );
         wait_for_commands(ui, &backend, &[Command::Start]);
 
-        press_escape(&window);
+        press_escape(&window, RAMP);
         wait_for_label(ui, &window, STOP_QUESTION);
         click(&find_button(&window, STOP_RIDE).expect("the Stop ride button"));
         assert!(

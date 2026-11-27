@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use common::app::{
 use common::ui::{Ui, run};
 use common::widgets::{
     click, controllers_of, descendants, find_action_row, find_button, find_buttons_by_tooltip,
-    find_label,
+    find_label, press_escape, press_key,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{
@@ -23,7 +24,6 @@ use flywheel_core::{
 };
 use flywheel_trainer::fake::{Command, FakeBackend};
 use flywheel_trainer::{Features, Reading};
-use gtk::glib::translate::IntoGlib;
 use relm4::{ComponentController, Controller};
 use tempfile::TempDir;
 
@@ -464,35 +464,137 @@ fn press_graph_key(
         graph(window).is_some_and(|profile| profile.is_focus()),
         "the ride graph does not have the keyboard focus, so the key does not reach it"
     );
-    graph_controller::<gtk::EventControllerKey>(window)
-        .emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0u32, &state])
+    press_key(
+        &graph_controller::<gtk::EventControllerKey>(window),
+        key,
+        state,
+    )
 }
 
-/// The ride page, which holds the Escape-to-leave handler. It is the page whose title is the ride's workout.
-fn ride_page(window: &impl IsA<gtk::Widget>) -> Option<adw::NavigationPage> {
-    descendants(window)
-        .into_iter()
-        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
-        .find(|page| page.is_mapped() && page.title().as_str() == WORKOUT)
+/// How many pixels deep the focus ring is. The ring's CSS draws it inside the outer edge of the graph, as `outline: 2px` with `outline-offset: -2px`.
+const RING_PX: usize = 2;
+
+/// The pixels of the ride graph as GTK drew it: BGRA bytes, four to a pixel, `width` pixels to a row.
+struct Pixels {
+    width: usize,
+    height: usize,
+    bytes: Vec<u8>,
 }
 
-/// Presses Escape on the ride page, and checks that the page takes the key. The ride graph has the focus in the tests that use this, so the press passes the graph first.
-fn press_escape(window: &impl IsA<gtk::Widget>) {
-    let page = ride_page(window).expect("the ride page is shown");
-    let controllers = page.observe_controllers();
-    let key = (0..controllers.n_items())
-        .filter_map(|index| controllers.item(index))
-        .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
-        .expect("the ride page has a key controller");
-    let handled = key.emit_by_name::<bool>(
-        "key-pressed",
-        &[
-            &gtk::gdk::Key::Escape.into_glib(),
-            &0u32,
-            &gtk::gdk::ModifierType::empty(),
-        ],
+impl Pixels {
+    /// The pixel in column `x` and row `y`, as its blue, green, red and alpha bytes.
+    fn at(&self, x: usize, y: usize) -> [u8; 4] {
+        let offset = (y * self.width + x) * 4;
+        self.bytes[offset..offset + 4]
+            .try_into()
+            .expect("a pixel is four bytes")
+    }
+
+    /// The position of every pixel in the image, row by row.
+    fn positions(&self) -> Vec<(usize, usize)> {
+        (0..self.height)
+            .flat_map(|y| (0..self.width).map(move |x| (x, y)))
+            .collect()
+    }
+
+    /// The positions of the outer ring, which is `RING_PX` pixels deep on every side.
+    fn ring(&self) -> Vec<(usize, usize)> {
+        self.positions()
+            .into_iter()
+            .filter(|&(x, y)| {
+                x < RING_PX
+                    || y < RING_PX
+                    || x + RING_PX >= self.width
+                    || y + RING_PX >= self.height
+            })
+            .collect()
+    }
+
+    /// The positions inside the outer ring, where the profile itself is drawn.
+    fn inside(&self) -> Vec<(usize, usize)> {
+        self.positions()
+            .into_iter()
+            .filter(|&(x, y)| {
+                x >= RING_PX
+                    && y >= RING_PX
+                    && x + RING_PX < self.width
+                    && y + RING_PX < self.height
+            })
+            .collect()
+    }
+}
+
+/// How many of `positions` have one pixel in `a` and another in `b`.
+fn differing(a: &Pixels, b: &Pixels, positions: &[(usize, usize)]) -> usize {
+    positions
+        .iter()
+        .filter(|&&(x, y)| a.at(x, y) != b.at(x, y))
+        .count()
+}
+
+/// Draws the ride graph as the window draws it now, and returns its pixels. The graph's paintable is snapshotted into a render node, the window's renderer turns the node into a texture, and the texture is downloaded, so the pixels include the focus ring whenever GTK draws one.
+fn draw_graph(profile: &gtk::Widget) -> Pixels {
+    let paintable = gtk::WidgetPaintable::new(Some(profile));
+    let snapshot = gtk::Snapshot::new();
+    paintable.snapshot(
+        &snapshot,
+        f64::from(profile.width()),
+        f64::from(profile.height()),
     );
-    assert!(handled, "the ride page does not take Escape");
+    let node = snapshot.to_node().expect("the graph has a render node");
+    let renderer = profile
+        .native()
+        .expect("the graph is in a window")
+        .renderer()
+        .expect("the window has a renderer");
+    let texture = renderer.render_texture(&node, None);
+    let width = texture.width() as usize;
+    let height = texture.height() as usize;
+    let stride = width * 4;
+    let mut bytes = vec![0; stride * height];
+    texture.download(&mut bytes, stride);
+    Pixels {
+        width,
+        height,
+        bytes,
+    }
+}
+
+/// Waits until GTK has drawn the ride graph in its current state, and returns the graph's pixels. The graph is queued to draw and the test waits for two frames, so that a change of focus has reached the graph's style and its render node before the pixels are read.
+fn drawn_pixels(ui: &Ui, window: &impl IsA<gtk::Widget>) -> Pixels {
+    let profile = shown_graph(window).expect("the ride graph is shown");
+    let frames = profile
+        .frame_clock()
+        .expect("the ride graph has a frame clock");
+    profile.queue_draw();
+    let first = frames.frame_counter();
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || frames.frame_counter() >= first + 2),
+        "GTK does not draw the ride graph"
+    );
+    let pixels = draw_graph(&profile);
+    assert!(
+        pixels.width > 0 && pixels.height > 0,
+        "the ride graph has no size to draw"
+    );
+    pixels
+}
+
+/// Asserts that the ride graph has the keyboard focus, or not, and that it shows the focus, or not, so that each picture is of the state that the test means to draw.
+fn assert_focus_state(window: &impl IsA<gtk::Widget>, focused: bool, visible: bool) {
+    let profile = graph(window).expect("the ride page has the graph");
+    assert_eq!(
+        profile.has_focus(),
+        focused,
+        "the ride graph's focus is not as the picture needs"
+    );
+    assert_eq!(
+        profile
+            .state_flags()
+            .contains(gtk::StateFlags::FOCUS_VISIBLE),
+        visible,
+        "the ride graph's focus visibility is not as the picture needs"
+    );
 }
 
 #[test]
@@ -1926,6 +2028,95 @@ fn tab_moves_the_keyboard_focus_to_the_ride_graph_and_the_graph_shows_it_has_foc
 }
 
 #[test]
+fn the_focused_profile_draws_a_focus_ring_only_while_the_focus_is_visible() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
+
+        // The three pictures differ in one thing each: the focus, and whether it is shown.
+        assert_focus_state(&window, true, true);
+        let focused = drawn_pixels(ui, &window);
+        window.set_focus_visible(false);
+        assert_focus_state(&window, true, false);
+        let hidden = drawn_pixels(ui, &window);
+        window.set_focus_visible(true);
+        gtk::prelude::GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+        assert_focus_state(&window, false, false);
+        let unfocused = drawn_pixels(ui, &window);
+        assert_eq!(
+            (focused.width, focused.height),
+            (hidden.width, hidden.height),
+            "the graph changes size while the focus changes"
+        );
+        assert_eq!(
+            (focused.width, focused.height),
+            (unfocused.width, unfocused.height),
+            "the graph changes size while the focus changes"
+        );
+
+        // With the focus hidden, the graph draws exactly as it does with no focus at all.
+        assert!(
+            hidden.bytes == unfocused.bytes,
+            "the graph draws differently with its focus hidden than without the focus"
+        );
+
+        // The focus ring is drawn in the outer pixels, and only while the focus is shown.
+        let ring = focused.ring();
+        let most_of_the_ring = ring.len() * 9 / 10;
+        assert!(
+            differing(&focused, &hidden, &ring) >= most_of_the_ring,
+            "the focused graph has no focus ring that the hidden focus lacks"
+        );
+        assert!(
+            differing(&focused, &unfocused, &ring) >= most_of_the_ring,
+            "the focused graph has no focus ring that the unfocused graph lacks"
+        );
+
+        // The profile itself is drawn the same in all three, and it is not blank, so equal blank pictures cannot pass.
+        let inside = focused.inside();
+        assert_eq!(
+            differing(&focused, &hidden, &inside),
+            0,
+            "the focus changes the profile inside the ring"
+        );
+        assert_eq!(
+            differing(&focused, &unfocused, &inside),
+            0,
+            "the focus changes the profile inside the ring"
+        );
+        let colours: HashSet<[u8; 4]> = inside.iter().map(|&(x, y)| focused.at(x, y)).collect();
+        assert!(
+            colours.len() > 1,
+            "the profile is drawn with one colour, so the pictures prove nothing"
+        );
+
+        // The ring stands out from what is under it: its top row differs from the row just inside it.
+        let across_the_top: Vec<(usize, usize)> = (RING_PX..focused.width - RING_PX)
+            .map(|x| (x, RING_PX - 1))
+            .collect();
+        let beside: Vec<(usize, usize)> =
+            across_the_top.iter().map(|&(x, _)| (x, RING_PX)).collect();
+        let standing_out = across_the_top
+            .iter()
+            .zip(&beside)
+            .filter(|(ring_pixel, inside_pixel)| {
+                focused.at(ring_pixel.0, ring_pixel.1) != focused.at(inside_pixel.0, inside_pixel.1)
+            })
+            .count();
+        assert!(
+            standing_out >= across_the_top.len() * 9 / 10,
+            "the focus ring does not stand out from the pixels beside it"
+        );
+    });
+}
+
+#[test]
 fn left_and_right_move_the_profile_thirty_seconds_and_show_back_to_now() {
     run(|ui| {
         let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
@@ -1987,6 +2178,10 @@ fn left_and_right_move_the_profile_thirty_seconds_and_show_back_to_now() {
 #[test]
 fn many_right_presses_stop_the_profile_at_the_end_of_the_workout() {
     run(|ui| {
+        // The workout is three blocks of ten minutes, and each press of Right moves the profile by one step of KEY_STEP seconds.
+        const WORKOUT_SECS: u64 = 3 * 600;
+        const KEY_STEP: u64 = 30;
+        const PRESSES_PAST_END: u64 = 5;
         let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
         let backend = backend();
         let clock = Arc::new(ManualClock::default());
@@ -1997,8 +2192,17 @@ fn many_right_presses_stop_the_profile_at_the_end_of_the_workout() {
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 
-        // From 750 s, fifteen presses of 30 s reach the last start the workout allows, 1200 s, and the rest do nothing.
-        for _ in 0..20 {
+        // The profile starts where it follows the ride at 900 s. The last start the workout allows is where it follows the end.
+        let following = Viewport::following(900, WORKOUT_SECS);
+        let last = Viewport::following(WORKOUT_SECS, WORKOUT_SECS);
+        assert_eq!(
+            view(&window),
+            Some((following.start_secs(), following.end_secs())),
+            "the profile does not start by following the ride at 900 s"
+        );
+        // The presses that reach the last start are counted from the distance between the two, and the presses past that do nothing.
+        let presses_to_end = (last.start_secs() - following.start_secs()).div_ceil(KEY_STEP);
+        for _ in 0..presses_to_end + PRESSES_PAST_END {
             assert!(
                 press_graph_key(
                     &window,
@@ -2011,14 +2215,14 @@ fn many_right_presses_stop_the_profile_at_the_end_of_the_workout() {
         wait_for_view(
             ui,
             &window,
-            1200,
-            1800,
+            last.start_secs(),
+            last.end_secs(),
             "the profile does not stop at the end of the workout",
         );
         ui.pump_for(Duration::from_millis(250));
         assert_eq!(
             view(&window),
-            Some((1200, 1800)),
+            Some((last.start_secs(), last.end_secs())),
             "the profile moves past the end of the workout"
         );
         assert!(
@@ -2244,7 +2448,7 @@ fn escape_on_the_focused_graph_still_asks_before_leaving_and_does_not_stop_the_r
             ),
             "the ride graph takes Escape, so the ride page cannot ask before leaving"
         );
-        press_escape(&window);
+        press_escape(&window, WORKOUT);
         wait_for_label(ui, &window, STOP_QUESTION);
         let trainer = backend.last_connected().expect("the trainer is connected");
         assert_eq!(

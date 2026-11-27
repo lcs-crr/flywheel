@@ -1,6 +1,7 @@
 //! Finders and presses for the widgets a test reads. They look only at what the rider can see: a label counts when it is shown, and a button can be pressed only when it is shown and sensitive.
 
 use adw::prelude::*;
+use gtk::glib::translate::IntoGlib;
 
 /// Every widget under `root`, `root` included, in tree order.
 pub fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
@@ -105,4 +106,38 @@ pub fn click(button: &gtk::Button) {
         "the button is insensitive, so the rider cannot press it"
     );
     button.emit_clicked();
+}
+
+/// Presses `key` with `state` held through `controller`, the key controller that GTK delivers a press to. It returns whether the controller stops the press, and a press that it does not stop goes on to the rest of the page.
+pub fn press_key(
+    controller: &gtk::EventControllerKey,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+) -> bool {
+    controller.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0u32, &state])
+}
+
+/// The ride page with the title `title`, which is the ride's workout or the ramp test. It is the navigation page that holds the Escape-to-leave handler, and it is None while the page is not shown.
+pub fn ride_page(window: &impl IsA<gtk::Widget>, title: &str) -> Option<adw::NavigationPage> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::NavigationPage>().ok())
+        .find(|page| page.is_mapped() && page.title().as_str() == title)
+}
+
+/// Presses Escape on the ride page with the title `title`, through the page's own key controller, and checks that the page takes the key. The press does not pass through the ride graph, so a test that has the graph focused checks separately that the graph does not take Escape.
+pub fn press_escape(window: &impl IsA<gtk::Widget>, title: &str) {
+    let page = ride_page(window, title).expect("the ride page is shown");
+    let controller = controllers_of::<gtk::EventControllerKey>(page.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the ride page has a key controller");
+    assert!(
+        press_key(
+            &controller,
+            gtk::gdk::Key::Escape,
+            gtk::gdk::ModifierType::empty()
+        ),
+        "the ride page does not take Escape"
+    );
 }

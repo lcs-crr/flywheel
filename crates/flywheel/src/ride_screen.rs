@@ -487,7 +487,7 @@ impl SimpleComponent for RideScreen {
         let graph_keys = gtk::EventControllerKey::new();
         let graph_key_sender = sender.clone();
         graph_keys.connect_key_pressed(move |_, key, _, state| {
-            match key_scroll(key, state) {
+            match key_action(key, state) {
                 Some(GraphKeyAction::Scroll { seconds }) => {
                     graph_key_sender.input(RideScreenInput::ScrollGraph { seconds });
                 }
@@ -1312,8 +1312,8 @@ enum GraphKeyAction {
     BackToNow,
 }
 
-/// The action that a key press with `state` held does to the profile on the ride page, or None when the profile does not take the key. Left and Right move it a step earlier and later, and Home (or the keypad's Home) returns it to following the ride. A press with Control, Alt or Shift held is left to the page, and Caps Lock does not count.
-fn key_scroll(key: gdk::Key, state: gdk::ModifierType) -> Option<GraphKeyAction> {
+/// The action that a key press with `state` held does to the profile on the ride page, or None when the profile does not take the key. Left and Right move it a step earlier and later, and Home (or the keypad's Home) returns it to following the ride. The keypad's arrows count as the arrow keys. A press with Control, Alt or Shift held is left to the page, and Caps Lock does not count.
+fn key_action(key: gdk::Key, state: gdk::ModifierType) -> Option<GraphKeyAction> {
     let held = gdk::ModifierType::CONTROL_MASK
         | gdk::ModifierType::ALT_MASK
         | gdk::ModifierType::SHIFT_MASK;
@@ -1321,10 +1321,10 @@ fn key_scroll(key: gdk::Key, state: gdk::ModifierType) -> Option<GraphKeyAction>
         return None;
     }
     match key {
-        gdk::Key::Left => Some(GraphKeyAction::Scroll {
+        gdk::Key::Left | gdk::Key::KP_Left => Some(GraphKeyAction::Scroll {
             seconds: -KEY_STEP_SECS,
         }),
-        gdk::Key::Right => Some(GraphKeyAction::Scroll {
+        gdk::Key::Right | gdk::Key::KP_Right => Some(GraphKeyAction::Scroll {
             seconds: KEY_STEP_SECS,
         }),
         gdk::Key::Home | gdk::Key::KP_Home => Some(GraphKeyAction::BackToNow),
@@ -1396,24 +1396,53 @@ mod tests {
     fn left_and_right_move_the_profile_thirty_seconds_earlier_and_later() {
         let none = gdk::ModifierType::empty();
         assert_eq!(
-            key_scroll(gdk::Key::Left, none),
+            key_action(gdk::Key::Left, none),
             Some(GraphKeyAction::Scroll { seconds: -30.0 })
         );
         assert_eq!(
-            key_scroll(gdk::Key::Right, none),
+            key_action(gdk::Key::Right, none),
             Some(GraphKeyAction::Scroll { seconds: 30.0 })
         );
+    }
+
+    #[test]
+    fn the_keypad_left_and_right_move_the_profile_like_the_arrow_keys() {
+        let none = gdk::ModifierType::empty();
+        assert_eq!(
+            key_action(gdk::Key::KP_Left, none),
+            Some(GraphKeyAction::Scroll { seconds: -30.0 })
+        );
+        assert_eq!(
+            key_action(gdk::Key::KP_Right, none),
+            Some(GraphKeyAction::Scroll { seconds: 30.0 })
+        );
+        for held in [
+            gdk::ModifierType::CONTROL_MASK,
+            gdk::ModifierType::ALT_MASK,
+            gdk::ModifierType::SHIFT_MASK,
+        ] {
+            assert_eq!(
+                key_action(gdk::Key::KP_Left, held),
+                None,
+                "{held:?} with KP_Left"
+            );
+            assert_eq!(
+                key_action(gdk::Key::KP_Right, held),
+                None,
+                "{held:?} with KP_Right"
+            );
+        }
     }
 
     #[test]
     fn home_and_the_keypad_home_return_the_profile_to_following_now() {
         let none = gdk::ModifierType::empty();
         assert_eq!(
-            key_scroll(gdk::Key::Home, none),
+            key_action(gdk::Key::Home, none),
             Some(GraphKeyAction::BackToNow)
         );
         assert_eq!(
-            key_scroll(gdk::Key::KP_Home, none),
+            key_action(gdk::Key::KP_Home, none),
             Some(GraphKeyAction::BackToNow)
         );
     }
@@ -1425,13 +1454,13 @@ mod tests {
             gdk::ModifierType::ALT_MASK,
             gdk::ModifierType::SHIFT_MASK,
         ] {
-            assert_eq!(key_scroll(gdk::Key::Left, held), None, "{held:?} with Left");
+            assert_eq!(key_action(gdk::Key::Left, held), None, "{held:?} with Left");
             assert_eq!(
-                key_scroll(gdk::Key::Right, held),
+                key_action(gdk::Key::Right, held),
                 None,
                 "{held:?} with Right"
             );
-            assert_eq!(key_scroll(gdk::Key::Home, held), None, "{held:?} with Home");
+            assert_eq!(key_action(gdk::Key::Home, held), None, "{held:?} with Home");
         }
     }
 
@@ -1439,11 +1468,11 @@ mod tests {
     fn caps_lock_does_not_stop_the_keys() {
         let caps = gdk::ModifierType::LOCK_MASK;
         assert_eq!(
-            key_scroll(gdk::Key::Right, caps),
+            key_action(gdk::Key::Right, caps),
             Some(GraphKeyAction::Scroll { seconds: 30.0 })
         );
         assert_eq!(
-            key_scroll(gdk::Key::Home, caps),
+            key_action(gdk::Key::Home, caps),
             Some(GraphKeyAction::BackToNow)
         );
     }
@@ -1458,7 +1487,7 @@ mod tests {
             gdk::Key::Tab,
             gdk::Key::Page_Up,
         ] {
-            assert_eq!(key_scroll(key, none), None, "{key:?}");
+            assert_eq!(key_action(key, none), None, "{key:?}");
         }
     }
 }
