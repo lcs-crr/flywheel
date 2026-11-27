@@ -1,4 +1,4 @@
-//! The viewport: the stretch of the profile that the ride screen shows at one time. It is ten minutes wide with the now marker a quarter of the way in, and it never reaches past the start or the end of the workout, so it is tested without GTK.
+//! The viewport: the stretch of the profile that the ride screen shows at one time. It is ten minutes wide with the now marker a quarter of the way in, and it never reaches past the start or the end of the workout, so it is tested without GTK. The rider can scroll the viewport away from the ride, and it returns to following the ride by itself ten seconds after the last scroll, so these tests also cover scrolling, the return and the wait before it.
 
 use std::time::Duration;
 
@@ -295,6 +295,46 @@ fn scroll_to_sets_an_absolute_start_for_the_view() {
 fn a_tick_while_following_does_nothing() {
     let mut control = ViewControl::default();
     control.tick(at(100));
+    assert!(!control.is_away());
+    assert_eq!(
+        control.viewport(900, 1_800),
+        Viewport::following(900, 1_800)
+    );
+}
+
+#[test]
+fn restarting_the_wait_while_away_returns_the_view_ten_seconds_after_the_restart() {
+    let mut control = ViewControl::default();
+    control.scroll_by(-30.0, 900, 1_800, at(0));
+    control.restart_wait(at(15));
+    control.tick(at(24));
+    assert!(control.is_away());
+    assert_eq!(control.viewport(900, 1_800).start_secs(), 720);
+    control.tick(at(25));
+    assert!(!control.is_away());
+}
+
+#[test]
+fn a_pixel_offset_across_the_whole_plot_is_the_viewport_width_in_seconds() {
+    assert_eq!(Viewport::seconds_for_pixels(496.0, 496.0), 600.0);
+}
+
+#[test]
+fn a_pixel_offset_is_converted_through_the_width_of_the_plot() {
+    assert_eq!(Viewport::seconds_for_pixels(248.0, 496.0), 300.0);
+    assert_eq!(Viewport::seconds_for_pixels(-124.0, 496.0), -150.0);
+}
+
+#[test]
+fn a_plot_with_no_width_stands_for_no_time_whatever_the_offset() {
+    assert_eq!(Viewport::seconds_for_pixels(100.0, 0.0), 0.0);
+    assert_eq!(Viewport::seconds_for_pixels(100.0, -4.0), 0.0);
+}
+
+#[test]
+fn restarting_the_wait_while_following_leaves_the_view_following() {
+    let mut control = ViewControl::default();
+    control.restart_wait(at(15));
     assert!(!control.is_away());
     assert_eq!(
         control.viewport(900, 1_800),

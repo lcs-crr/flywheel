@@ -1,4 +1,4 @@
-//! The viewport: the stretch of a workout's time that the ride screen shows at one time. It follows the ride, with the now marker a quarter of the way in, and it is held inside the workout.
+//! The viewport: the stretch of a workout's time that the ride screen shows at one time. It follows the ride, with the now marker a quarter of the way in, and it is held inside the workout. The rider can scroll it away from the ride, and it returns to following the ride by itself ten seconds after the last scroll.
 
 use std::time::Duration;
 
@@ -18,19 +18,10 @@ impl Viewport {
 
     /// The viewport that follows the ride at `now_secs` in a workout of `total_secs`. It is `WIDTH_SECS` wide with now `BEHIND_SECS` after its start, moved so that it never starts before the workout or ends after it. A workout of `WIDTH_SECS` or less shows whole.
     pub fn following(now_secs: u64, total_secs: u64) -> Self {
-        if total_secs <= Self::WIDTH_SECS {
-            return Self {
-                start_secs: 0,
-                end_secs: total_secs,
-            };
-        }
-        let start_secs = now_secs
-            .saturating_sub(Self::BEHIND_SECS)
-            .min(total_secs - Self::WIDTH_SECS);
-        Self {
-            start_secs,
-            end_secs: start_secs + Self::WIDTH_SECS,
-        }
+        Self::scrolled_to(
+            now_secs.saturating_sub(Self::BEHIND_SECS) as f64,
+            total_secs,
+        )
     }
 
     /// The start of the viewport on the workout's clock, in seconds.
@@ -56,6 +47,14 @@ impl Viewport {
             start_secs,
             end_secs: start_secs + Self::WIDTH_SECS,
         }
+    }
+
+    /// How many seconds of a workout `pixels` of a plot `plot_width_px` wide stand for, so that the whole plot is `WIDTH_SECS` long. A plot with no width stands for no time, so the answer is zero rather than a division by zero.
+    pub fn seconds_for_pixels(pixels: f64, plot_width_px: f64) -> f64 {
+        if plot_width_px <= 0.0 {
+            return 0.0;
+        }
+        pixels * Self::WIDTH_SECS as f64 / plot_width_px
     }
 }
 
@@ -118,6 +117,13 @@ impl ViewControl {
     /// Returns the view to following the ride at once.
     pub fn back_to_now(&mut self) {
         self.away = None;
+    }
+
+    /// Restarts the wait before the view returns to following the ride, as if the rider had scrolled at `at`. While away it records `at` as the time of the last scroll, and while following it does nothing.
+    pub fn restart_wait(&mut self, at: Duration) {
+        if let Some(away) = self.away.as_mut() {
+            away.last_scroll = at;
+        }
     }
 
     /// Returns the view to following the ride once `RETURN_AFTER` has passed since the last scroll. It does nothing while the view follows the ride, and an `at` before the last scroll keeps the view away.

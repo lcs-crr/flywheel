@@ -13,6 +13,16 @@ pub fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
     found
 }
 
+/// The controllers of `widget` that are of type `T`, in the order the widget holds them.
+pub fn controllers_of<T: IsA<gtk::EventController> + IsA<gtk::glib::Object>>(
+    widget: &gtk::Widget,
+) -> Vec<T> {
+    let controllers = widget.observe_controllers();
+    (0..controllers.n_items())
+        .filter_map(|index| controllers.item(index)?.downcast::<T>().ok())
+        .collect()
+}
+
 /// The first label under `root` that is shown and whose text is `text`.
 pub fn find_label(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Label> {
     descendants(root)

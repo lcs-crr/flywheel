@@ -108,7 +108,7 @@ pub enum RideScreenInput {
     GraphDragBegin,
     /// The rider's drag of the profile has moved the pointer this many seconds since the drag began, positive when it moved to the right.
     GraphDragged { offset_secs: f64 },
-    /// The rider let go of the profile after dragging it.
+    /// The drag of the profile has ended, because the rider let go of it or GTK cancelled it. It may arrive after the drag has already ended, and then it does nothing.
     GraphDragEnd,
     /// The rider pressed Back to now, which returns the profile to following the ride.
     BackToNow,
@@ -468,12 +468,17 @@ impl SimpleComponent for RideScreen {
         let drag_chart = graph.clone();
         let drag_sender = sender.clone();
         drag.connect_drag_update(move |_, offset_x, _| {
-            let offset_secs = pixels_to_secs(offset_x, drag_chart.plot_width_px());
+            let offset_secs = Viewport::seconds_for_pixels(offset_x, drag_chart.plot_width_px());
             drag_sender.input(RideScreenInput::GraphDragged { offset_secs });
         });
         let drag_end_sender = sender.clone();
         drag.connect_drag_end(move |_, _, _| {
             drag_end_sender.input(RideScreenInput::GraphDragEnd);
+        });
+        // GTK can cancel a drag without a drag-end, so a cancel ends the drag too, or the view would stay held.
+        let drag_cancel_sender = sender.clone();
+        drag.connect_cancel(move |_, _| {
+            drag_cancel_sender.input(RideScreenInput::GraphDragEnd);
         });
         graph.add_controller(drag);
 
@@ -741,7 +746,12 @@ impl SimpleComponent for RideScreen {
                     );
                 }
             }
-            RideScreenInput::GraphDragEnd => self.drag_origin = None,
+            RideScreenInput::GraphDragEnd => {
+                // The wait for the return starts at the release, so a drag held still for longer than the wait does not return the view at once.
+                if self.drag_origin.take().is_some() {
+                    self.view_control.restart_wait(self.clock.now());
+                }
+            }
             RideScreenInput::BackToNow => self.view_control.back_to_now(),
         }
         self.refresh();
@@ -1244,17 +1254,9 @@ const WHEEL_STEP_SECS: f64 = 30.0;
 fn scroll_seconds(dx: f64, dy: f64, unit: gdk::ScrollUnit, plot_width_px: f64) -> f64 {
     let delta = dx + dy;
     match unit {
-        gdk::ScrollUnit::Surface => pixels_to_secs(delta, plot_width_px),
+        gdk::ScrollUnit::Surface => Viewport::seconds_for_pixels(delta, plot_width_px),
         _ => delta * WHEEL_STEP_SECS,
     }
-}
-
-/// How many seconds of the workout `pixels` of the plot's width stand for, so that the whole plot is `Viewport::WIDTH_SECS` long. A plot with no width stands for no time, so the answer is zero rather than a division by zero.
-fn pixels_to_secs(pixels: f64, plot_width_px: f64) -> f64 {
-    if plot_width_px <= 0.0 {
-        return 0.0;
-    }
-    pixels * Viewport::WIDTH_SECS as f64 / plot_width_px
 }
 
 #[cfg(test)]

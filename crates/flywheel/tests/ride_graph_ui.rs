@@ -1,4 +1,4 @@
-// Checks the ride page's profile graph under Broadway: it is shown on an ordinary ride and on an FTP test, it sits between the readings and the buttons, its now marker follows the ride clock and holds through a pause, its stretch and axis follow the workout, it reads out the workout, and it is hidden once the ride is over or stopped. The test moves the clock itself, so a ride of half an hour takes well under a second.
+// Checks the ride page's profile graph under Broadway: it is shown on an ordinary ride and on an FTP test, it sits between the readings and the buttons, its now marker follows the ride clock and holds through a pause, its stretch and axis follow the workout, the rider can scroll it by wheel, trackpad or drag and it returns to following the ride by itself, it reads out the workout, and it is hidden once the ride is over or stopped. The test moves the clock itself, so a ride of half an hour takes well under a second.
 
 mod common;
 
@@ -13,9 +13,10 @@ use common::app::{
 };
 use common::ui::{Ui, run};
 use common::widgets::{
-    click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
+    click, controllers_of, descendants, find_action_row, find_button, find_buttons_by_tooltip,
+    find_label,
 };
-use flywheel::{Chart, MainWindow, MainWindowInit, RideClock};
+use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{
     Block, Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
     RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Viewport, Workout, summary,
@@ -339,6 +340,15 @@ fn wait_for_now(ui: &Ui, window: &impl IsA<gtk::Widget>, now: f64) {
     );
 }
 
+/// Waits until the graph shows the stretch of the profile from `start` to `end` seconds of the workout. `message` says what the rider sees instead, and the failure shows the stretch that is shown.
+fn wait_for_view(ui: &Ui, window: &impl IsA<gtk::Widget>, start: u64, end: u64, message: &str) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || view(window) == Some((start, end))),
+        "{message}; it shows {:?}",
+        view(window)
+    );
+}
+
 /// Moves the clock on until the graph shows the ride at `now` seconds, in steps of 100 seconds, as the checkpoints of the thirty-minute workout do, so that the ride passes its blocks one at a time.
 fn ride_to(ui: &Ui, window: &impl IsA<gtk::Widget>, clock: &ManualClock, now: u64) {
     // The countdown is five seconds, so the ride is at `now` when the clock reads `now` plus five.
@@ -350,58 +360,74 @@ fn ride_to(ui: &Ui, window: &impl IsA<gtk::Widget>, clock: &ManualClock, now: u6
     wait_for_now(ui, window, now as f64);
 }
 
-/// The chart that draws the ride profile, whether it is shown or hidden. The tests read its plot width from it.
-fn chart(window: &impl IsA<gtk::Widget>) -> Option<Chart> {
-    graph(window)?.downcast::<Chart>().ok()
+/// The width in pixels of the plot of the ride graph, which the ride page turns a pointer's movement into seconds with, or None while no graph is shown.
+fn plot_width(window: &impl IsA<gtk::Widget>) -> Option<f64> {
+    shown_graph(window).map(|graph| graph.property::<f64>("plot-width"))
 }
 
-/// The controllers of `widget` that are of type `T`, in the order the widget holds them.
-fn controllers_of<T: IsA<gtk::EventController> + IsA<gtk::glib::Object>>(
-    widget: &gtk::Widget,
-) -> Vec<T> {
-    let controllers = widget.observe_controllers();
-    (0..controllers.n_items())
-        .filter_map(|index| controllers.item(index)?.downcast::<T>().ok())
-        .collect()
+/// The pixel offset of a drag across a quarter of the plot, which moves the view 150 seconds, since the plot shows ten minutes. It waits until the graph has a plot to drag across.
+fn quarter_plot_drag(ui: &Ui, window: &impl IsA<gtk::Widget>) -> f64 {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || plot_width(window)
+            .is_some_and(|width| width > 0.0)),
+        "the profile has no plot to drag across"
+    );
+    plot_width(window).expect("the profile has a plot") / 4.0
 }
 
-/// The scroll controller of the ride graph, which the wheel and the trackpad scroll the profile through.
-fn graph_scroll(window: &impl IsA<gtk::Widget>) -> gtk::EventControllerScroll {
+/// Asserts that the ride graph is shown, as `click` asserts that a button is, so that the rider could reach it. `action` says what the rider does to it, for the message.
+fn assert_graph_shown(window: &impl IsA<gtk::Widget>, action: &str) {
+    assert!(
+        shown_graph(window).is_some(),
+        "the ride graph is not shown, so the rider cannot {action} it"
+    );
+}
+
+/// The first controller of type `T` on the ride graph: the scroll controller that the wheel and the trackpad scroll the profile through, or the drag controller that drags it along the time axis.
+fn graph_controller<T: IsA<gtk::EventController> + IsA<gtk::glib::Object>>(
+    window: &impl IsA<gtk::Widget>,
+) -> T {
     let graph = graph(window).expect("the ride page has the graph");
-    controllers_of::<gtk::EventControllerScroll>(&graph)
+    controllers_of::<T>(&graph)
         .into_iter()
         .next()
-        .expect("the graph has a scroll controller")
-}
-
-/// The drag controller of the ride graph, which drags the profile along the time axis.
-fn graph_drag(window: &impl IsA<gtk::Widget>) -> gtk::GestureDrag {
-    let graph = graph(window).expect("the ride page has the graph");
-    controllers_of::<gtk::GestureDrag>(&graph)
-        .into_iter()
-        .next()
-        .expect("the graph has a drag controller")
+        .unwrap_or_else(|| panic!("the graph has no {} controller", std::any::type_name::<T>()))
 }
 
 /// Sends a wheel scroll of `dx` and `dy` notches to the ride graph through its scroll controller, as the wheel does. The clock does not move.
 fn send_scroll(window: &impl IsA<gtk::Widget>, dx: f64, dy: f64) {
-    let stopped = graph_scroll(window).emit_by_name::<bool>("scroll", &[&dx, &dy]);
+    assert_graph_shown(window, "scroll");
+    let stopped = graph_controller::<gtk::EventControllerScroll>(window)
+        .emit_by_name::<bool>("scroll", &[&dx, &dy]);
     assert!(stopped, "the graph does not stop the scroll");
 }
 
 /// Presses the primary button on the ride graph and starts a drag there, through the drag controller.
 fn drag_begin(window: &impl IsA<gtk::Widget>) {
-    graph_drag(window).emit_by_name::<()>("drag-begin", &[&0.0f64, &0.0f64]);
+    assert_graph_shown(window, "drag");
+    graph_controller::<gtk::GestureDrag>(window)
+        .emit_by_name::<()>("drag-begin", &[&0.0f64, &0.0f64]);
 }
 
 /// Moves the drag on the ride graph to `offset_x` pixels from where it began.
 fn drag_update(window: &impl IsA<gtk::Widget>, offset_x: f64) {
-    graph_drag(window).emit_by_name::<()>("drag-update", &[&offset_x, &0.0f64]);
+    assert_graph_shown(window, "drag");
+    graph_controller::<gtk::GestureDrag>(window)
+        .emit_by_name::<()>("drag-update", &[&offset_x, &0.0f64]);
 }
 
 /// Lets go of the drag on the ride graph, at `offset_x` pixels from where it began.
 fn drag_end(window: &impl IsA<gtk::Widget>, offset_x: f64) {
-    graph_drag(window).emit_by_name::<()>("drag-end", &[&offset_x, &0.0f64]);
+    assert_graph_shown(window, "drag");
+    graph_controller::<gtk::GestureDrag>(window)
+        .emit_by_name::<()>("drag-end", &[&offset_x, &0.0f64]);
+}
+
+/// Cancels the drag on the ride graph without a drag-end, as GTK does when it takes the gesture away from the pointer.
+fn drag_cancel(window: &impl IsA<gtk::Widget>) {
+    assert_graph_shown(window, "drag");
+    graph_controller::<gtk::GestureDrag>(window)
+        .emit_by_name::<()>("cancel", &[&None::<gtk::gdk::EventSequence>]);
 }
 
 /// Whether the Back to now button is shown on the ride page. `find_button` finds only the buttons that are mapped.
@@ -1332,24 +1358,14 @@ fn a_drag_to_the_right_shows_earlier_time_and_a_drag_to_the_left_shows_later_tim
 
         start_ride(ui, &window, &backend, WORKOUT);
         ride_to(ui, &window, &clock, 900);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || chart(&window)
-                .is_some_and(|shown| shown.plot_width_px() > 0.0)),
-            "the profile has no plot to drag across"
-        );
-        let width = chart(&window)
-            .expect("the ride graph is a chart")
-            .plot_width_px();
-        // A drag of a quarter of the plot moves the view a quarter of its ten minutes, which is 150 seconds.
-        let offset = width / 4.0;
+        // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
+        let offset = quarter_plot_drag(ui, &window);
 
         drag_begin(&window);
         drag_update(&window, offset);
-        let earlier = (750.0 - offset * 600.0 / width).round() as u64;
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || view(&window)
-                == Some((earlier, earlier + 600))),
-            "a drag to the right does not show the profile from {earlier} s; it shows {:?}",
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((600, 1_200))),
+            "a drag to the right does not show the profile from 600 s; it shows {:?}",
             view(&window)
         );
         assert!(
@@ -1700,22 +1716,13 @@ fn a_drag_held_still_for_more_than_ten_seconds_keeps_the_profile_away_until_it_i
 
         start_ride(ui, &window, &backend, WORKOUT);
         ride_to(ui, &window, &clock, 900);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || chart(&window)
-                .is_some_and(|shown| shown.plot_width_px() > 0.0)),
-            "the profile has no plot to drag across"
-        );
-        let width = chart(&window)
-            .expect("the ride graph is a chart")
-            .plot_width_px();
-        let offset = width / 4.0;
-        let earlier = (750.0 - offset * 600.0 / width).round() as u64;
+        // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
+        let offset = quarter_plot_drag(ui, &window);
 
         drag_begin(&window);
         drag_update(&window, offset);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || view(&window)
-                == Some((earlier, earlier + 600))),
+            ui.wait_until(SHOWN_DEADLINE, || view(&window) == Some((600, 1_200))),
             "the drag does not move the profile; it shows {:?}",
             view(&window)
         );
@@ -1724,7 +1731,7 @@ fn a_drag_held_still_for_more_than_ten_seconds_keeps_the_profile_away_until_it_i
         advance(ui, &clock, secs(10));
         assert_eq!(
             view(&window),
-            Some((earlier, earlier + 600)),
+            Some((600, 1_200)),
             "the profile returned to following the ride while the drag was still held"
         );
         assert!(
@@ -1732,5 +1739,100 @@ fn a_drag_held_still_for_more_than_ten_seconds_keeps_the_profile_away_until_it_i
             "the Back to now button hid while the drag was still held"
         );
         drag_end(&window, offset);
+    });
+}
+
+#[test]
+fn a_drag_held_still_for_more_than_ten_seconds_returns_the_profile_ten_seconds_after_it_is_let_go()
+{
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
+        let offset = quarter_plot_drag(ui, &window);
+
+        drag_begin(&window);
+        drag_update(&window, offset);
+        wait_for_view(
+            ui,
+            &window,
+            600,
+            1_200,
+            "the drag does not move the profile",
+        );
+
+        // The rider holds the drag still for 15 s, and then lets go. The wait for the return starts at the release, not at the last motion.
+        advance(ui, &clock, secs(15));
+        drag_end(&window, offset);
+        ui.pump_for(Duration::from_millis(250));
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((600, 1_200)),
+            "the profile returned to following the ride 9 s after the drag was let go"
+        );
+        advance(ui, &clock, secs(2));
+        let following = Viewport::following(926, 1_800);
+        wait_for_view(
+            ui,
+            &window,
+            following.start_secs(),
+            following.end_secs(),
+            "the profile does not return to following the ride 10 s after the drag was let go",
+        );
+    });
+}
+
+#[test]
+fn a_drag_cancelled_while_held_still_returns_the_profile_ten_seconds_after_the_cancel() {
+    run(|ui| {
+        let folder = folder_with(&[(100, 600), (120, 600), (100, 600)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        ride_to(ui, &window, &clock, 900);
+        // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
+        let offset = quarter_plot_drag(ui, &window);
+
+        drag_begin(&window);
+        drag_update(&window, offset);
+        wait_for_view(
+            ui,
+            &window,
+            600,
+            1_200,
+            "the drag does not move the profile",
+        );
+
+        // The rider holds the drag still for 15 s, and then GTK cancels it without a drag-end. The wait for the return starts at the cancel.
+        advance(ui, &clock, secs(15));
+        drag_cancel(&window);
+        ui.pump_for(Duration::from_millis(250));
+
+        advance(ui, &clock, secs(9));
+        assert_eq!(
+            view(&window),
+            Some((600, 1_200)),
+            "the profile returned to following the ride 9 s after the drag was cancelled"
+        );
+        advance(ui, &clock, secs(2));
+        let following = Viewport::following(926, 1_800);
+        wait_for_view(
+            ui,
+            &window,
+            following.start_secs(),
+            following.end_secs(),
+            "the profile does not return to following the ride 10 s after the drag was cancelled",
+        );
     });
 }

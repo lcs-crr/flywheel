@@ -1,4 +1,4 @@
-//! The workout profile in the composer: power against time, drawn with cairo on a `gtk::DrawingArea`. Screen readers get the sentence that `flywheel_core::summary` writes for the workout, and the same sentence is the read-only `summary` property that the tests read. The chart takes no focus and no clicks.
+//! The workout profile in the composer: power against time, drawn with cairo on a `gtk::DrawingArea`. Screen readers get the sentence that `flywheel_core::summary` writes for the workout, and the same sentence is the read-only `summary` property that the tests read. The chart itself takes no focus and no clicks; the ride page adds its own scroll and drag controllers to its own copy of the chart.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -142,7 +142,7 @@ mod imp {
         }
 
         fn properties() -> &'static [glib::ParamSpec] {
-            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 7]> =
+            static PROPERTIES: std::sync::LazyLock<[glib::ParamSpec; 8]> =
                 std::sync::LazyLock::new(|| {
                     [
                         glib::ParamSpecString::builder("summary")
@@ -169,6 +169,12 @@ mod imp {
                         glib::ParamSpecUInt::builder("axis-percent")
                             .read_only()
                             .build(),
+                        glib::ParamSpecDouble::builder("plot-width")
+                            .minimum(0.0)
+                            .maximum(f64::MAX)
+                            .default_value(0.0)
+                            .read_only()
+                            .build(),
                     ]
                 });
             PROPERTIES.as_slice()
@@ -183,6 +189,7 @@ mod imp {
                 "view-end" => self.drawing.borrow().window.1.to_value(),
                 "now-secs" => self.drawing.borrow().now_secs.unwrap_or(-1.0).to_value(),
                 "axis-percent" => self.drawing.borrow().axis_percent.to_value(),
+                "plot-width" => self.obj().plot_width_px().to_value(),
                 other => unimplemented!("the chart has no property {other}"),
             }
         }
@@ -245,7 +252,7 @@ impl Chart {
     }
 
     /// The width in pixels of the plot at the chart's current allocation: the part inside the margins, which is where the ride page turns a pointer's movement into seconds. It is zero when the chart is too narrow to hold a plot.
-    pub fn plot_width_px(&self) -> f64 {
+    pub(crate) fn plot_width_px(&self) -> f64 {
         let has_ftp = self.imp().drawing.borrow().ftp.is_some();
         plot_rect(f64::from(self.width()), f64::from(self.height()), has_ftp)
             .width()
