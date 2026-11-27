@@ -223,6 +223,41 @@ fn a_newer_settings_file_is_left_untouched_when_the_window_closes() {
 }
 
 #[test]
+fn a_window_closed_at_its_saved_size_leaves_the_settings_file_as_it_was() {
+    let folder = TempDir::new().expect("a temporary folder");
+    run(move |ui| {
+        // The file holds a field from a later release, which a rewrite by this release would drop.
+        let text = r#"{"version":1,"ftp":200,"window":{"width":800,"height":600},"a_field_from_a_later_release":true}"#;
+        write_settings(&folder, text);
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()
+                && find_label(window, "Flywheel").is_some()),
+            "the main window is not shown"
+        );
+        assert_eq!(
+            window.default_size(),
+            RESIZED,
+            "the window does not open at its saved size"
+        );
+
+        window.close();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !window.is_mapped()),
+            "the window does not close"
+        );
+        ui.pump_for(Duration::from_millis(300));
+        assert_eq!(
+            fs::read_to_string(settings_path(&folder)).expect("the settings file is readable"),
+            text,
+            "closing a window that was not resized rewrote the settings file"
+        );
+    });
+}
+
+#[test]
 fn a_maximized_window_reopens_maximized_and_restores_to_its_last_size() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);

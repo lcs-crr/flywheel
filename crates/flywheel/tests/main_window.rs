@@ -1,4 +1,4 @@
-// Builds the real main window under Broadway and reads what the rider sees: the title in the header bar and the window's title. The window starts from a valid settings file, so the first-launch prompt does not cover it.
+// Builds the real main window under Broadway and reads what the rider sees: the title in the header bar, the window's title and the size it opens at. The window starts from a valid settings file, so the first-launch prompt does not cover it.
 
 mod common;
 

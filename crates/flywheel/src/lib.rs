@@ -52,7 +52,7 @@ const DEFAULT_WINDOW_HEIGHT: i32 = 700;
 
 /// What the main window starts from.
 pub struct MainWindowInit {
-    /// The settings file that holds the FTP and the remembered trainer. The app puts it in the user's config folder.
+    /// The settings file that holds the FTP, the remembered trainer and the remembered window size. The app puts it in the user's config folder.
     pub settings_path: PathBuf,
     /// The folder of the workout files. The app puts it in the user's data folder.
     pub workouts_dir: PathBuf,
@@ -149,15 +149,11 @@ impl SimpleComponent for MainWindow {
         };
 
         // The window opens at the size it had when it last closed, when that size is valid, and at the default size otherwise. It opens maximized when it was maximized when it last closed.
-        let (width, height) = settings
-            .as_ref()
-            .and_then(|settings| settings.window)
+        let saved_window = settings.as_ref().and_then(|settings| settings.window);
+        let (width, height) = saved_window
             .and_then(|window| window.size())
             .unwrap_or((DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT));
-        let maximized = settings
-            .as_ref()
-            .and_then(|settings| settings.window)
-            .is_some_and(|window| window.maximized);
+        let maximized = saved_window.is_some_and(|window| window.maximized);
 
         let remembered = settings
             .as_ref()
@@ -331,20 +327,24 @@ impl MainWindow {
         self.save();
     }
 
-    /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open.
+    /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open. Nothing is written either when the settings already hold what the window has, so closing a window that was not resized leaves the file as it was.
     fn remember_window_size(&mut self) {
         let (width, height) = self.window.default_size();
-        let size = RememberedWindow {
+        let current = RememberedWindow {
             maximized: self.window.is_maximized(),
             ..RememberedWindow::new(width, height)
         };
-        if size.size().is_none() {
+        if current.size().is_none() {
             return;
         }
         let Some(settings) = self.settings.as_mut() else {
+            log::warn!("the window size is not remembered, because there are no settings yet");
             return;
         };
-        settings.window = Some(size);
+        if settings.window == Some(current) {
+            return;
+        }
+        settings.window = Some(current);
         self.save();
     }
 
