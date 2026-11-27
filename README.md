@@ -83,3 +83,17 @@ python3 -m venv "$TOOLS/venv"
 ```
 
 On an unchanged `Cargo.lock` the output is byte-identical to the committed file, so `git diff --exit-code cargo-sources.json` succeeds. That makes it a quick check that your setup works.
+
+## Diagnostics
+
+Flywheel prints diagnostics about the trainer and the settings file, for example a trainer that could not be reached, a connection that dropped, a command the trainer refused, or a settings file it could not use. Each is one line on stderr that starts with `flywheel: `. They are always on, there is no verbose switch, and Flywheel writes no file of its own. What it prints to stderr is kept by whatever launched it. For a Flatpak launched from the desktop, such as from the GNOME app grid, that is the user journal, and this finds the lines:
+
+```sh
+journalctl --user -g '^flywheel: '
+```
+
+Add `--since "1 hour ago"` to see only recent lines, or `-b` for the current boot. Started from a terminal, whether with `cargo run` or `flatpak run`, the lines appear in that terminal and not in the journal. The journal only keeps them across a reboot if your system stores it on disk, which means `/var/log/journal` exists.
+
+The lines never contain a Bluetooth address, a serial number, the name you gave your trainer or a path in your home folder. Power and target values do appear. The journal's own output does add the date and your computer's hostname in front of each line, and `-o cat` leaves those off and prints just the messages, which is the form to paste into a bug report.
+
+This was checked with a Flatpak launched from the GNOME app grid. On another desktop the journal may label the app's entries differently, which is why the command searches for the `flywheel: ` prefix and not for a name.
