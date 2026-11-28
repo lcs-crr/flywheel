@@ -18,40 +18,30 @@ jobs:
     # Disk is tight: it filled up on an earlier runner while the test binaries linked, so the build skips incremental caches. The dev profile in Cargo.toml keeps line tables but not full debug info for the same reason.
     env:
       CARGO_INCREMENTAL: "0"
-    # The runner's Ubuntu image has older GTK and libadwaita than the app needs, so build on Fedora.
-    container:
-      image: registry.fedoraproject.org/fedora:44
     steps:
+      # The app needs GTK 4.14 and libadwaita 1.8 or newer, which the runner's Ubuntu 26.04 image has in apt, so it builds on the runner itself. If ubuntu-latest ever points at an image with older libraries, the build fails on the missing symbols. libgtk-4-bin provides gtk4-broadwayd, the display the UI tests draw on, and dbus-daemon runs their private session bus. The image already has git, Node, a C toolchain and a Rust toolchain: apt's rustc is older than the workspace's rust-version, so Rust comes from the image, not apt.
       - name: Install build dependencies
-        # git and nodejs are for actions/checkout. util-linux provides runuser, which the cargo steps use. dbus-daemon runs the UI tests' private session bus, and gtk4 ships gtk4-broadwayd, the display they draw on.
-        run: dnf install -y --setopt=install_weak_deps=False cargo rust clippy rustfmt gtk4 gtk4-devel libadwaita-devel git nodejs util-linux dbus-daemon
-
-      # The container runs as root, and root ignores file permissions, so a test that depends on them would pass for the wrong reason. Every cargo step runs as this user instead, as it would on a developer's account. Only the setup steps stay root.
-      - name: Create the build user
-        run: useradd --create-home builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev libgtk-4-bin dbus-daemon
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The checkout is root's, and the build user has to write the target folder in it.
-      - name: Hand the workspace to the build user
-        run: chown -R builder:builder .
+      # The runner image's Rust toolchain already has clippy and rustfmt, so this normally reports them up to date. It keeps the job from depending on that.
+      - name: Install clippy and rustfmt
+        run: rustup component add clippy rustfmt
 
+      # The runner's user is not root, and root ignores file permissions, so a test that depends on them passes for the right reason here, as it would on a developer's account. Keep the cargo steps off sudo.
       - name: Check formatting
-        run: runuser -u builder -- cargo fmt --check
+        run: cargo fmt --check
 
       - name: Lint
-        run: runuser -u builder -- cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       # Two jobs at a time: with every core linking test binaries at once, an earlier runner ran out of memory and the OOM killer stopped ld.
       - name: Test
-        shell: bash
-        # The UI tests keep many files open at once, and this image's default open-file limit is too low for them, so the build user's shell raises it to the hard limit.
-        run: |
-          runuser -u builder -- bash -euo pipefail -c '
-            ulimit -n "$(ulimit -Hn)"
-            cargo test --locked --no-fail-fast --jobs 2
-          '
+        run: cargo test --locked --no-fail-fast --jobs 2
 
   # The Flatpak build runs cargo offline on the crates listed in cargo-sources.json, so the list has to match Cargo.lock exactly. The offline build alone catches a crate that is missing from the list but not one that stays in it after Cargo.lock drops it, so this job regenerates the list and compares. It sets the generator up as the README's "Regenerating cargo-sources.json" section does, with the same upstream commit and package ranges, so change them there and here together.
   cargo-sources:
