@@ -22,6 +22,7 @@ Issues and specs for this repo live as GitHub issues in the repo behind the `ori
 - **Close**: post the explanation with `gh issue comment`, then run `gh issue close <number>` (add `--reason "not planned"` for a ticket that won't be done). On an already-closed issue `gh issue close --comment` drops the comment and still exits 0.
 - **Refer to a ticket from a commit or pull request** as `For #<number>`, never with a closing keyword such as `Closes #<number>`: a keyword closes the ticket when the pull request merges, before its completion comment exists.
 - **Cite the commit after the merge**: changes land through a pull request with a rebase-merge, which gives the commits new IDs on `main`. A completion comment names the ID that `git fetch` and `git log origin/main` show after the merge, not the ID from the branch.
+- **Renovate's dashboard**: the issue titled "Dependency Dashboard" belongs to Renovate. Do not triage, edit, comment on or close it.
 
 ## Pull requests as a triage surface
 
