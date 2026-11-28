@@ -37,6 +37,34 @@ fn metainfo_names_the_app_id_and_its_desktop_entry() {
     );
 }
 
+/// The text of the metainfo's `<url type="...">` element, if it has one.
+fn metainfo_url<'a>(metainfo: &'a str, kind: &str) -> Option<&'a str> {
+    let open = format!("<url type=\"{kind}\">");
+    let start = metainfo.find(&open)? + open.len();
+    let end = start + metainfo[start..].find("</url>")?;
+    Some(&metainfo[start..end])
+}
+
+#[test]
+fn metainfo_project_urls_are_https_and_not_placeholders() {
+    let file = format!("{APP_ID}.metainfo.xml");
+    let metainfo = data_file(&file);
+
+    for kind in ["homepage", "bugtracker", "vcs-browser"] {
+        let url = metainfo_url(&metainfo, kind)
+            .unwrap_or_else(|| panic!("{file} must have a <url type=\"{kind}\">"));
+
+        assert!(
+            url.starts_with("https://"),
+            "{file}: the {kind} URL {url} must be an https link"
+        );
+        assert!(
+            !url.contains("example.invalid"),
+            "{file}: the {kind} URL {url} is still a placeholder"
+        );
+    }
+}
+
 #[test]
 fn compiled_resource_holds_both_app_icons() {
     register_resources();

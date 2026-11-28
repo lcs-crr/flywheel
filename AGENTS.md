@@ -19,7 +19,7 @@ Every agent-written commit carries a `Co-Authored-By` trailer, so AI involvement
 
 ### Issue tracker
 
-Issues live on the self-hosted Forgejo repo behind `origin`, accessed through the REST API (`forgejo-api` skill). See `docs/agents/issue-tracker.md`.
+Issues live on GitHub, in the repo behind `origin`, accessed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

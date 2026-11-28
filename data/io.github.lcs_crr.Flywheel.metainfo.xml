@@ -9,8 +9,9 @@
   <description>
     <p>Flywheel is a GNOME app for composing time-based cycling workouts out of simple blocks, and for riding them on a Bluetooth bike trainer. Every power target is a percentage of your FTP, so a workout follows your FTP when it changes.</p>
   </description>
-  <!-- PLACEHOLDER: this homepage URL is not a real project page. Replace it with the real public homepage before any public release. -->
-  <url type="homepage">https://example.invalid/placeholder-homepage</url>
+  <url type="homepage">https://github.com/lcs-crr/flywheel</url>
+  <url type="bugtracker">https://github.com/lcs-crr/flywheel/issues</url>
+  <url type="vcs-browser">https://github.com/lcs-crr/flywheel</url>
   <developer id="io.github.lcs_crr">
     <!-- PLACEHOLDER: this developer name is not a real name. Replace it with the real public developer name before any public release. -->
     <name>Placeholder developer name</name>
