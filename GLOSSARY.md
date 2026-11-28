@@ -63,7 +63,7 @@ A block intended for the work portion of a workout.
 A low-power block intended for recovery between efforts.
 
 **Cool-down**:
-A steady block intended for low-power riding at the end of a workout.
+A block intended for low-power riding at the end of a workout.
 
 **Stepped ramp**:
 A block that moves from a start target power to an end target power in a set number of equal steps, each held at a steady level for the same time.
@@ -80,15 +80,33 @@ _Avoid_: Cycle, loop, sequence
 A block with a duration but no target power: the trainer leaves ERG mode and the rider chooses their own effort.
 _Avoid_: Open block, free effort, no-target block
 
+**Grade**:
+The road slope, in whole percent, that the trainer simulates during a free-ride block. It starts at 0 and the rider nudges it up or down.
+_Avoid_: Slope, incline
+
 **Profile**:
 A workout's blocks laid out as target power over time, with each free-ride block as a band that has no level. On the ride screen it shows the targets as the trainer was or will be sent them, at the intensity then in force.
 _Avoid_: Graph, chart, plot
+
+**Workout file**:
+A workout kept outside Flywheel's own store in one of three shared formats: MRC, ERG or ZWO. Flywheel imports from and exports to them, and an import becomes a new workout in the library with notes on anything that was changed or left out.
+_Avoid_: Course file, Zwift file
 
 ## Riding
 
 **Ride**:
 One execution of a workout on a trainer, stepping through its blocks in order.
 _Avoid_: Session, activity, run, play
+
+**Countdown**:
+The short wait at the start of a ride before its first block begins.
+
+**Pause**:
+A hold on a ride: its clock and the trainer stop until the rider resumes, and time spent paused does not count towards the ride. Stopping ends the ride instead.
+_Avoid_: Freeze
+
+**Reconnect**:
+Flywheel's repeated attempts, during a ride, to reach a trainer whose connection dropped.
 
 **Intensity**:
 A ride-wide percentage that scales every target power the trainer is sent. It starts at 100% and the rider nudges it up or down during a ride, except in an FTP test.
@@ -116,3 +134,6 @@ _Avoid_: Benchmark, assessment
 
 **Effort**:
 The stretch of an FTP test's ride that is scored: for the 20-minute test, its one free-ride block after the warm-up; for the 8-minute test, its two free-ride blocks, the first after its warm-up and routine and the second after its recovery, of which the better average sets the score.
+
+**Shortfall**:
+In an FTP test, the rider's power staying well below the target for long enough that the test ends early, because the result would no longer mean anything.
