@@ -8,7 +8,7 @@ on:
   # Manual run on demand, e.g. to re-check a flaky gate.
   workflow_dispatch: {}
 
-# Nothing in the job writes to the repository, so the token only reads.
+# Nothing in any job writes to the repository, so the token only reads.
 permissions:
   contents: read
 
@@ -52,3 +52,41 @@ jobs:
             ulimit -n "$(ulimit -Hn)"
             cargo test --locked --no-fail-fast --jobs 2
           '
+
+  # The Flatpak build runs cargo offline on the crates listed in cargo-sources.json, so the list has to match Cargo.lock exactly. The offline build alone catches a crate that is missing from the list but not one that stays in it after Cargo.lock drops it, so this job regenerates the list and compares. It sets the generator up as the README's "Regenerating cargo-sources.json" section does, with the same upstream commit and package ranges, so change them there and here together.
+  cargo-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Regenerate cargo-sources.json
+        run: |
+          TOOLS=$(mktemp -d)
+          git clone https://github.com/flatpak/flatpak-builder-tools.git "$TOOLS/flatpak-builder-tools"
+          git -C "$TOOLS/flatpak-builder-tools" checkout 41c20aa10819cdb2a4f3ca171758a96d1955c018
+          python3 -m venv "$TOOLS/venv"
+          "$TOOLS/venv/bin/pip" install 'aiohttp>=3.9.5,<4' 'PyYAML>=6.0.2,<7' 'tomlkit>=0.13.3,<1'
+          "$TOOLS/venv/bin/python" -I "$TOOLS/flatpak-builder-tools/cargo/flatpak-cargo-generator.py" Cargo.lock -o cargo-sources.json
+
+      - name: Fail if the list is stale
+        run: |
+          if ! git diff --exit-code cargo-sources.json; then
+            echo "::error file=cargo-sources.json::cargo-sources.json does not match Cargo.lock. Regenerate it as the README section 'Regenerating cargo-sources.json' describes, and commit it together with Cargo.lock."
+            exit 1
+          fi
+
+  # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and publishes nothing: the build writes a local repo in the workspace that nobody uploads, and there is no bundle and no artifact. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
+  flatpak:
+    runs-on: ubuntu-latest
+    # flatpak-builder builds inside a bubblewrap sandbox, which needs user namespaces, and a privileged container lets it start. Flathub's image has flatpak-builder, the Flathub remote and the GNOME 50 platform and SDK, but not the Rust SDK extension, which --install-deps-from installs.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      options: --privileged
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The container has no FUSE, so rofiles-fuse is off.
+      - name: Build the Flatpak
+        run: flatpak-builder --disable-rofiles-fuse --install-deps-from=flathub --force-clean --repo=repo build-dir io.github.lcs_crr.Flywheel.yml
