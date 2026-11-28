@@ -1,4 +1,4 @@
-// Runs the main window under Broadway to check that it remembers its size between sessions: the size is written when the window really closes, a relaunch opens at it, and a saved size that cannot be used is ignored.
+// Runs the main window under Broadway to check that it remembers its size between sessions: the size is written when the window really closes, a relaunch opens at it, a saved size that cannot be used is ignored, and a saved size larger than the monitor is kept until the rider changes it.
 
 mod common;
 
@@ -6,7 +6,7 @@ use std::fs;
 use std::time::Duration;
 
 use common::app::{SHOWN_DEADLINE, launch, settings_path, write_valid_settings};
-use common::ui::run;
+use common::ui::{Ui, run};
 use common::widgets::{click, find_button, find_label};
 use flywheel_core::Ftp;
 use gtk::prelude::*;
@@ -343,6 +343,103 @@ fn a_maximized_window_reopens_maximized_and_restores_to_its_last_size() {
             (relaunched.width(), relaunched.height()),
             DEFAULT,
             "restoring the relaunched window gives the 1000 by 700 default"
+        );
+    });
+}
+
+/// A saved size wider than the 1024-pixel Broadway monitor, which GTK clamps to the monitor when the window opens.
+const WIDER_THAN_MONITOR: (i32, i32) = (1100, 700);
+
+/// Writes the saved size `WIDER_THAN_MONITOR`, opens the main window and waits until it is shown, and checks that GTK clamped the width, which is what these tests rest on.
+fn open_wider_than_the_monitor(
+    ui: &Ui,
+    folder: &TempDir,
+) -> relm4::Controller<flywheel::MainWindow> {
+    let (width, height) = WIDER_THAN_MONITOR;
+    let text = json!({"version": 1, "ftp": 200, "window": {"width": width, "height": height}});
+    write_settings(folder, &text.to_string());
+    let controller = launch(ui, folder);
+    let window = controller.widget();
+    window.present();
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()
+            && find_label(window, "Flywheel").is_some()),
+        "the main window is not shown"
+    );
+    assert!(
+        window.default_size().0 < width,
+        "GTK did not clamp the saved width of {width} to the monitor, so this test shows nothing"
+    );
+    controller
+}
+
+/// Closes `window` and waits until it is gone and the main loop has had time to write the settings.
+fn close_and_settle(ui: &Ui, window: &impl IsA<gtk::Window>) {
+    let window = window.upcast_ref::<gtk::Window>();
+    window.close();
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || !window.is_mapped()),
+        "the window does not close"
+    );
+    ui.pump_for(Duration::from_millis(300));
+}
+
+#[test]
+fn a_saved_size_larger_than_the_monitor_survives_a_window_that_was_not_resized() {
+    let folder = TempDir::new().expect("a temporary folder");
+    run(move |ui| {
+        let controller = open_wider_than_the_monitor(ui, &folder);
+        let before =
+            fs::read_to_string(settings_path(&folder)).expect("the settings file is readable");
+
+        close_and_settle(ui, controller.widget());
+        assert_eq!(
+            fs::read_to_string(settings_path(&folder)).expect("the settings file is readable"),
+            before,
+            "closing a window that was not resized shrank the saved size to the monitor"
+        );
+    });
+}
+
+#[test]
+fn a_window_that_was_made_smaller_than_the_monitor_is_remembered_at_that_size() {
+    let folder = TempDir::new().expect("a temporary folder");
+    run(move |ui| {
+        let controller = open_wider_than_the_monitor(ui, &folder);
+        let window = controller.widget();
+        window.set_default_size(RESIZED.0, RESIZED.1);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.default_size() == RESIZED),
+            "the resized window does not keep its new default size"
+        );
+
+        close_and_settle(ui, window);
+        assert_eq!(
+            saved_window(&folder),
+            Some(json!({"width": RESIZED.0, "height": RESIZED.1})),
+            "a window the rider made smaller than the monitor is not remembered at that size"
+        );
+    });
+}
+
+#[test]
+fn a_saved_width_larger_than_the_monitor_survives_a_change_to_the_height() {
+    let folder = TempDir::new().expect("a temporary folder");
+    run(move |ui| {
+        let controller = open_wider_than_the_monitor(ui, &folder);
+        let window = controller.widget();
+        let (width, height) = (WIDER_THAN_MONITOR.0, 600);
+        window.set_default_size(width, height);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.default_size().1 == height),
+            "the window does not keep its new default height"
+        );
+
+        close_and_settle(ui, window);
+        assert_eq!(
+            saved_window(&folder),
+            Some(json!({"width": width, "height": height})),
+            "changing the height shrank the saved width to the monitor"
         );
     });
 }

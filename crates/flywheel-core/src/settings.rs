@@ -33,7 +33,7 @@ where
         .flatten())
 }
 
-/// The size the main window had when it was last closed, in logical pixels, and whether it was maximized then. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.
+/// The size the main window had when it was last closed, in logical pixels, and whether it was maximized then. The exception is a size larger than the monitor the window was on, which stays until the rider changes it, see [`RememberedWindow::at_close`]. The numbers are signed so that a file that holds a zero or negative size still loads as settings, and [`RememberedWindow::size`] then refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RememberedWindow {
     pub width: i32,
@@ -68,6 +68,35 @@ impl RememberedWindow {
             Some((self.width, self.height))
         } else {
             None
+        }
+    }
+
+    /// What to remember when the window closes, given the `live` window as it reads back, the `saved` window it was opened from and the `monitor` size it is on, if that is known. Normally that is the live window. But a saved size larger than the monitor cannot be shown: the window system clamps it to the monitor, and often maximizes the window as well, so the live window then says nothing about what the rider chose, and remembering it would shrink the saved size every time the window is closed on a smaller monitor. So a saved size that does not fit the monitor is kept while the live window is only what the clamp made of it: a maximized live window keeps the saved window as it is, and otherwise each side of the saved size is kept unless the rider made that side smaller than the monitor.
+    pub fn at_close(live: Self, saved: Option<Self>, monitor: Option<(i32, i32)>) -> Self {
+        let (Some(saved), Some((monitor_width, monitor_height))) = (saved, monitor) else {
+            return live;
+        };
+        let Some((saved_width, saved_height)) = saved.size() else {
+            return live;
+        };
+        if saved_width <= monitor_width && saved_height <= monitor_height {
+            return live;
+        }
+        if live.maximized {
+            return saved;
+        }
+        // A side that the monitor clamped reads back as the monitor's side, and the rider cannot make it larger, so only a smaller side is the rider's.
+        let side = |saved: i32, live: i32, monitor: i32| {
+            if saved > monitor && live >= monitor {
+                saved
+            } else {
+                live
+            }
+        };
+        Self {
+            width: side(saved_width, live.width, monitor_width),
+            height: side(saved_height, live.height, monitor_height),
+            maximized: false,
         }
     }
 }

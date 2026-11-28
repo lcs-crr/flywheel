@@ -430,3 +430,117 @@ fn a_maximized_window_with_a_zero_size_loads_as_maximized_with_no_size() {
     assert!(window.maximized);
     assert_eq!(window.size(), None);
 }
+
+/// The size of the monitor that the close tests below put the window on.
+const MONITOR: (i32, i32) = (1024, 768);
+
+/// A window of the given size, maximized or not.
+fn window(width: i32, height: i32, maximized: bool) -> RememberedWindow {
+    RememberedWindow {
+        maximized,
+        ..RememberedWindow::new(width, height)
+    }
+}
+
+#[test]
+fn a_window_is_remembered_as_it_is_when_the_saved_size_fits_the_monitor() {
+    // A saved size that is exactly the monitor's fits it.
+    for saved in [window(800, 600, false), window(1024, 768, false)] {
+        let live = window(900, 650, true);
+        assert_eq!(
+            RememberedWindow::at_close(live, Some(saved), Some(MONITOR)),
+            live,
+            "the window {live:?} is not remembered as it is over the saved {saved:?}"
+        );
+    }
+}
+
+#[test]
+fn a_window_is_remembered_as_it_is_when_there_is_no_usable_saved_size_or_monitor() {
+    let live = window(1024, 700, true);
+    let oversize = window(1100, 700, false);
+    let cases = [
+        (None, Some(MONITOR), "no saved window"),
+        (
+            Some(window(0, 0, true)),
+            Some(MONITOR),
+            "a saved size of zero",
+        ),
+        (
+            Some(window(300, 200, false)),
+            Some(MONITOR),
+            "a saved size below the minimum",
+        ),
+        (Some(oversize), None, "no monitor"),
+    ];
+    for (saved, monitor, case) in cases {
+        assert_eq!(
+            RememberedWindow::at_close(live, saved, monitor),
+            live,
+            "the window is not remembered as it is for {case}"
+        );
+    }
+}
+
+#[test]
+fn a_saved_size_larger_than_the_monitor_is_kept_when_the_window_opened_maximized_and_was_not_touched()
+ {
+    // The window system clamps a size larger than the monitor and maximizes the window, so what the window reads back says nothing about what the rider chose.
+    let live = window(1024, 700, true);
+    for saved in [
+        window(1100, 700, false),
+        window(1100, 700, true),
+        window(1000, 900, false),
+    ] {
+        assert_eq!(
+            RememberedWindow::at_close(live, Some(saved), Some(MONITOR)),
+            saved,
+            "the saved {saved:?} is not kept for a window that opened maximized"
+        );
+    }
+}
+
+#[test]
+fn a_saved_width_larger_than_the_monitor_is_kept_when_the_window_was_clamped_to_it_and_not_maximized()
+ {
+    // Some window systems clamp one side and leave the window as it is otherwise.
+    assert_eq!(
+        RememberedWindow::at_close(
+            window(1024, 500, false),
+            Some(window(1500, 500, false)),
+            Some(MONITOR)
+        ),
+        window(1500, 500, false)
+    );
+}
+
+#[test]
+fn a_saved_size_larger_than_the_monitor_is_kept_on_the_side_the_rider_did_not_change() {
+    // The rider changed the height of the window, and the width is still clamped to the monitor.
+    assert_eq!(
+        RememberedWindow::at_close(
+            window(1024, 600, false),
+            Some(window(1100, 700, false)),
+            Some(MONITOR)
+        ),
+        window(1100, 600, false)
+    );
+    // Both sides were larger than the monitor, and the rider changed the width only.
+    assert_eq!(
+        RememberedWindow::at_close(
+            window(900, 768, false),
+            Some(window(1100, 900, false)),
+            Some(MONITOR)
+        ),
+        window(900, 900, false)
+    );
+}
+
+#[test]
+fn a_saved_size_larger_than_the_monitor_gives_way_to_a_window_the_rider_made_smaller() {
+    let live = window(800, 600, false);
+    assert_eq!(
+        RememberedWindow::at_close(live, Some(window(1100, 700, false)), Some(MONITOR)),
+        live
+    );
+}

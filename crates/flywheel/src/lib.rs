@@ -327,25 +327,35 @@ impl MainWindow {
         self.save();
     }
 
-    /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open. Nothing is written either when the settings already hold what the window has, so closing a window that was not resized leaves the file as it was.
+    /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open. A saved size larger than the monitor is kept while the rider has not changed it, because the window system clamps it, see [`RememberedWindow::at_close`]. Nothing is written either when the settings already hold what the window has, so closing a window that was not resized leaves the file as it was.
     fn remember_window_size(&mut self) {
         let (width, height) = self.window.default_size();
-        let current = RememberedWindow {
+        let live = RememberedWindow {
             maximized: self.window.is_maximized(),
             ..RememberedWindow::new(width, height)
         };
-        if current.size().is_none() {
+        if live.size().is_none() {
             return;
         }
+        let monitor = self.monitor_size();
         let Some(settings) = self.settings.as_mut() else {
             log::warn!("the window size is not remembered, because there are no settings yet");
             return;
         };
+        let current = RememberedWindow::at_close(live, settings.window, monitor);
         if settings.window == Some(current) {
             return;
         }
         settings.window = Some(current);
         self.save();
+    }
+
+    /// The size in logical pixels of the monitor that the main window is on, or None while the window has no surface or the display cannot say which monitor it is on.
+    fn monitor_size(&self) -> Option<(i32, i32)> {
+        let surface = self.window.surface()?;
+        let monitor = surface.display().monitor_at_surface(&surface)?;
+        let geometry = monitor.geometry();
+        Some((geometry.width(), geometry.height()))
     }
 
     /// Writes the settings to the file, unless the file belongs to a newer version. A failed write is reported, and the settings stay in memory for this run.
