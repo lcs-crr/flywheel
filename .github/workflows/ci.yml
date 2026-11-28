@@ -1,18 +1,24 @@
 name: CI
 
 on:
+  # Only main on push, so a pull request's branch isn't tested twice: once for the push and once for the pull request.
   push:
+    branches: [main]
   pull_request:
   # Manual run on demand, e.g. to re-check a flaky gate.
   workflow_dispatch: {}
 
+# Nothing in the job writes to the repository, so the token only reads.
+permissions:
+  contents: read
+
 jobs:
   checks:
-    runs-on: docker
-    # The runner's disk filled up while the test binaries linked, so the build skips incremental caches. The dev profile in Cargo.toml keeps line tables but not full debug info for the same reason.
+    runs-on: ubuntu-latest
+    # Disk is tight: it filled up on an earlier runner while the test binaries linked, so the build skips incremental caches. The dev profile in Cargo.toml keeps line tables but not full debug info for the same reason.
     env:
       CARGO_INCREMENTAL: "0"
-    # The runner's default Debian image has older GTK and libadwaita than the app needs, so build on Fedora.
+    # The runner's Ubuntu image has older GTK and libadwaita than the app needs, so build on Fedora.
     container:
       image: registry.fedoraproject.org/fedora:44
     steps:
@@ -37,7 +43,7 @@ jobs:
       - name: Lint
         run: runuser -u builder -- cargo clippy --locked --all-targets -- -D warnings
 
-      # Two jobs at a time: with every core linking test binaries at once, the runner ran out of memory and the OOM killer stopped ld.
+      # Two jobs at a time: with every core linking test binaries at once, an earlier runner ran out of memory and the OOM killer stopped ld.
       - name: Test
         shell: bash
         # The UI tests keep many files open at once, and this image's default open-file limit is too low for them, so the build user's shell raises it to the hard limit.
