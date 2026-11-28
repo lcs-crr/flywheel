@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["cargo", "github-actions"],
+  "dependencyDashboard": {
+    "enabled": true,
+    "labels": ["renovate"],
+    "osvVulnerabilitySummary": "all"
+  },
+  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "7 days",
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
+  "automerge": false,
+  "pruneStaleBranches": true,
+  "separateMajorMinor": true,
+  "labels": ["dependencies", "renovate"],
+  "packageRules": [
+    {
+      "description": "Group the minor and patch updates of all crates into one pull request a week. Major crate updates are not in this group, so each arrives as its own pull request, whenever it is ready. With no timezone set, the schedule is in UTC.",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "non-major crates",
+      "schedule": ["before 6am on Monday"]
+    },
+    {
+      "description": "Leave the Flathub CI image alone. Its tag names the GNOME runtime (gnome-50), which has to move together with the runtime version in the Flatpak manifest, and that is done by hand.",
+      "matchPackageNames": ["ghcr.io/flathub-infra/flatpak-github-actions"],
+      "enabled": false
+    }
+  ]
+}
