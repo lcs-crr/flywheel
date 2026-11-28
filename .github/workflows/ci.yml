@@ -76,7 +76,7 @@ jobs:
             exit 1
           fi
 
-  # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and publishes nothing: the build writes a local repo in the workspace that nobody uploads, and there is no bundle and no artifact. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
+  # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and keeps the result as a workflow artifact, a single-file bundle you can install, so a run can be tried on a machine before it merges. It is not a release: the artifact expires with the run's retention period and nothing is published anywhere else. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
   flatpak:
     runs-on: ubuntu-latest
     # flatpak-builder builds inside a bubblewrap sandbox, which needs user namespaces, and a privileged container lets it start. Flathub's image has flatpak-builder, the Flathub remote and the GNOME 50 platform and SDK, but not the Rust SDK extension, which --install-deps-from installs.
@@ -90,3 +90,13 @@ jobs:
       # The container has no FUSE, so rofiles-fuse is off.
       - name: Build the Flatpak
         run: flatpak-builder --disable-rofiles-fuse --install-deps-from=flathub --force-clean --repo=repo build-dir io.github.lcs_crr.Flywheel.yml
+
+      - name: Bundle the Flatpak
+        run: flatpak build-bundle repo flywheel.flatpak io.github.lcs_crr.Flywheel
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flywheel-flatpak
+          path: flywheel.flatpak
+          if-no-files-found: error

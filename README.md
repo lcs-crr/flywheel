@@ -92,7 +92,7 @@ flatpak run io.github.lcs_crr.Flywheel
 
 The first command downloads every crate listed in `cargo-sources.json`, which is the build's only network use, and then compiles the app in release mode with `cargo` running offline inside the SDK. That took about 30 seconds on a 16-core machine. Together with the bundle step it leaves `.flatpak-builder/` (the download and build cache), `build-dir/`, `repo/` and `flywheel.flatpak` in the repo root, and git ignores all four. The install step asks you to confirm, and the app needs the GNOME 50 runtime from the setup step. Installing a newer bundle over an installed one replaces it.
 
-CI builds the manifest on every push to `main` and every pull request, in a Flathub image with nothing cached, so each run compiles every crate from scratch with the build sandbox offline. It publishes nothing and keeps no bundle.
+CI builds the manifest on every push to `main` and every pull request, in a Flathub image with nothing cached, so each run compiles every crate from scratch with the build sandbox offline. Each run also bundles the result and keeps it as the `flywheel-flatpak` workflow artifact, a zip with `flywheel.flatpak` inside, which expires after the repository's artifact retention period (90 days by default). Download it from the run's page, unzip it, and install it with `flatpak install --user flywheel.flatpak` as above. Nothing is published beyond that.
 
 ### Regenerating `cargo-sources.json`
 
