@@ -66,7 +66,7 @@ The desktop entry, the metainfo file and the icons live in `data/`. The scalable
 
 The application ID is `io.github.lcs_crr.Flywheel`. It is set once in `APP_ID` in `crates/flywheel/src/lib.rs`, and it also appears in the file names under `data/`, in the paths of `data/flywheel.gresource.xml` and inside those files. To change it, edit `APP_ID`, rename the files, replace the ID in their contents and in the GResource paths, and run `cargo test`: `crates/flywheel/tests/app_data.rs` fails until they all agree.
 
-The metainfo homepage URL and developer name are placeholders, marked in the file, and they need real public values before any public release.
+The metainfo's homepage, bug tracker and source-code URLs point at the GitHub project. Its developer name is a placeholder, marked in the file, and it needs a real public value before any public release.
 
 ## Building a Flatpak
 
