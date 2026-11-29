@@ -13,8 +13,7 @@
   <url type="bugtracker">https://github.com/lcs-crr/flywheel/issues</url>
   <url type="vcs-browser">https://github.com/lcs-crr/flywheel</url>
   <developer id="io.github.lcs_crr">
-    <!-- PLACEHOLDER: this developer name is not a real name. Replace it with the real public developer name before any public release. -->
-    <name>Placeholder developer name</name>
+    <name>Lucas</name>
   </developer>
 
   <launchable type="desktop-id">io.github.lcs_crr.Flywheel.desktop</launchable>
