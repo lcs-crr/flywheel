@@ -1,6 +1,6 @@
 //! The built-in workouts: the list that the library's FTP tests section shows, and the shape of the ramp test, which is scaled from the FTP when it is ridden.
 
-use flywheel_core::{FtpTest, built_in_workouts, plan};
+use flywheel_core::{FtpTest, LimitError, built_in_workouts, plan};
 
 fn ramp_test() -> flywheel_core::BuiltIn {
     built_in_workouts()
@@ -51,7 +51,7 @@ fn the_ramp_test_has_thirty_one_minute_steps_from_55_to_200_percent() {
     assert_eq!(steps[0].steady_target(), Some(55));
     assert_eq!(steps[29].steady_target(), Some(200));
     for pair in steps.windows(2) {
-        let (below, above) = (pair[0], pair[1]);
+        let (below, above) = (pair[0].clone(), pair[1].clone());
         assert_eq!(
             above.steady_target().unwrap() - below.steady_target().unwrap(),
             5,
@@ -75,4 +75,17 @@ fn a_copy_of_a_built_in_is_a_plain_workout_with_its_own_id() {
     assert_eq!(first.name, "Ramp test");
     assert_ne!(first.id, built.workout.id);
     assert_ne!(first.id, second.id);
+}
+
+#[test]
+fn only_the_ramp_test_can_be_copied_into_a_custom_workout() {
+    let built_ins = built_in_workouts();
+    for built_in in &built_ins[1..] {
+        assert_eq!(
+            built_in.copy("Test copy"),
+            Err(LimitError::BuiltInTestCannotBeCopied),
+            "{} retains its self-paced efforts as a rideable test",
+            built_in.name
+        );
+    }
 }

@@ -664,8 +664,8 @@ mod tests {
     /// The profile of `blocks`, built the way the composer builds one.
     fn profile_of(blocks: &[Block]) -> Profile {
         let mut workout = Workout::new("Chart").expect("the name is valid");
-        for &block in blocks {
-            workout.add_block(block).expect("the block fits");
+        for block in blocks {
+            workout.add_block(block.clone()).expect("the block fits");
         }
         profile(&workout)
     }

@@ -3,7 +3,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::{Block, Ftp, PatternPart, Purpose, Workout, format_total, stepped_level};
+use crate::{
+    Block, Ftp, PatternPart, Purpose, StepTarget, Workout, WorkoutStep, format_total, stepped_level,
+};
 
 /// How long the countdown before the first block lasts.
 const COUNTDOWN: Duration = Duration::from_secs(5);
@@ -62,6 +64,7 @@ impl fmt::Display for PartLabel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartTarget {
     Hold(u32),
+    Range { lower: u32, upper: u32 },
     Ramp { start: u32, end: u32 },
     Free,
 }
@@ -72,6 +75,8 @@ pub struct PlannedPart {
     pub target: PartTarget,
     pub duration: Duration,
     pub label: Option<PartLabel>,
+    /// Whether the rider can continue this part past its planned duration.
+    pub open_ended: bool,
 }
 
 /// One block of a plan: its parts in the order they are ridden, and the time they take together.
@@ -94,7 +99,7 @@ impl PlannedBlock {
 
     /// The block of the workout that this one is planned from.
     pub fn block(&self) -> Block {
-        self.block
+        self.block.clone()
     }
 
     /// The parts of the block, in the order they are ridden.
@@ -142,6 +147,25 @@ impl Plan {
             None
         }
     }
+
+    /// The part after the current logical custom step, skipping any planned ramp stages that belong to it.
+    fn next_step(&self, block: usize, part: usize) -> Option<(usize, usize)> {
+        match &self.blocks[block].block {
+            Block::Step { .. } => (block + 1 < self.blocks.len()).then_some((block + 1, 0)),
+            Block::Repeat { .. } => {
+                let current_label = self.blocks[block].parts.get(part)?.label?;
+                let next_part = self.blocks[block]
+                    .parts
+                    .iter()
+                    .enumerate()
+                    .skip(part + 1)
+                    .find(|(_, candidate)| candidate.label != Some(current_label))
+                    .map(|(index, _)| (block, index));
+                next_part.or_else(|| (block + 1 < self.blocks.len()).then_some((block + 1, 0)))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Why a workout cannot be ridden.
@@ -159,17 +183,18 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
     let blocks = workout
         .blocks
         .iter()
-        .map(|block| match *block {
+        .map(|block| match block {
             Block::Steady {
                 target_percent,
                 duration_secs,
                 ..
             } => Ok(PlannedBlock::new(
-                *block,
+                block.clone(),
                 vec![PlannedPart {
-                    target: PartTarget::Hold(target_percent),
-                    duration: secs(duration_secs),
+                    target: PartTarget::Hold(*target_percent),
+                    duration: secs(*duration_secs),
                     label: None,
+                    open_ended: false,
                 }],
             )),
             Block::Ramp {
@@ -178,16 +203,21 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 duration_secs,
                 ..
             } => Ok(PlannedBlock::new(
-                *block,
+                block.clone(),
                 vec![PlannedPart {
                     target: PartTarget::Ramp {
-                        start: start_percent,
-                        end: end_percent,
+                        start: *start_percent,
+                        end: *end_percent,
                     },
-                    duration: secs(duration_secs),
+                    duration: secs(*duration_secs),
                     label: None,
+                    open_ended: false,
                 }],
             )),
+            Block::Step { step } => Ok(PlannedBlock::new(block.clone(), planned_step(step, None))),
+            Block::Repeat { repetitions, steps } => {
+                Ok(repeat_block(block.clone(), *repetitions, steps))
+            }
             Block::Intervals {
                 repetitions,
                 work_percent,
@@ -195,12 +225,12 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 rest_percent,
                 rest_secs,
             } => Ok(intervals_block(
-                *block,
-                repetitions,
-                work_percent,
-                work_secs,
-                rest_percent,
-                rest_secs,
+                block.clone(),
+                *repetitions,
+                *work_percent,
+                *work_secs,
+                *rest_percent,
+                *rest_secs,
             )),
             Block::SteppedRamp {
                 start_percent,
@@ -208,29 +238,31 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
                 steps,
                 step_secs,
             } => Ok(PlannedBlock::new(
-                *block,
-                (0..steps)
+                block.clone(),
+                (0..*steps)
                     .map(|index| PlannedPart {
                         target: PartTarget::Hold(stepped_level(
-                            start_percent,
-                            end_percent,
-                            steps,
+                            *start_percent,
+                            *end_percent,
+                            *steps,
                             index,
                         )),
-                        duration: secs(step_secs),
+                        duration: secs(*step_secs),
                         label: None,
+                        open_ended: false,
                     })
                     .collect(),
             )),
             Block::Pattern { repetitions, parts } => {
-                Ok(pattern_block(*block, repetitions, parts.as_slice()))
+                Ok(pattern_block(block.clone(), *repetitions, parts.as_slice()))
             }
             Block::FreeRide { duration_secs } => Ok(PlannedBlock::new(
-                *block,
+                block.clone(),
                 vec![PlannedPart {
                     target: PartTarget::Free,
-                    duration: secs(duration_secs),
+                    duration: secs(*duration_secs),
                     label: None,
+                    open_ended: false,
                 }],
             )),
         })
@@ -240,6 +272,79 @@ pub fn plan(workout: &Workout) -> Result<Plan, PlanError> {
 
 fn secs(count: u32) -> Duration {
     Duration::from_secs(u64::from(count))
+}
+
+fn planned_step(step: &WorkoutStep, label: Option<PartLabel>) -> Vec<PlannedPart> {
+    let duration = secs(step.duration_secs);
+    let part = |target, duration, open_ended| PlannedPart {
+        target,
+        duration,
+        label,
+        open_ended,
+    };
+    match &step.target {
+        StepTarget::Power { target } => {
+            let (lower, upper) = target.bounds_percent();
+            let target = if lower == upper {
+                PartTarget::Hold(lower)
+            } else {
+                PartTarget::Range { lower, upper }
+            };
+            vec![part(target, duration, step.open_ended)]
+        }
+        StepTarget::Ramp {
+            start_percent,
+            end_percent,
+        } => vec![part(
+            PartTarget::Ramp {
+                start: *start_percent,
+                end: *end_percent,
+            },
+            duration,
+            step.open_ended,
+        )],
+        StepTarget::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+        } => {
+            let count = usize::try_from(*steps).unwrap_or(usize::MAX);
+            (0..count)
+                .map(|index| {
+                    part(
+                        PartTarget::Hold(stepped_level(
+                            *start_percent,
+                            *end_percent,
+                            *steps,
+                            u32::try_from(index).unwrap_or(u32::MAX),
+                        )),
+                        secs(step.duration_secs / *steps),
+                        step.open_ended && index + 1 == count,
+                    )
+                })
+                .collect()
+        }
+        StepTarget::FreeRide => vec![part(PartTarget::Free, duration, step.open_ended)],
+    }
+}
+
+fn repeat_block(source: Block, repetitions: u32, steps: &[WorkoutStep]) -> PlannedBlock {
+    let count = u32::try_from(steps.len()).unwrap_or(u32::MAX);
+    let mut parts = Vec::new();
+    for repetition in 1..=repetitions {
+        for (index, step) in steps.iter().enumerate() {
+            let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
+            parts.extend(planned_step(
+                step,
+                Some(PartLabel {
+                    part: IntervalPart::Part { number, count },
+                    repetition,
+                    repetitions,
+                }),
+            ));
+        }
+    }
+    PlannedBlock::new(source, parts)
 }
 
 /// The parts of an intervals block: each repetition is a work part and then a rest part, so the last repetition ends with its rest too. A rest of 0 s is left out.
@@ -262,12 +367,14 @@ fn intervals_block(
             target: PartTarget::Hold(work_percent),
             duration: secs(work_secs),
             label: Some(label(IntervalPart::Work)),
+            open_ended: false,
         });
         if rest_secs > 0 {
             parts.push(PlannedPart {
                 target: PartTarget::Hold(rest_percent),
                 duration: secs(rest_secs),
                 label: Some(label(IntervalPart::Rest)),
+                open_ended: false,
             });
         }
     }
@@ -289,6 +396,7 @@ fn pattern_block(source: Block, repetitions: u32, parts: &[PatternPart]) -> Plan
                     repetition,
                     repetitions,
                 }),
+                open_ended: false,
             });
         }
     }
@@ -446,8 +554,17 @@ impl Ride {
         loop {
             let current = *self.plan.part(block, part);
             let end = current.duration;
+            if current.open_ended && into_part >= end {
+                self.elapsed += left;
+                self.phase = Phase::Running(Stage::Riding {
+                    block,
+                    part,
+                    into_part: into_part + left,
+                });
+                return commands;
+            }
             let event = match current.target {
-                PartTarget::Hold(_) | PartTarget::Free => end,
+                PartTarget::Hold(_) | PartTarget::Range { .. } | PartTarget::Free => end,
                 PartTarget::Ramp { .. } => end.min(Duration::from_secs(into_part.as_secs() + 1)),
             };
             let step = event - into_part;
@@ -468,6 +585,15 @@ impl Ride {
             }
             if into_part < end {
                 continue;
+            }
+            if current.open_ended {
+                self.elapsed += left;
+                self.phase = Phase::Running(Stage::Riding {
+                    block,
+                    part,
+                    into_part: into_part + left,
+                });
+                return commands;
             }
             let Some((next_block, next_part)) = self.plan.next_part(block, part) else {
                 self.phase = Phase::Complete;
@@ -553,7 +679,28 @@ impl Ride {
         }
     }
 
-    /// The time left in the block being ridden: the rest of its current part and of the parts after it.
+    /// The custom step being ridden or paused in. A repeat block returns the child step currently in its sequence.
+    pub fn current_step(&self) -> Option<&WorkoutStep> {
+        let Stage::Riding { block, part, .. } = self.stage()? else {
+            return None;
+        };
+        match &self.plan.blocks[block].block {
+            Block::Step { step } => Some(step),
+            Block::Repeat { steps, .. } => {
+                let PartLabel {
+                    part: IntervalPart::Part { number, .. },
+                    ..
+                } = self.plan.part(block, part).label?
+                else {
+                    return None;
+                };
+                steps.get(usize::try_from(number.checked_sub(1)?).ok()?)
+            }
+            _ => None,
+        }
+    }
+
+    /// The planned time left in the block being ridden: the rest of its current part, if any, and of the parts after it. An open-ended part has no planned time left once its estimate has passed.
     pub fn time_left_in_block(&self) -> Option<Duration> {
         match self.stage()? {
             Stage::Riding {
@@ -563,7 +710,7 @@ impl Ride {
             } => {
                 let parts = self.plan.blocks[block].parts();
                 let after: Duration = parts[part + 1..].iter().map(|part| part.duration).sum();
-                Some(parts[part].duration - into_part + after)
+                Some(parts[part].duration.saturating_sub(into_part) + after)
             }
             Stage::Countdown { .. } => None,
         }
@@ -600,14 +747,20 @@ impl Ride {
     /// The text of a block in the "Next:" line. A steady block shows the watts its target has at this ride's intensity, which is what the trainer is sent.
     fn describe(&self, next: &PlannedBlock) -> String {
         let duration = format_total(next.duration.as_secs());
-        match next.block {
+        match &next.block {
+            Block::Step { step } => {
+                format!("{}, {duration}", self.describe_step(step, &next.parts[0]))
+            }
+            Block::Repeat { repetitions, steps } => {
+                format!("Repeat {repetitions} × {} steps, {duration}", steps.len())
+            }
             Block::Steady {
                 target_percent,
                 purpose,
                 ..
             } => {
                 let watts = self.resolve(&next.parts[0], Duration::ZERO).watts;
-                let name = purpose.map_or("Steady", Purpose::label);
+                let name = (*purpose).map_or("Steady", Purpose::label);
                 format!("{name} {target_percent}% ({watts} W), {duration}")
             }
             Block::Ramp {
@@ -616,7 +769,7 @@ impl Ride {
                 purpose,
                 ..
             } => {
-                let name = purpose.map_or("Ramp", Purpose::label);
+                let name = (*purpose).map_or("Ramp", Purpose::label);
                 format!("{name} {start_percent}% to {end_percent}%, {duration}")
             }
             Block::Intervals {
@@ -626,8 +779,8 @@ impl Ride {
                 ..
             } => format!(
                 "Intervals {repetitions} × {} / {}, {duration}",
-                format_total(u64::from(work_secs)),
-                format_total(u64::from(rest_secs)),
+                format_total(u64::from(*work_secs)),
+                format_total(u64::from(*rest_secs)),
             ),
             Block::SteppedRamp {
                 start_percent,
@@ -642,6 +795,31 @@ impl Ride {
             } => format!("Pattern {repetitions} × {} parts, {duration}", parts.len()),
             Block::FreeRide { .. } => format!("Free ride, {duration}"),
         }
+    }
+
+    fn describe_step(&self, step: &WorkoutStep, part: &PlannedPart) -> String {
+        let target = match &step.target {
+            StepTarget::Power { target } => {
+                let (lower, upper) = target.bounds_percent();
+                let watts = self.resolve(part, Duration::ZERO).watts;
+                if lower == upper {
+                    format!("{lower}% ({watts} W)")
+                } else {
+                    format!("{lower}–{upper}% ({watts} W)")
+                }
+            }
+            StepTarget::Ramp {
+                start_percent,
+                end_percent,
+            } => format!("{start_percent}% to {end_percent}%"),
+            StepTarget::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+            } => format!("{start_percent}% to {end_percent}% in {steps} steps"),
+            StepTarget::FreeRide => "Free ride".to_owned(),
+        };
+        format!("{} {target}", step.name)
     }
 
     /// The purpose of the block being ridden, while it is running or paused. None before the start, after the end, and for a block with no purpose.
@@ -719,7 +897,7 @@ impl Ride {
         self.elapsed
     }
 
-    /// The ride's place in the workout: the time into the workout at the part being ridden, which is the time of the blocks and parts before it plus the time into it. It is zero before the countdown ends and after a stop, where there is no place to show, and the plan's total once the ride is complete. It does not move while paused, and a skip moves it to the start of the next block. Unlike `elapsed`, it counts the blocks a skip jumps over.
+    /// The ride's place in the planned workout: the time of the blocks and parts before the part being ridden plus the time into it. An open-ended part stays at its planned end after its estimate, so advancing it never moves the graph back. It is zero before the countdown ends and after a stop, where there is no place to show, and the plan's total once the ride is complete. It does not move while paused, and a skip moves it to the start of the next block. Unlike `elapsed`, it counts the blocks a skip jumps over.
     pub fn position(&self) -> Duration {
         match self.stage() {
             Some(Stage::Riding {
@@ -727,6 +905,12 @@ impl Ride {
                 part,
                 into_part,
             }) => {
+                let current = self.plan.part(block, part);
+                let into_part = if current.open_ended {
+                    into_part.min(current.duration)
+                } else {
+                    into_part
+                };
                 let blocks: Duration = self.plan.blocks[..block]
                     .iter()
                     .map(|earlier| earlier.duration)
@@ -846,6 +1030,35 @@ impl Ride {
         }
     }
 
+    /// Advances an open-ended custom step to the next planned step. A running ride starts the next target at once; a paused ride waits until resume. Advancing the final step completes the ride. Outside an open-ended step, or outside the ride, nothing happens.
+    pub fn advance_step(&mut self) -> Vec<RideCommand> {
+        if !self.can_skip() || !self.current_step().is_some_and(|step| step.open_ended) {
+            return Vec::new();
+        }
+        let (running, block, part) = match self.phase {
+            Phase::Running(Stage::Riding { block, part, .. }) => (true, block, part),
+            Phase::Paused(Stage::Riding { block, part, .. }) => (false, block, part),
+            _ => return Vec::new(),
+        };
+        let Some((next_block, next_part)) = self.plan.next_step(block, part) else {
+            self.phase = Phase::Complete;
+            return vec![RideCommand::Stop];
+        };
+        let stage = Stage::Riding {
+            block: next_block,
+            part: next_part,
+            into_part: Duration::ZERO,
+        };
+        let command = self.enter(next_block, next_part, Duration::ZERO);
+        if running {
+            self.phase = Phase::Running(stage);
+            vec![command]
+        } else {
+            self.phase = Phase::Paused(stage);
+            Vec::new()
+        }
+    }
+
     fn stage(&self) -> Option<Stage> {
         match self.phase {
             Phase::Running(stage) | Phase::Paused(stage) => Some(stage),
@@ -892,11 +1105,12 @@ impl Ride {
     fn resolve(&self, part: &PlannedPart, into: Duration) -> Resolved {
         let (numerator, denominator) = match part.target {
             PartTarget::Hold(percent) => (u128::from(percent), 1),
+            PartTarget::Range { lower, upper } => (u128::from(lower) + u128::from(upper), 2),
             // A free ride has no target, so callers never ask for its watts; this arm only keeps the match whole.
             PartTarget::Free => (0, 1),
             PartTarget::Ramp { start, end } => {
                 let span = part.duration.as_nanos().max(1);
-                let into = into.as_nanos();
+                let into = into.as_nanos().min(span);
                 let numerator = u128::from(start) * (span - into) + u128::from(end) * into;
                 (numerator, span)
             }

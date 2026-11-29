@@ -6,11 +6,15 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
+use adw::prelude::*;
+use common::app::{choose_preferences, settings_path};
 use common::ui::{Ui, run};
-use common::widgets::find_label;
+use common::widgets::{
+    click, descendants, find_button, find_buttons_by_tooltip, find_entry_rows, find_label,
+};
 use flywheel::{MainWindow, MainWindowInit};
+use flywheel_core::{PowerZone, Settings};
 use flywheel_trainer::fake::FakeBackend;
-use gtk::prelude::*;
 use relm4::ComponentController;
 use relm4::component::Connector;
 use tempfile::TempDir;
@@ -20,13 +24,9 @@ const SHOWN_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Launches the real main window on a settings file with a valid FTP, so the first-launch prompt does not cover it. The settings file and the workouts folder live in `folder`, which the caller keeps alive while the window is in use.
 fn launch_main_window(ui: &Ui, folder: &TempDir) -> Connector<MainWindow> {
-    let settings_path = folder.path().join("flywheel").join("settings.json");
-    fs::create_dir_all(
-        settings_path
-            .parent()
-            .expect("a settings file has a folder"),
-    )
-    .expect("the settings folder can be created");
+    let settings_path = settings_path(folder);
+    fs::create_dir_all(settings_path.parent().expect("settings have a folder"))
+        .expect("the settings folder can be created");
     fs::write(&settings_path, r#"{"version": 1, "ftp": 200}"#)
         .expect("the settings file can be written");
 
@@ -38,6 +38,22 @@ fn launch_main_window(ui: &Ui, folder: &TempDir) -> Connector<MainWindow> {
         ride_clock: Arc::new(flywheel::MonotonicClock::new()),
         screen_keeper: std::rc::Rc::new(common::app::CountingKeeper::default()),
     })
+}
+
+fn preferences_dialog(
+    window: &impl gtk::prelude::IsA<gtk::Widget>,
+) -> Option<adw::PreferencesDialog> {
+    descendants(window)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::PreferencesDialog>().ok())
+        .find(|dialog| dialog.is_mapped())
+}
+
+fn saved_power_zones(path: &std::path::Path) -> Option<Vec<PowerZone>> {
+    let text = fs::read_to_string(path).ok()?;
+    Settings::from_json(&text)
+        .ok()
+        .map(|settings| settings.power_zones)
 }
 
 #[test]
@@ -76,5 +92,101 @@ fn main_window_opens_at_1000_by_700_when_nothing_is_saved() {
             (1000, 700),
             "the main window does not open at 1000 by 700"
         );
+    });
+}
+
+#[test]
+fn configured_power_zones_are_saved_from_preferences() {
+    run(|ui| {
+        let folder = TempDir::new().expect("a temporary folder");
+        let connector = launch_main_window(ui, &folder);
+        let window = connector.widget();
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()));
+        choose_preferences(window);
+
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
+        let dialog = preferences_dialog(window).expect("Preferences is open");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_button(&dialog, "Add power zone").is_some()
+        }));
+        click(&find_button(&dialog, "Add power zone").expect("the add-zone button"));
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_entry_rows(&dialog, "Name").len()
+                == 1)
+        );
+        find_entry_rows(&dialog, "Name")[0].set_text("Endurance");
+        find_entry_rows(&dialog, "Lower FTP target")[0].set_text("56");
+        find_entry_rows(&dialog, "Upper FTP target")[0].set_text("75");
+
+        let path = settings_path(&folder);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || {
+                saved_power_zones(&path)
+                    == Some(vec![
+                        PowerZone::new("Endurance", 56, 75).expect("a valid power zone"),
+                    ])
+            }),
+            "Preferences did not save the configured zone"
+        );
+
+        find_entry_rows(&dialog, "Upper FTP target")[0].set_text("0");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_label(
+                &dialog,
+                "Use whole FTP percentages from 1 to 300, with the lower target at or below the upper target.",
+            )
+            .is_some()
+        }));
+        assert_eq!(
+            saved_power_zones(&path),
+            Some(vec![
+                PowerZone::new("Endurance", 56, 75).expect("a valid power zone")
+            ]),
+            "Preferences saved an invalid power-zone range"
+        );
+        find_entry_rows(&dialog, "Upper FTP target")[0].set_text("75");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_label(
+                &dialog,
+                "Use whole FTP percentages from 1 to 300, with the lower target at or below the upper target.",
+            )
+            .is_none()
+        }));
+
+        dialog.close();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_none()));
+        choose_preferences(window);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
+        let reopened = preferences_dialog(window).expect("Preferences reopened");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_entry_rows(&reopened, "Name").len() == 1
+                && find_entry_rows(&reopened, "Lower FTP target").len() == 1
+                && find_entry_rows(&reopened, "Upper FTP target").len() == 1
+        }));
+        assert_eq!(find_entry_rows(&reopened, "Name")[0].text(), "Endurance");
+        assert_eq!(
+            find_entry_rows(&reopened, "Lower FTP target")[0].text(),
+            "56"
+        );
+        assert_eq!(
+            find_entry_rows(&reopened, "Upper FTP target")[0].text(),
+            "75"
+        );
+
+        click(
+            find_buttons_by_tooltip(&reopened, "Remove power zone")
+                .first()
+                .expect("the zone has a remove button"),
+        );
+        assert!(ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path)
+            == Some(Vec::new())));
+        reopened.close();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_none()));
+        choose_preferences(window);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
+        let reopened = preferences_dialog(window).expect("Preferences reopened after removal");
+        assert!(find_entry_rows(&reopened, "Name").is_empty());
     });
 }

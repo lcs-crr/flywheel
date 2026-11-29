@@ -1,15 +1,15 @@
 //! The MRC and ERG workout files, which hold a workout as points on a line of time and power: each data row gives a minute and the power from that minute on. MRC gives power as percent of FTP; ERG gives it in watts at the FTP in its header.
 //!
 //! The layout written is the one that the ticket records from the community documentation of these files: a `[COURSE HEADER]` block with `VERSION = 2`, `UNITS = ENGLISH`, `DESCRIPTION = <name>` and `FILE NAME = <name>.mrc` or `<name>.erg`, then the column line (`MINUTES PERCENT` for MRC; `FTP = <watts>` and `MINUTES WATTS` for ERG), then `[END COURSE HEADER]`, then `[COURSE DATA]` with one `minutes<TAB>power` row per point, then `[END COURSE DATA]`.
-//! Minutes are written with two decimals. MRC power is written as percent with two decimals, such as `50.00`; ERG power is written in whole watts.
+//! Minutes are written with two decimals. MRC power is written as percent with two decimals, such as `50.00`; ERG power is written in watts, retaining hundredths where needed.
 //! The layout was not checked against the documentation itself, which the author could not read, so files from other software may differ in details such as the header lines or the decimal places.
 
 use super::{
     ExportError, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, imported_name,
 };
 use crate::{
-    BLOCK_SECS_MAX, Block, Ftp, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, Workout, stepped_level,
-    target_watts,
+    BLOCK_SECS_MAX, Block, Ftp, PowerTarget, StepTarget, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN,
+    Workout, stepped_level,
 };
 
 /// How a point file gives power.
@@ -36,7 +36,41 @@ pub(super) fn write(
     format: Format,
     power: Power,
 ) -> Result<String, ExportError> {
+    if workout.blocks.iter().any(|block| match block {
+        Block::Ramp {
+            start_percent,
+            end_percent,
+            ..
+        }
+        | Block::Step {
+            step:
+                crate::WorkoutStep {
+                    target:
+                        StepTarget::Ramp {
+                            start_percent,
+                            end_percent,
+                        },
+                    ..
+                },
+        } => start_percent == end_percent,
+        _ => false,
+    }) {
+        return Err(ExportError::FlatRamp);
+    }
     let stretches = stretches(workout)?;
+    if stretches.windows(2).any(|pair| {
+        pair[0].start_percent == pair[0].end_percent
+            && pair[1].start_percent == pair[1].end_percent
+            && pair[0].end_percent == pair[1].start_percent
+    }) {
+        return Err(ExportError::BlockBoundary);
+    }
+    if stretches
+        .iter()
+        .any(|stretch| stretch.start_secs % 3 != 0 || stretch.end_secs % 3 != 0)
+    {
+        return Err(ExportError::DurationPrecision);
+    }
     let ftp = match power {
         Power::Percent => None,
         Power::Watts(ftp) => Some(ftp.ok_or(ExportError::FtpNeeded)?),
@@ -55,7 +89,14 @@ pub(super) fn write(
     for (secs, percent) in points(&stretches) {
         let power = match ftp {
             None => format!("{percent}.00"),
-            Some(ftp) => target_watts(ftp, percent).to_string(),
+            Some(ftp) => {
+                let hundredths = u64::from(ftp.watts()) * u64::from(percent);
+                if hundredths % 100 == 0 {
+                    (hundredths / 100).to_string()
+                } else {
+                    format!("{}.{:02}", hundredths / 100, hundredths % 100)
+                }
+            }
         };
         text.push_str(&format!("{}\t{power}\n", minutes(secs)));
     }
@@ -68,7 +109,21 @@ fn stretches(workout: &Workout) -> Result<Vec<Stretch>, ExportError> {
     let mut stretches = Vec::new();
     let mut at = 0;
     for block in &workout.blocks {
-        match *block {
+        match block.clone() {
+            Block::Step { step } => {
+                let (start, end) = match step.target {
+                    StepTarget::Power {
+                        target: PowerTarget::Percent { percent },
+                    } => (percent, percent),
+                    StepTarget::Ramp {
+                        start_percent,
+                        end_percent,
+                    } => (start_percent, end_percent),
+                    _ => unreachable!("export_workout validates the step target"),
+                };
+                push(&mut stretches, &mut at, step.duration_secs, start, end);
+            }
+            Block::Repeat { .. } => return Err(ExportError::Repeat),
             Block::Steady {
                 target_percent,
                 duration_secs,
@@ -212,9 +267,31 @@ pub(super) fn read(
         Power::Percent => None,
         Power::Watts(ftp) => Some(ftp.ok_or(ImportError::FtpNeeded)?),
     };
-    let parsed = parse(text)?;
+    let parsed = parse(text, power)?;
     if parsed.points.len() < 2 {
         return Err(ImportError::TooFewPoints);
+    }
+    if parsed.points[0].0 != Fixed(0) {
+        return Err(ImportError::Unrepresentable {
+            reason: "The first point does not start at zero.".to_owned(),
+        });
+    }
+    if parsed
+        .points
+        .iter()
+        .any(|(time, _)| time.0 * 60 % SCALE != 0)
+    {
+        return Err(ImportError::Unrepresentable {
+            reason: "A duration is not a whole number of seconds.".to_owned(),
+        });
+    }
+    if parsed.points.iter().any(|(_, value)| match ftp {
+        None => value.0 % SCALE != 0,
+        Some(ftp) => value.0 * 100 % (SCALE * u128::from(ftp.watts())) != 0,
+    }) {
+        return Err(ImportError::Unrepresentable {
+            reason: "A power target is not a whole percent of FTP.".to_owned(),
+        });
     }
     let mut notes = Vec::new();
     let file_stem = parsed.file_name.as_deref().map(file_stem);
@@ -443,7 +520,7 @@ enum Section {
 }
 
 /// Reads the lines of a file into what it holds. A `KEY = value` line is a header line, a line of two numbers is a point, and a line that starts with `;` is a comment. Blank lines and the `MINUTES PERCENT` or `MINUTES WATTS` column line are skipped. A number with a decimal comma is an error, and any other line that is not read is left out and counted.
-fn parse(text: &str) -> Result<Parsed, ImportError> {
+fn parse(text: &str, power: Power) -> Result<Parsed, ImportError> {
     let mut parsed = Parsed::default();
     let mut section = Section::Known;
     for (index, raw) in text.lines().enumerate() {
@@ -486,7 +563,8 @@ fn parse(text: &str) -> Result<Parsed, ImportError> {
                     parsed.file_name.get_or_insert_with(|| value.to_owned());
                 }
                 "FTP" => parsed.header_ftp = parsed.header_ftp.or(value.parse().ok()),
-                _ => {}
+                "VERSION" | "UNITS" | "COMMENT" => {}
+                _ => parsed.lines_dropped += 1,
             }
             continue;
         }
@@ -494,6 +572,15 @@ fn parse(text: &str) -> Result<Parsed, ImportError> {
             .split(['\t', ' '])
             .filter(|token| !token.is_empty())
             .collect();
+        if let [minutes, unit] = tokens.as_slice()
+            && minutes.eq_ignore_ascii_case("MINUTES")
+            && ((unit.eq_ignore_ascii_case("WATTS") && matches!(power, Power::Percent))
+                || (unit.eq_ignore_ascii_case("PERCENT") && matches!(power, Power::Watts(_))))
+        {
+            return Err(ImportError::Unrepresentable {
+                reason: "The power unit does not match the selected file format.".to_owned(),
+            });
+        }
         if let [minutes, power] = tokens.as_slice() {
             if let (Some(minutes), Some(power)) = (Fixed::parse(minutes), Fixed::parse(power)) {
                 parsed.points.push((minutes, power));

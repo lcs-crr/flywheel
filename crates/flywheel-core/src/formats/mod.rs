@@ -8,7 +8,9 @@ use std::fmt;
 
 use thiserror::Error;
 
-use crate::{Ftp, LimitError, NAME_CHARS_MAX, Workout};
+use crate::{
+    Block, CUSTOM_STEP_SECS_MIN, Ftp, LimitError, NAME_CHARS_MAX, PowerTarget, StepTarget, Workout,
+};
 
 /// The most bytes a workout file may have. A larger file is refused before its text is read.
 pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
@@ -35,9 +37,9 @@ pub enum ImportNote {
     DurationClamped(usize),
     /// Repetition counts outside 1 to 99, or too long to fit in six hours, were shortened.
     RepetitionsClamped(usize),
-    /// Cadence settings, which Flywheel does not use, were left out.
+    /// Cadence settings the reader could not represent were left out.
     CadenceDropped(usize),
-    /// Text events, which Flywheel does not show, were left out.
+    /// Text events the reader could not represent were left out.
     TextDropped(usize),
     /// Elements that Flywheel cannot read, or that lack a value it needs, were left out.
     ElementsDropped(usize),
@@ -154,6 +156,8 @@ pub fn unique_name<'a>(name: &str, taken: impl IntoIterator<Item = &'a str>) -> 
 /// Why a file could not be read as a workout. Each message is the line the summary shows for the file.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ImportError {
+    #[error("The file cannot be imported without changing the workout: {reason}")]
+    Unrepresentable { reason: String },
     #[error("The file is larger than 2 MiB.")]
     TooLarge,
     #[error("The file is not well-formed XML.")]
@@ -185,11 +189,59 @@ pub fn import_workout(
     fallback_name: &str,
     ftp: Option<Ftp>,
 ) -> Result<ImportedWorkout, ImportError> {
-    match format {
+    let imported = match format {
         Format::Zwo => zwo::read(text, fallback_name),
         Format::Mrc => points::read(text, fallback_name, points::Power::Percent),
         Format::Erg => points::read(text, fallback_name, points::Power::Watts(ftp)),
+    }?;
+    if let Some(note) = imported.notes.iter().find(|note| {
+        matches!(
+            note,
+            ImportNote::PowerClamped(_)
+                | ImportNote::DurationClamped(_)
+                | ImportNote::RepetitionsClamped(_)
+                | ImportNote::CadenceDropped(_)
+                | ImportNote::TextDropped(_)
+                | ImportNote::ElementsDropped(_)
+                | ImportNote::TooLongDropped(_)
+                | ImportNote::SectionsDropped(_)
+                | ImportNote::LinesDropped(_)
+                | ImportNote::PointsDropped(_)
+                | ImportNote::ShortSegmentsDropped(_)
+        )
+    }) {
+        return Err(ImportError::Unrepresentable {
+            reason: note.to_string(),
+        });
     }
+    let too_short = imported.workout.blocks.iter().any(|block| match block {
+        Block::Steady { duration_secs, .. }
+        | Block::Ramp { duration_secs, .. }
+        | Block::FreeRide { duration_secs } => *duration_secs < CUSTOM_STEP_SECS_MIN,
+        Block::Intervals {
+            work_secs,
+            rest_secs,
+            ..
+        } => {
+            *work_secs < CUSTOM_STEP_SECS_MIN
+                || (*rest_secs > 0 && *rest_secs < CUSTOM_STEP_SECS_MIN)
+        }
+        Block::SteppedRamp { step_secs, .. } => *step_secs < CUSTOM_STEP_SECS_MIN,
+        Block::Pattern { parts, .. } => parts
+            .as_slice()
+            .iter()
+            .any(|part| part.duration_secs < CUSTOM_STEP_SECS_MIN),
+        Block::Step { step } => step.duration_secs < CUSTOM_STEP_SECS_MIN,
+        Block::Repeat { steps, .. } => steps
+            .iter()
+            .any(|step| step.duration_secs < CUSTOM_STEP_SECS_MIN),
+    });
+    if too_short {
+        return Err(ImportError::Unrepresentable {
+            reason: "A custom step lasts less than five seconds.".to_owned(),
+        });
+    }
+    Ok(imported)
 }
 
 /// The name of an imported workout: the name the file gives, trimmed and cut to 100 characters, or the fallback when the file gives none. Each change adds its note.
@@ -217,6 +269,28 @@ fn imported_name(given: &str, fallback: &str, notes: &mut Vec<ImportNote>) -> St
 /// Why a workout cannot be written in a format. Each message is the line the app shows the rider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum ExportError {
+    #[error("This format cannot preserve the stepped ramp's settings.")]
+    SteppedRamp,
+    #[error("This format cannot preserve the block's purpose.")]
+    Purpose,
+    #[error("This format cannot preserve the repeat block's settings.")]
+    Repeat,
+    #[error("This format cannot preserve the step's name or notes.")]
+    StepDetails,
+    #[error("This format cannot preserve the workout description.")]
+    WorkoutDescription,
+    #[error("This format cannot preserve an open-ended step.")]
+    OpenEnded,
+    #[error("This format cannot preserve a power range or zone.")]
+    PowerRange,
+    #[error("This format cannot preserve a cadence target.")]
+    Cadence,
+    #[error("This format cannot preserve a duration with its minute precision.")]
+    DurationPrecision,
+    #[error("This format cannot preserve the boundary between equal-power blocks.")]
+    BlockBoundary,
+    #[error("This format cannot preserve a flat ramp's settings.")]
+    FlatRamp,
     #[error(
         "This workout has a free-ride block, which MRC and ERG files cannot hold. Use ZWO to export it."
     )]
@@ -269,6 +343,99 @@ pub fn export_workout(
     workout: &Workout,
     ftp: Option<Ftp>,
 ) -> Result<String, ExportError> {
+    if format != Format::Zwo && !workout.description.is_empty() {
+        return Err(ExportError::WorkoutDescription);
+    }
+    if workout
+        .blocks
+        .iter()
+        .any(|block| matches!(block, Block::SteppedRamp { .. }))
+    {
+        return Err(ExportError::SteppedRamp);
+    }
+    if workout.blocks.iter().any(|block| {
+        block.purpose().is_some()
+            && !(format == Format::Zwo
+                && matches!(
+                    block,
+                    Block::Ramp {
+                        purpose: Some(crate::Purpose::WarmUp | crate::Purpose::CoolDown),
+                        ..
+                    }
+                ))
+    }) {
+        return Err(ExportError::Purpose);
+    }
+    if workout.blocks.iter().any(|block| {
+        matches!(block, Block::Pattern { .. })
+            || (format != Format::Zwo && matches!(block, Block::Intervals { .. }))
+    }) {
+        return Err(ExportError::Repeat);
+    }
+    for block in &workout.blocks {
+        if let Block::Repeat { steps, .. } = block {
+            if format != Format::Zwo || steps.len() != 2 {
+                return Err(ExportError::Repeat);
+            }
+            for (index, step) in steps.iter().enumerate() {
+                if step.open_ended {
+                    return Err(ExportError::OpenEnded);
+                }
+                let implied_name = if index == 0 { "Work" } else { "Recovery" };
+                if step.name != implied_name || !step.notes.is_empty() {
+                    return Err(ExportError::StepDetails);
+                }
+                if step.cadence_target.is_some() {
+                    return Err(ExportError::Cadence);
+                }
+                match step.target {
+                    StepTarget::Power {
+                        target: PowerTarget::Percent { .. },
+                    } => {}
+                    StepTarget::Power { .. } => return Err(ExportError::PowerRange),
+                    _ => return Err(ExportError::Repeat),
+                }
+            }
+        }
+        if let Block::Step { step } = block {
+            if step.open_ended {
+                return Err(ExportError::OpenEnded);
+            }
+            if format != Format::Zwo && matches!(step.target, StepTarget::FreeRide) {
+                return Err(ExportError::FreeRideBlock);
+            }
+            let named_ramp = matches!(step.target, StepTarget::Ramp { .. })
+                && (step.name == "Ramp"
+                    || (format == Format::Zwo
+                        && matches!(step.name.as_str(), "Warm-up" | "Cool-down")));
+            let named_steady =
+                matches!(step.target, StepTarget::Power { .. }) && step.name == "Step";
+            let named_free_ride = format == Format::Zwo
+                && matches!(step.target, StepTarget::FreeRide)
+                && step.name == "Free ride";
+            if format == Format::Zwo
+                && matches!(step.target, StepTarget::FreeRide)
+                && !named_free_ride
+            {
+                return Err(ExportError::StepDetails);
+            }
+            if !named_steady && !named_ramp && !named_free_ride || !step.notes.is_empty() {
+                return Err(ExportError::StepDetails);
+            }
+            if step.cadence_target.is_some() && format != Format::Zwo {
+                return Err(ExportError::Cadence);
+            }
+            match &step.target {
+                StepTarget::Power {
+                    target: PowerTarget::Range { .. } | PowerTarget::Zone { .. },
+                } => {
+                    return Err(ExportError::PowerRange);
+                }
+                StepTarget::SteppedRamp { .. } => return Err(ExportError::SteppedRamp),
+                _ => {}
+            }
+        }
+    }
     match format {
         Format::Zwo => Ok(zwo::write(workout)),
         Format::Mrc => points::write(workout, Format::Mrc, points::Power::Percent),

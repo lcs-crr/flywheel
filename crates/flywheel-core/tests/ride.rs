@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use flywheel_core::{
-    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, PatternPart, Purpose, Ride,
-    RideCommand, RideState, Workout, plan, profile,
+    Block, Ftp, IntensityChange, IntervalPart, PartLabel, PartTarget, PatternPart, PowerTarget,
+    Purpose, Ride, RideCommand, RideState, StepTarget, Workout, WorkoutStep, plan, profile,
 };
 
 use RideCommand::{Pause, Resume, SetSimulationGrade, SetTargetWatts, Start, Stop};
@@ -98,14 +98,18 @@ fn ride_of(blocks: &[Block]) -> Ride {
 
 /// A ride that has not started yet, for the given blocks at the given FTP.
 fn ride_at_ftp(ftp: i64, blocks: &[Block]) -> Ride {
-    let mut workout = Workout::new("Test workout").expect("a valid name");
-    for &block in blocks {
-        workout.add_block(block).expect("room for the block");
-    }
     Ride::new(
-        plan(&workout).expect("a rideable workout"),
+        plan(&workout_of(blocks)).expect("a rideable workout"),
         Ftp::new(ftp).expect("a valid FTP"),
     )
+}
+
+fn workout_of(blocks: &[Block]) -> Workout {
+    let mut workout = Workout::new("Test workout").expect("a valid name");
+    for block in blocks.iter().cloned() {
+        workout.add_block(block).expect("room for the block");
+    }
+    workout
 }
 
 #[test]
@@ -139,6 +143,400 @@ fn two_blocks_change_the_target_in_order_and_stop_the_trainer_at_the_end() {
     assert_eq!(ride.advance(s(59)), vec![]);
     assert_eq!(ride.advance(s(1)), vec![Stop]);
     assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn an_open_ended_step_keeps_riding_past_its_planned_duration_until_advanced() {
+    let open = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open step",
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent: 75 },
+            },
+            10,
+        )
+        .expect("a valid step")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 100 },
+        },
+        20,
+    )
+    .expect("a valid step");
+    let mut workout = Workout::new("Open step").expect("a valid name");
+    workout
+        .add_block(Block::step(open).expect("a valid step block"))
+        .expect("room for the step");
+    workout
+        .add_block(Block::step(next).expect("a valid step block"))
+        .expect("room for the next step");
+    let plan = plan(&workout).expect("a rideable workout");
+
+    assert_eq!(workout.total_secs(), 30);
+    assert_eq!(plan.total(), s(30));
+
+    let mut ride = Ride::new(plan, ftp200());
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(ride.advance(s(10)), vec![]);
+    assert_eq!(ride.state(), RideState::Riding);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Open step")
+    );
+
+    assert_eq!(ride.advance(s(5)), vec![]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Open step"),
+        "the open-ended step ended after its planned duration"
+    );
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(200)]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Next step")
+    );
+}
+
+#[test]
+fn an_open_ended_step_keeps_the_workout_position_at_its_estimate_until_advanced() {
+    let open = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open step",
+            StepTarget::Power {
+                target: PowerTarget::percent(75).expect("a valid target"),
+            },
+            10,
+        )
+        .expect("a valid step")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::percent(50).expect("a valid target"),
+        },
+        20,
+    )
+    .expect("a valid step");
+    let mut workout = Workout::new("Open timeline").expect("a valid name");
+    workout
+        .add_block(Block::step(open).expect("a valid step block"))
+        .expect("room for the step");
+    workout
+        .add_block(Block::step(next).expect("a valid step block"))
+        .expect("room for the next step");
+    let mut ride = Ride::new(plan(&workout).expect("a rideable workout"), ftp200());
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(ride.advance(s(15)), vec![]);
+    assert_eq!(ride.position(), s(10));
+
+    assert_eq!(ride.nudge_up(), vec![SetTargetWatts(158)]);
+    assert_eq!(ride.position(), s(10));
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(105)]);
+    assert_eq!(ride.position(), s(10));
+    assert_eq!(ride.nudge_down(), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.position(), s(10));
+    assert_eq!(
+        ride.intensity_history(),
+        &[
+            IntensityChange {
+                position: s(0),
+                percent: 100,
+            },
+            IntensityChange {
+                position: s(10),
+                percent: 100,
+            },
+        ],
+        "intensity history stayed ordered while nudging across the advance"
+    );
+}
+
+#[test]
+fn advancing_an_open_ended_repeat_step_starts_the_next_step_in_that_repeat() {
+    let open = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open work",
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent: 75 },
+            },
+            10,
+        )
+        .expect("a valid step")
+    };
+    let next = WorkoutStep::new(
+        "Recovery",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 50 },
+        },
+        5,
+    )
+    .expect("a valid step");
+    let blocks = [Block::repeat(2, &[open, next]).expect("a valid repeat")];
+    let mut ride = ride_at_ftp(200, &blocks);
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(ride.advance(s(12)), vec![]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Open work")
+    );
+
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(100)]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Recovery"),
+        "advancing skipped the rest of the current repeat"
+    );
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Open work"),
+        "the next repeat did not start after the recovery step"
+    );
+}
+
+#[test]
+fn advancing_a_stepped_ramp_in_a_repeat_skips_its_remaining_ramp_stages() {
+    let ramp = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open ramp",
+            StepTarget::SteppedRamp {
+                start_percent: 50,
+                end_percent: 100,
+                steps: 2,
+            },
+            10,
+        )
+        .expect("a valid stepped ramp")
+    };
+    let next = WorkoutStep::new(
+        "Recovery",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 50 },
+        },
+        5,
+    )
+    .expect("a valid step");
+    let blocks = [Block::repeat(2, &[ramp, next]).expect("a valid repeat")];
+    let mut ride = ride_at_ftp(200, &blocks);
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.advance(s(2)), vec![]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Open ramp")
+    );
+
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(100)]);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Recovery"),
+        "advancing entered the next ramp stage instead of the next logical step"
+    );
+}
+
+#[test]
+fn advancing_an_open_ended_step_while_paused_waits_for_resume_to_set_the_next_target() {
+    let open = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open step",
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent: 75 },
+            },
+            10,
+        )
+        .expect("a valid step")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 100 },
+        },
+        20,
+    )
+    .expect("a valid step");
+    let blocks = [
+        Block::step(open).expect("a valid step block"),
+        Block::step(next).expect("a valid step block"),
+    ];
+    let mut ride = ride_at_ftp(200, &blocks);
+    ride.start();
+    ride.advance(s(5));
+    ride.advance(s(12));
+    assert_eq!(ride.pause(), vec![Pause]);
+
+    assert_eq!(ride.advance_step(), vec![]);
+    assert_eq!(ride.state(), RideState::Paused);
+    assert_eq!(
+        ride.current_step().map(|step| step.name.as_str()),
+        Some("Next step")
+    );
+    assert_eq!(ride.resume(), vec![Resume, SetTargetWatts(200)]);
+}
+
+#[test]
+fn advancing_the_last_open_ended_step_completes_the_ride() {
+    let open = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Final step",
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent: 75 },
+            },
+            10,
+        )
+        .expect("a valid step")
+    };
+    let blocks = [Block::step(open).expect("a valid step block")];
+    let mut ride = ride_at_ftp(200, &blocks);
+    ride.start();
+    ride.advance(s(5));
+    ride.advance(s(12));
+
+    assert_eq!(ride.advance_step(), vec![Stop]);
+    assert_eq!(ride.state(), RideState::Complete);
+}
+
+#[test]
+fn an_open_ended_free_ride_keeps_simulation_mode_until_advanced() {
+    let free = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new("Free ride", StepTarget::FreeRide, 10).expect("a valid free-ride step")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 100 },
+        },
+        10,
+    )
+    .expect("a valid step");
+    let blocks = [
+        Block::step(free).expect("a valid step block"),
+        Block::step(next).expect("a valid step block"),
+    ];
+    assert!(
+        plan(&workout_of(&blocks))
+            .expect("a rideable workout")
+            .needs_simulation()
+    );
+    let mut ride = ride_at_ftp(200, &blocks);
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetSimulationGrade(0)]);
+    assert_eq!(ride.advance(s(12)), vec![]);
+    assert_eq!(ride.state(), RideState::Riding);
+    assert_eq!(ride.grade_percent(), Some(0));
+    assert!(!ride.can_nudge_up());
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(200)]);
+    assert_eq!(ride.grade_percent(), None);
+}
+
+#[test]
+fn an_open_ended_stepped_ramp_holds_its_final_target_until_advanced() {
+    let ramp = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Ramp up",
+            StepTarget::SteppedRamp {
+                start_percent: 50,
+                end_percent: 100,
+                steps: 2,
+            },
+            10,
+        )
+        .expect("a valid stepped ramp")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 75 },
+        },
+        10,
+    )
+    .expect("a valid step");
+    let blocks = [
+        Block::step(ramp).expect("a valid step block"),
+        Block::step(next).expect("a valid step block"),
+    ];
+    let mut ride = ride_at_ftp(200, &blocks);
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(200)]);
+    assert_eq!(ride.advance(s(7)), vec![]);
+    assert_eq!(ride.state(), RideState::Riding);
+    assert_eq!(ride.target_watts(), Some(200));
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(150)]);
+}
+
+#[test]
+fn an_open_ended_continuous_ramp_holds_its_endpoint_after_its_estimate() {
+    let ramp = WorkoutStep {
+        open_ended: true,
+        ..WorkoutStep::new(
+            "Open ramp",
+            StepTarget::Ramp {
+                start_percent: 50,
+                end_percent: 100,
+            },
+            10,
+        )
+        .expect("a valid ramp step")
+    };
+    let next = WorkoutStep::new(
+        "Next step",
+        StepTarget::Power {
+            target: PowerTarget::Percent { percent: 75 },
+        },
+        10,
+    )
+    .expect("a valid step");
+    let blocks = [
+        Block::step(ramp).expect("a valid step block"),
+        Block::step(next).expect("a valid step block"),
+    ];
+    let mut ride = ride_at_ftp(200, &blocks);
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(100)]);
+    let endpoint = ride.advance(s(10));
+    assert_eq!(endpoint.last(), Some(&SetTargetWatts(200)));
+    assert_eq!(ride.target_watts(), Some(200));
+    assert_eq!(ride.state(), RideState::Riding);
+
+    assert_eq!(ride.advance(s(3)), vec![]);
+    assert_eq!(ride.target_watts(), Some(200));
+    assert_eq!(ride.advance_step(), vec![SetTargetWatts(150)]);
+}
+
+#[test]
+fn a_power_range_uses_its_fractional_midpoint_for_erg_watts() {
+    let step = WorkoutStep::new(
+        "Narrow range",
+        StepTarget::Power {
+            target: PowerTarget::range(100, 101).expect("a valid range"),
+        },
+        10,
+    )
+    .expect("a valid step");
+    let blocks = [Block::step(step).expect("a valid step block")];
+    let mut ride = ride_at_ftp(200, &blocks);
+
+    ride.start();
+    assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(201)]);
+    assert_eq!(ride.target_watts(), Some(201));
 }
 
 #[test]

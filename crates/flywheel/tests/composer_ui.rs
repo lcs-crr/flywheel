@@ -16,7 +16,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_combo_rows,
     find_entry_rows, find_label,
 };
-use flywheel_core::{Block, PatternPart, Purpose};
+use flywheel_core::{Block, PowerTarget, Purpose, StepTarget, WorkoutStep};
 use relm4::ComponentController;
 use tempfile::TempDir;
 
@@ -37,13 +37,9 @@ const SIX_HOURS_MESSAGE: &str = "A workout can last at most 6 hours.";
 /// The message of a repetitions value that is not a whole number from 1 to 99.
 const REPETITIONS_MESSAGE: &str = "Repetitions must be a whole number from 1 to 99.";
 /// The message of a work target that is not a whole percent from 1 to 300.
-const WORK_TARGET_MESSAGE: &str = "Work target must be a whole percent from 1 to 300.";
 /// The message of a rest target that is not a whole percent from 1 to 300.
-const REST_TARGET_MESSAGE: &str = "Rest target must be a whole percent from 1 to 300.";
 /// The message of a work duration that is not mm:ss from 0:01 to 360:00.
-const WORK_DURATION_MESSAGE: &str = "Work duration must be mm:ss, from 0:01 to 360:00.";
 /// The message of a rest duration that is not mm:ss from 0:00 to 360:00.
-const REST_DURATION_MESSAGE: &str = "Rest duration must be mm:ss, from 0:00 to 360:00.";
 /// The message of an intervals block longer than six hours.
 const BLOCK_TOO_LONG_MESSAGE: &str = "A block can last at most 6 hours.";
 /// The message of a steps value that is not a whole number from 2 to 99.
@@ -99,10 +95,6 @@ fn first_row(rows: Vec<adw::EntryRow>, title: &str) -> adw::EntryRow {
         .unwrap_or_else(|| panic!("the composer shows no {title} row"))
 }
 
-fn steady(percent: u32, secs: u32) -> Block {
-    Block::steady(percent, secs).expect("a valid steady block")
-}
-
 fn cool_down(percent: u32, secs: u32) -> Block {
     Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
 }
@@ -123,66 +115,106 @@ fn ramp(start: u32, end: u32, secs: u32) -> Block {
     Block::ramp(start, end, secs).expect("a valid ramp block")
 }
 
-fn intervals(
-    repetitions: u32,
-    work_percent: u32,
-    work_secs: u32,
-    rest_percent: u32,
-    rest_secs: u32,
-) -> Block {
-    Block::intervals(
-        repetitions,
-        work_percent,
-        work_secs,
-        rest_percent,
-        rest_secs,
-    )
-    .expect("a valid intervals block")
-}
-
-/// A pattern block whose parts are given as (target percent, duration in seconds), in order.
-fn pattern(repetitions: u32, parts: &[(u32, u32)]) -> Block {
-    let parts: Vec<PatternPart> = parts
+fn repeat(repetitions: u32, steps: &[(u32, u32)]) -> Block {
+    let steps: Vec<WorkoutStep> = steps
         .iter()
-        .map(|&(target_percent, duration_secs)| PatternPart {
-            target_percent,
-            duration_secs,
+        .enumerate()
+        .map(|(index, &(percent, secs))| {
+            let target = PowerTarget::percent(percent).expect("a valid target percent");
+            WorkoutStep::new(
+                format!("Step {}", index + 1),
+                StepTarget::Power { target },
+                secs,
+            )
+            .expect("a valid step")
         })
         .collect();
-    Block::pattern(repetitions, &parts).expect("a valid pattern block")
+    Block::repeat(repetitions, &steps).expect("a valid repeat block")
 }
 
-fn part_target_rows(window: &adw::ApplicationWindow, number: usize) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, &format!("Part {number} target"))
+/// The saved repeat block as its repetitions and each step's percentage target and duration, leaving out step names.
+fn saved_repeat_steps(dir: &Path) -> Option<(u32, Vec<(u32, u32)>)> {
+    let blocks = saved_block_list(dir)?;
+    let [Block::Repeat { repetitions, steps }] = blocks.as_slice() else {
+        return None;
+    };
+    let steps = steps
+        .iter()
+        .map(|step| match step.target {
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent },
+            } => (percent, step.duration_secs),
+            _ => panic!("the repeat block has a step without a single percentage target"),
+        })
+        .collect();
+    Some((*repetitions, steps))
 }
 
-fn part_duration_rows(window: &adw::ApplicationWindow, number: usize) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, &format!("Part {number} duration"))
-}
-
-/// Whether part `number`, counted from 1, shows the target `percent`, its `watts` beside the target, and the duration `duration`.
-fn part_shows(
+/// Waits until the saved file holds one repeat block with these repetitions and steps, and the composer shows one target row per step.
+fn wait_for_repeat_steps(
+    ui: &Ui,
     window: &adw::ApplicationWindow,
-    number: usize,
+    dir: &Path,
+    repetitions: u32,
+    steps: &[(u32, u32)],
+) {
+    let expected = (repetitions, steps.to_vec());
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || saved_repeat_steps(dir)
+            == Some(expected.clone())
+            && target_rows(window).len() == steps.len()),
+        "the saved blocks are {:?}, not one repeat of {repetitions} repetitions with steps {steps:?}",
+        saved_block_list(dir)
+    );
+}
+
+/// The row at `index`, counted from 0, of the rows titled `title`.
+fn nth_row(rows: Vec<adw::EntryRow>, index: usize, title: &str) -> adw::EntryRow {
+    rows.into_iter()
+        .nth(index)
+        .unwrap_or_else(|| panic!("the {title} row {} is missing", index + 1))
+}
+
+/// Whether step `index`, counted from 0, shows the target `percent`, its `watts` beside the target, and the duration `duration`.
+fn step_shows(
+    window: &adw::ApplicationWindow,
+    index: usize,
     percent: &str,
     watts: &str,
     duration: &str,
 ) -> bool {
-    let target = part_target_rows(window, number).into_iter().next();
-    let length = part_duration_rows(window, number).into_iter().next();
+    let target = target_rows(window).into_iter().nth(index);
+    let length = duration_rows(window).into_iter().nth(index);
     target.is_some_and(|row| row.text().as_str() == percent && find_label(&row, watts).is_some())
         && length.is_some_and(|row| row.text().as_str() == duration)
 }
 
-/// The Remove part buttons of every part shown in the window.
-fn remove_part_buttons(window: &adw::ApplicationWindow) -> Vec<gtk::Button> {
+/// The Remove step buttons of every step shown in the window.
+fn remove_step_buttons(window: &adw::ApplicationWindow) -> Vec<gtk::Button> {
     (1..=8)
-        .flat_map(|number| find_buttons_by_tooltip(window, &format!("Remove part {number}")))
+        .flat_map(|number| find_buttons_by_tooltip(window, &format!("Remove step {number}")))
         .collect()
 }
 
 fn free_ride(secs: u32) -> Block {
     Block::free_ride(secs).expect("a valid free-ride block")
+}
+
+/// A free-ride block as the composer keeps it: a saved free-ride block opens as a named step with no power target.
+fn free_ride_step(secs: u32) -> Block {
+    let step =
+        WorkoutStep::new("Free ride", StepTarget::FreeRide, secs).expect("a valid free-ride step");
+    Block::step(step).expect("a valid step block")
+}
+
+/// Taps the library row titled `name`, which opens that workout's composer.
+fn open_saved_workout(ui: &Ui, window: &adw::ApplicationWindow, name: &str) {
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, name).is_some()),
+        "the library does not list {name}"
+    );
+    let row = find_action_row(window, name).expect("the row is listed");
+    adw::prelude::ActionRowExt::activate(&row);
 }
 
 fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
@@ -241,22 +273,6 @@ fn shown_label_count(window: &adw::ApplicationWindow, text: &str) -> usize {
 
 fn repetitions_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
     find_entry_rows(window, "Repetitions")
-}
-
-fn work_target_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, "Work target")
-}
-
-fn work_duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, "Work duration")
-}
-
-fn rest_target_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, "Rest target")
-}
-
-fn rest_duration_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
-    find_entry_rows(window, "Rest duration")
 }
 
 /// The name of the only saved workout, or None while no workout is saved.
@@ -423,20 +439,20 @@ fn adding_editing_moving_duplicating_and_deleting_blocks_each_changes_the_file()
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_blocks(ui, window, &workouts, &[(100, 300)]);
+        wait_for_blocks(ui, window, &workouts, &[(75, 300)]);
 
         target_rows(window)[0].set_text("90");
         duration_rows(window)[0].set_text("10:30");
         wait_for_blocks(ui, window, &workouts, &[(90, 630)]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_blocks(ui, window, &workouts, &[(90, 630), (100, 300)]);
+        wait_for_blocks(ui, window, &workouts, &[(90, 630), (75, 300)]);
 
         target_rows(window)[1].set_text("70");
         wait_for_blocks(ui, window, &workouts, &[(90, 630), (70, 300)]);
@@ -529,13 +545,13 @@ fn the_target_watts_follow_the_target_and_a_changed_ftp() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_blocks(ui, window, &workouts, &[(100, 300)]);
+        wait_for_blocks(ui, window, &workouts, &[(75, 300)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "200 W").is_some()),
-            "100 percent of the FTP 200 is not shown as 200 W"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "150 W").is_some()),
+            "75 percent of the FTP 200 is not shown as 150 W"
         );
 
         target_rows(window)[0].set_text("90");
@@ -586,10 +602,10 @@ fn each_limit_shows_its_message_and_writes_nothing() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_blocks(ui, window, &workouts, &[(100, 300)]);
+        wait_for_blocks(ui, window, &workouts, &[(75, 300)]);
         let file = only_workout_file(&workouts);
 
         let target = target_rows(window)[0].clone();
@@ -642,8 +658,8 @@ fn each_limit_shows_its_message_and_writes_nothing() {
         wait_for_blocks(ui, window, &workouts, &[(100, 21600)]);
         let before = fs::read(&file).expect("the workout file is readable");
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         ui.pump_for(SETTLE);
         assert!(
@@ -704,33 +720,30 @@ fn adding_a_ramp_block_shows_its_start_and_end_targets_in_watts() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || start_rows(window)
                 .first()
-                .is_some_and(|row| row.text().as_str() == "50")
+                .is_some_and(|row| row.text().as_str() == "60")
                 && end_rows(window)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "100")
+                    .is_some_and(|row| row.text().as_str() == "90")
                 && duration_rows(window)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "10:00")),
-            "a new ramp block is not 50 to 100 percent over 10:00"
+                    .is_some_and(|row| row.text().as_str() == "04:00")),
+            "a new ramp block is not 60 to 90 percent over 04:00"
         );
 
         let start = first_row(start_rows(window), "Start target");
         let end = first_row(end_rows(window), "End target");
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&start, "100 W").is_some()),
-            "50 percent of the FTP 200 is not shown as 100 W beside the start"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&start, "120 W").is_some()),
+            "60 percent of the FTP 200 is not shown as 120 W beside the start"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&end, "200 W").is_some()),
-            "100 percent of the FTP 200 is not shown as 200 W beside the end"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(&end, "180 W").is_some()),
+            "90 percent of the FTP 200 is not shown as 180 W beside the end"
         );
         assert!(
             find_label(window, "Ramp").is_some(),
@@ -750,14 +763,11 @@ fn editing_the_start_and_end_of_a_ramp_changes_its_watts_and_its_file() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
 
         first_row(start_rows(window), "Start target").set_text("80");
-        wait_for_block_list(ui, window, &workouts, &[ramp(80, 100, 600)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(80, 90, 240)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 &first_row(start_rows(window), "Start target"),
@@ -768,7 +778,7 @@ fn editing_the_start_and_end_of_a_ramp_changes_its_watts_and_its_file() {
         );
 
         first_row(end_rows(window), "End target").set_text("120");
-        wait_for_block_list(ui, window, &workouts, &[ramp(80, 120, 600)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(80, 120, 240)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 &first_row(end_rows(window), "End target"),
@@ -795,24 +805,21 @@ fn each_end_of_a_ramp_shows_its_own_limit_message_and_writes_nothing() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         let file = only_workout_file(&workouts);
 
         let start = first_row(start_rows(window), "Start target");
         refused(ui, window, &start, &file, "0", "80", START_MESSAGE);
         refused(ui, window, &start, &file, "301", "80", START_MESSAGE);
         refused(ui, window, &start, &file, "abc", "80", START_MESSAGE);
-        wait_for_block_list(ui, window, &workouts, &[ramp(80, 100, 600)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(80, 90, 240)]);
 
         let end = first_row(end_rows(window), "End target");
         refused(ui, window, &end, &file, "0", "120", END_MESSAGE);
         refused(ui, window, &end, &file, "301", "120", END_MESSAGE);
         refused(ui, window, &end, &file, "abc", "120", END_MESSAGE);
-        wait_for_block_list(ui, window, &workouts, &[ramp(80, 120, 600)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(80, 120, 240)]);
         assert!(
             find_label(window, START_MESSAGE).is_none(),
             "the end's refusals left the start message showing"
@@ -831,19 +838,16 @@ fn editing_the_duration_of_a_ramp_changes_the_total_time() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 4:00")
                 .is_some()),
-            "the composer does not show the ramp's 10:00 as the total time"
+            "the composer does not show the ramp's 4:00 as the total time"
         );
 
         first_row(duration_rows(window), "Duration").set_text("05:00");
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 300)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 300)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 5:00")
                 .is_some()),
@@ -851,14 +855,14 @@ fn editing_the_duration_of_a_ramp_changes_the_total_time() {
         );
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[ramp(50, 100, 300), steady(100, 300)],
+            &[ramp(60, 90, 300), labelled(Purpose::Active, 75, 300)],
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
@@ -880,40 +884,45 @@ fn a_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
         target_rows(window)[0].set_text("90");
-        wait_for_block_list(ui, window, &workouts, &[steady(90, 300)]);
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 90, 300)]);
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 90, 300), ramp(60, 90, 240)],
+        );
 
         click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(90, 300), ramp(50, 100, 600)],
-        );
-
-        click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
-        );
-        wait_for_block_list(
-            ui,
-            window,
-            &workouts,
-            &[steady(90, 300), ramp(50, 100, 600), steady(100, 300)],
+            &[
+                labelled(Purpose::Active, 90, 300),
+                ramp(60, 90, 240),
+                labelled(Purpose::Active, 75, 300),
+            ],
         );
         target_rows(window)[1].set_text("70");
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(90, 300), ramp(50, 100, 600), steady(70, 300)],
+            &[
+                labelled(Purpose::Active, 90, 300),
+                ramp(60, 90, 240),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
 
         click(&find_buttons_by_tooltip(window, "Move block up")[1]);
@@ -921,7 +930,11 @@ fn a_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
             ui,
             window,
             &workouts,
-            &[ramp(50, 100, 600), steady(90, 300), steady(70, 300)],
+            &[
+                ramp(60, 90, 240),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
         assert_eq!(
             start_rows(window).len(),
@@ -935,10 +948,10 @@ fn a_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
             window,
             &workouts,
             &[
-                ramp(50, 100, 600),
-                ramp(50, 100, 600),
-                steady(90, 300),
-                steady(70, 300),
+                ramp(60, 90, 240),
+                ramp(60, 90, 240),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
             ],
         );
         assert_eq!(start_rows(window).len(), 2, "the ramp was not duplicated");
@@ -948,7 +961,11 @@ fn a_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
             ui,
             window,
             &workouts,
-            &[ramp(50, 100, 600), steady(90, 300), steady(70, 300)],
+            &[
+                ramp(60, 90, 240),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
         assert_eq!(start_rows(window).len(), 1, "the ramp was not deleted");
     });
@@ -965,18 +982,15 @@ fn the_watts_of_both_ends_of_a_ramp_follow_a_changed_ftp() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 &first_row(end_rows(window), "End target"),
-                "200 W"
+                "180 W"
             )
             .is_some()),
-            "the end is not shown as 200 W before the FTP changes"
+            "the end is not shown as 180 W before the FTP changes"
         );
 
         choose_preferences(window);
@@ -991,22 +1005,22 @@ fn the_watts_of_both_ends_of_a_ramp_follow_a_changed_ftp() {
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 &first_row(start_rows(window), "Start target"),
-                "125 W"
+                "150 W"
             )
             .is_some()),
-            "50 percent of the changed FTP 250 is not shown as 125 W beside the start"
+            "60 percent of the changed FTP 250 is not shown as 150 W beside the start"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 &first_row(end_rows(window), "End target"),
-                "250 W"
+                "225 W"
             )
             .is_some()),
-            "100 percent of the changed FTP 250 is not shown as 250 W beside the end"
+            "90 percent of the changed FTP 250 is not shown as 225 W beside the end"
         );
         assert_eq!(
             saved_block_list(&workouts),
-            Some(vec![ramp(50, 100, 600)]),
+            Some(vec![ramp(60, 90, 240)]),
             "the FTP change edited the ramp"
         );
     });
@@ -1023,13 +1037,10 @@ fn a_restart_reloads_a_saved_ramp_with_its_targets_and_total_time() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         first_row(start_rows(window), "Start target").set_text("80");
-        wait_for_block_list(ui, window, &workouts, &[ramp(80, 100, 600)]);
+        wait_for_block_list(ui, window, &workouts, &[ramp(80, 90, 240)]);
         window.destroy();
         drop(first);
 
@@ -1041,8 +1052,8 @@ fn a_restart_reloads_a_saved_ramp_with_its_targets_and_total_time() {
                 relaunched,
                 "Untitled workout"
             )
-            .is_some_and(|row| row.subtitle().as_deref() == Some("10:00"))),
-            "the library does not list the saved ramp's 10:00 total"
+            .is_some_and(|row| row.subtitle().as_deref() == Some("4:00"))),
+            "the library does not list the saved ramp's 4:00 total"
         );
         let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
         adw::prelude::ActionRowExt::activate(&row);
@@ -1053,22 +1064,19 @@ fn a_restart_reloads_a_saved_ramp_with_its_targets_and_total_time() {
                 .is_some_and(|row| row.text().as_str() == "80")
                 && end_rows(relaunched)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "100")),
-            "the reopened composer does not show the saved start 80 and end 100"
+                    .is_some_and(|row| row.text().as_str() == "90")),
+            "the reopened composer does not show the saved start 80 and end 90"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                relaunched,
-                "Total time 10:00"
-            )
-            .is_some()),
+            ui.wait_until(SHOWN_DEADLINE, || find_label(relaunched, "Total time 4:00")
+                .is_some()),
             "the reopened composer does not show the saved ramp's total time"
         );
     });
 }
 
 #[test]
-fn adding_an_intervals_block_shows_its_defaults_and_its_length() {
+fn adding_a_two_step_repeat_shows_its_defaults_and_its_length() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1079,53 +1087,38 @@ fn adding_an_intervals_block_shows_its_defaults_and_its_length() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Intervals").is_some()),
-            "the intervals block is not labelled Intervals"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Repeated steps")
+                .is_some()),
+            "the repeat block is not described as Repeated steps"
         );
 
         let repetitions = first_row(repetitions_rows(window), "Repetitions");
-        let work_target = first_row(work_target_rows(window), "Work target");
-        let work_duration = first_row(work_duration_rows(window), "Work duration");
-        let rest_target = first_row(rest_target_rows(window), "Rest target");
-        let rest_duration = first_row(rest_duration_rows(window), "Rest duration");
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || repetitions.text().as_str() == "4"
-                && work_target.text().as_str() == "100"
-                && work_duration.text().as_str() == "03:00"
-                && rest_target.text().as_str() == "50"
-                && rest_duration.text().as_str() == "03:00"),
-            "a new intervals block is not 4 repetitions of 100 percent for 03:00, then 50 percent for 03:00"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&work_target, "200 W")
-                .is_some()),
-            "100 percent of the FTP 200 is not shown as 200 W beside the work target"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&rest_target, "100 W")
-                .is_some()),
-            "50 percent of the FTP 200 is not shown as 100 W beside the rest target"
+                && step_shows(window, 0, "90", "180 W", "03:00")
+                && step_shows(window, 1, "55", "110 W", "03:00")),
+            "a new two-step repeat is not 4 repetitions of 90 percent for 03:00, then 55 percent for 03:00, with watts beside them"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 24:00")
                 .is_some()),
-            "the intervals block does not show its 24:00 length"
+            "the repeat block does not show its 24:00 length"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 24:00")
                 .is_some()),
-            "the composer does not total the intervals block as 24:00"
+            "the composer does not total the repeat block as 24:00"
         );
     });
 }
 
 #[test]
-fn editing_each_field_of_an_intervals_block_changes_its_file_its_watts_and_its_length() {
+fn editing_each_field_of_a_two_step_repeat_changes_its_file_its_watts_and_its_length() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1136,66 +1129,73 @@ fn editing_each_field_of_an_intervals_block_changes_its_file_its_watts_and_its_l
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
 
+        target_rows(window)[0].set_text("110");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[repeat(4, &[(110, 180), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 0, "110", "220 W", "03:00"
+            )),
+            "110 percent of the FTP 200 is not shown as 220 W beside the Step 1 target"
+        );
+
+        duration_rows(window)[0].set_text("02:30");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[repeat(4, &[(110, 150), (55, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 22:00")
+                .is_some()),
+            "four repetitions of 2:30 and 3:00 are not shown as a 22:00 block"
+        );
+
+        target_rows(window)[1].set_text("60");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[repeat(4, &[(110, 150), (60, 180)])],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 1, "60", "120 W", "03:00"
+            )),
+            "60 percent of the FTP 200 is not shown as 120 W beside the Step 2 target"
+        );
+
+        duration_rows(window)[1].set_text("01:00");
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(110, 150), (60, 60)])]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 14:00")
+                .is_some()),
+            "four repetitions of 2:30 and 1:00 are not totalled as 14:00"
+        );
+
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         first_row(repetitions_rows(window), "Repetitions").set_text("5");
-        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(5, &[(110, 150), (60, 60)])]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 30:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 17:30")
                 .is_some()),
-            "five repetitions of 6:00 are not shown as a 30:00 block"
-        );
-
-        first_row(work_target_rows(window), "Work target").set_text("110");
-        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 180, 50, 180)]);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                &first_row(work_target_rows(window), "Work target"),
-                "220 W"
-            )
-            .is_some()),
-            "110 percent of the FTP 200 is not shown as 220 W"
-        );
-
-        first_row(work_duration_rows(window), "Work duration").set_text("02:30");
-        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 50, 180)]);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 27:30")
-                .is_some()),
-            "five repetitions of 2:30 work and 3:00 rest are not shown as a 27:30 block"
-        );
-
-        first_row(rest_target_rows(window), "Rest target").set_text("60");
-        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 60, 180)]);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                &first_row(rest_target_rows(window), "Rest target"),
-                "120 W"
-            )
-            .is_some()),
-            "60 percent of the FTP 200 is not shown as 120 W"
-        );
-
-        first_row(rest_duration_rows(window), "Rest duration").set_text("00:00");
-        wait_for_block_rows(ui, window, &workouts, &[intervals(5, 110, 150, 60, 0)]);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 12:30")
-                .is_some()),
-            "a zero rest does not leave five 2:30 work parts as a 12:30 block"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 12:30")
-                .is_some()),
-            "the total time does not follow the 12:30 block"
+            "five repetitions of 3.5 minutes are not shown as a 17:30 block"
         );
     });
 }
 
 #[test]
-fn each_limit_of_an_intervals_block_shows_its_message_and_writes_nothing() {
+fn each_limit_of_a_two_step_repeat_shows_its_message_and_writes_nothing() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1206,12 +1206,63 @@ fn each_limit_of_an_intervals_block_shows_its_message_and_writes_nothing() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         let file = only_workout_file(&workouts);
 
+        let first_target = first_row(target_rows(window), "Target");
+        refused(ui, window, &first_target, &file, "0", "90", TARGET_MESSAGE);
+        refused(
+            ui,
+            window,
+            &first_target,
+            &file,
+            "301",
+            "90",
+            TARGET_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &first_target,
+            &file,
+            "abc",
+            "90",
+            TARGET_MESSAGE,
+        );
+
+        let second_duration = nth_row(duration_rows(window), 1, "Duration");
+        refused(
+            ui,
+            window,
+            &second_duration,
+            &file,
+            "00:00",
+            "03:00",
+            DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &second_duration,
+            &file,
+            "360:01",
+            "03:00",
+            DURATION_MESSAGE,
+        );
+        refused(
+            ui,
+            window,
+            &second_duration,
+            &file,
+            "abc",
+            "03:00",
+            DURATION_MESSAGE,
+        );
+
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         let repetitions = first_row(repetitions_rows(window), "Repetitions");
         refused(
             ui,
@@ -1241,123 +1292,16 @@ fn each_limit_of_an_intervals_block_shows_its_message_and_writes_nothing() {
             REPETITIONS_MESSAGE,
         );
 
-        let work_target = first_row(work_target_rows(window), "Work target");
-        refused(
-            ui,
-            window,
-            &work_target,
-            &file,
-            "0",
-            "100",
-            WORK_TARGET_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &work_target,
-            &file,
-            "301",
-            "100",
-            WORK_TARGET_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &work_target,
-            &file,
-            "abc",
-            "100",
-            WORK_TARGET_MESSAGE,
-        );
-
-        let work_duration = first_row(work_duration_rows(window), "Work duration");
-        refused(
-            ui,
-            window,
-            &work_duration,
-            &file,
-            "0:00",
-            "03:00",
-            WORK_DURATION_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &work_duration,
-            &file,
-            "360:01",
-            "03:00",
-            WORK_DURATION_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &work_duration,
-            &file,
-            "abc",
-            "03:00",
-            WORK_DURATION_MESSAGE,
-        );
-
-        let rest_target = first_row(rest_target_rows(window), "Rest target");
-        refused(
-            ui,
-            window,
-            &rest_target,
-            &file,
-            "0",
-            "50",
-            REST_TARGET_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &rest_target,
-            &file,
-            "301",
-            "50",
-            REST_TARGET_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &rest_target,
-            &file,
-            "abc",
-            "50",
-            REST_TARGET_MESSAGE,
-        );
-
-        let rest_duration = first_row(rest_duration_rows(window), "Rest duration");
-        refused(
-            ui,
-            window,
-            &rest_duration,
-            &file,
-            "361:00",
-            "03:00",
-            REST_DURATION_MESSAGE,
-        );
-        refused(
-            ui,
-            window,
-            &rest_duration,
-            &file,
-            "abc",
-            "03:00",
-            REST_DURATION_MESSAGE,
-        );
-
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         assert!(
-            find_label(window, WORK_TARGET_MESSAGE).is_none(),
-            "the rest's refusals left the work target message showing"
+            find_label(window, TARGET_MESSAGE).is_none(),
+            "the duration refusals left the target message showing"
         );
     });
 }
 
 #[test]
-fn an_intervals_block_longer_than_its_limit_shows_the_block_length_message_and_writes_nothing() {
+fn a_two_step_repeat_longer_than_its_limit_shows_the_block_length_message_and_writes_nothing() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1368,12 +1312,24 @@ fn an_intervals_block_longer_than_its_limit_shows_the_block_length_message_and_w
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         let file = only_workout_file(&workouts);
 
+        let first_duration = first_row(duration_rows(window), "Duration");
+        refused(
+            ui,
+            window,
+            &first_duration,
+            &file,
+            "360:00",
+            "03:00",
+            BLOCK_TOO_LONG_MESSAGE,
+        );
+
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         let repetitions = first_row(repetitions_rows(window), "Repetitions");
         refused(
             ui,
@@ -1385,23 +1341,12 @@ fn an_intervals_block_longer_than_its_limit_shows_the_block_length_message_and_w
             BLOCK_TOO_LONG_MESSAGE,
         );
 
-        let work_duration = first_row(work_duration_rows(window), "Work duration");
-        refused(
-            ui,
-            window,
-            &work_duration,
-            &file,
-            "360:00",
-            "03:00",
-            BLOCK_TOO_LONG_MESSAGE,
-        );
-
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
     });
 }
 
 #[test]
-fn an_intervals_block_that_passes_six_hours_shows_the_message_and_writes_nothing() {
+fn a_two_step_repeat_that_passes_six_hours_shows_the_message_and_writes_nothing() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1412,48 +1357,72 @@ fn an_intervals_block_that_passes_six_hours_shows_the_message_and_writes_nothing
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
         first_row(duration_rows(window), "Duration").set_text("330:00");
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 19800)]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 75, 19800)],
+        );
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
         wait_for_block_rows(
             ui,
             window,
             &workouts,
-            &[steady(100, 19800), intervals(4, 100, 180, 50, 180)],
+            &[
+                labelled(Purpose::Active, 75, 19800),
+                repeat(4, &[(90, 180), (55, 180)]),
+            ],
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 5:54:00")
                 .is_some()),
-            "the steady 5:30:00 and the intervals block are not totalled as 5:54:00"
+            "the 5:30:00 block and the repeat block are not totalled as 5:54:00"
         );
 
         let file = only_workout_file(&workouts);
+        // Step 1 lasting 5:00 takes the workout past six hours.
+        let first_step_duration = nth_row(duration_rows(window), 1, "Duration");
+        refused(
+            ui,
+            window,
+            &first_step_duration,
+            &file,
+            "05:00",
+            "03:00",
+            SIX_HOURS_MESSAGE,
+        );
+
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         let repetitions = first_row(repetitions_rows(window), "Repetitions");
         refused(ui, window, &repetitions, &file, "6", "5", SIX_HOURS_MESSAGE);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 6:00:00")
                 .is_some()),
-            "five repetitions of 6:00 do not total 6:00:00 with the 5:30:00 block"
+            "five repetitions of a 6:00 cycle do not total 6:00:00 with the 5:30:00 block"
         );
         wait_for_block_rows(
             ui,
             window,
             &workouts,
-            &[steady(100, 19800), intervals(5, 100, 180, 50, 180)],
+            &[
+                labelled(Purpose::Active, 75, 19800),
+                repeat(5, &[(90, 180), (55, 180)]),
+            ],
         );
     });
 }
 
 #[test]
-fn the_watts_of_an_intervals_block_follow_a_changed_ftp() {
+fn the_watts_of_a_two_step_repeat_follow_a_changed_ftp() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1464,17 +1433,15 @@ fn the_watts_of_an_intervals_block_follow_a_changed_ftp() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                &first_row(work_target_rows(window), "Work target"),
-                "200 W"
-            )
-            .is_some()),
-            "the work target is not shown as 200 W before the FTP changes"
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 0, "90", "180 W", "03:00"
+            )),
+            "the Step 1 target is not shown as 180 W before the FTP changes"
         );
 
         choose_preferences(window);
@@ -1487,31 +1454,21 @@ fn the_watts_of_an_intervals_block_follow_a_changed_ftp() {
             .set_text("250");
 
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                &first_row(work_target_rows(window), "Work target"),
-                "250 W"
-            )
-            .is_some()),
-            "100 percent of the changed FTP 250 is not shown as 250 W beside the work target"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                &first_row(rest_target_rows(window), "Rest target"),
-                "125 W"
-            )
-            .is_some()),
-            "50 percent of the changed FTP 250 is not shown as 125 W beside the rest target"
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 0, "90", "225 W", "03:00"
+            )),
+            "90 percent of the changed FTP 250 is not shown as 225 W beside the Step 1 target"
         );
         assert_eq!(
             saved_block_list(&workouts),
-            Some(vec![intervals(4, 100, 180, 50, 180)]),
-            "the FTP change edited the intervals block"
+            Some(vec![repeat(4, &[(90, 180), (55, 180)])]),
+            "the FTP change edited the repeat block"
         );
     });
 }
 
 #[test]
-fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_deleted() {
+fn a_two_step_repeat_among_active_and_ramp_blocks_can_be_moved_duplicated_and_deleted() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1522,41 +1479,44 @@ fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_d
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
-        );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[intervals(4, 100, 180, 50, 180), steady(100, 300)],
-        );
-        target_rows(window)[0].set_text("90");
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[intervals(4, 100, 180, 50, 180), steady(90, 300)],
-        );
-
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_rows(
             ui,
             window,
             &workouts,
             &[
-                intervals(4, 100, 180, 50, 180),
-                steady(90, 300),
-                ramp(50, 100, 600),
+                repeat(4, &[(90, 180), (55, 180)]),
+                labelled(Purpose::Active, 75, 300),
+            ],
+        );
+        target_rows(window)[2].set_text("90");
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                repeat(4, &[(90, 180), (55, 180)]),
+                labelled(Purpose::Active, 90, 300),
+            ],
+        );
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                repeat(4, &[(90, 180), (55, 180)]),
+                labelled(Purpose::Active, 90, 300),
+                ramp(60, 90, 240),
             ],
         );
 
@@ -1566,15 +1526,15 @@ fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_d
             window,
             &workouts,
             &[
-                steady(90, 300),
-                intervals(4, 100, 180, 50, 180),
-                ramp(50, 100, 600),
+                labelled(Purpose::Active, 90, 300),
+                repeat(4, &[(90, 180), (55, 180)]),
+                ramp(60, 90, 240),
             ],
         );
         assert_eq!(
-            work_target_rows(window).len(),
+            shown_label_count(window, "Repeated steps"),
             1,
-            "the intervals block did not move below the steady block"
+            "the repeat block did not move below the active block"
         );
 
         click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
@@ -1583,16 +1543,16 @@ fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_d
             window,
             &workouts,
             &[
-                steady(90, 300),
-                intervals(4, 100, 180, 50, 180),
-                intervals(4, 100, 180, 50, 180),
-                ramp(50, 100, 600),
+                labelled(Purpose::Active, 90, 300),
+                repeat(4, &[(90, 180), (55, 180)]),
+                repeat(4, &[(90, 180), (55, 180)]),
+                ramp(60, 90, 240),
             ],
         );
         assert_eq!(
-            work_target_rows(window).len(),
+            shown_label_count(window, "Repeated steps"),
             2,
-            "the intervals block was not duplicated"
+            "the repeat block was not duplicated"
         );
 
         click(&find_buttons_by_tooltip(window, "Delete block")[0]);
@@ -1601,9 +1561,9 @@ fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_d
             window,
             &workouts,
             &[
-                intervals(4, 100, 180, 50, 180),
-                intervals(4, 100, 180, 50, 180),
-                ramp(50, 100, 600),
+                repeat(4, &[(90, 180), (55, 180)]),
+                repeat(4, &[(90, 180), (55, 180)]),
+                ramp(60, 90, 240),
             ],
         );
 
@@ -1613,20 +1573,20 @@ fn an_intervals_block_among_steady_and_ramp_blocks_can_be_moved_duplicated_and_d
             window,
             &workouts,
             &[
-                intervals(4, 100, 180, 50, 180),
-                intervals(4, 100, 180, 50, 180),
+                repeat(4, &[(90, 180), (55, 180)]),
+                repeat(4, &[(90, 180), (55, 180)]),
             ],
         );
         assert_eq!(
-            work_target_rows(window).len(),
+            shown_label_count(window, "Repeated steps"),
             2,
-            "deleting the ramp removed an intervals block"
+            "deleting the ramp removed a repeat block"
         );
     });
 }
 
 #[test]
-fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
+fn a_restart_reloads_a_saved_two_step_repeat_with_its_steps_and_length() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -1637,10 +1597,10 @@ fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add intervals block")
-                .expect("the composer has an Add intervals block button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(ui, window, &workouts, &[intervals(4, 100, 180, 50, 180)]);
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         window.destroy();
         drop(first);
 
@@ -1653,7 +1613,7 @@ fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
                 "Untitled workout"
             )
             .is_some_and(|row| row.subtitle().as_deref() == Some("24:00"))),
-            "the library does not list the saved intervals block's 24:00 total"
+            "the library does not list the saved repeat block's 24:00 total"
         );
         let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
         adw::prelude::ActionRowExt::activate(&row);
@@ -1662,18 +1622,9 @@ fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
             ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(relaunched)
                 .first()
                 .is_some_and(|row| row.text().as_str() == "4")
-                && work_target_rows(relaunched)
-                    .first()
-                    .is_some_and(|row| row.text().as_str() == "100")),
-            "the reopened composer does not show the saved 4 repetitions at 100 percent"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(
-                relaunched,
-                "Block length 24:00"
-            )
-            .is_some()),
-            "the reopened composer does not show the saved block length"
+                && step_shows(relaunched, 0, "90", "180 W", "03:00")
+                && step_shows(relaunched, 1, "55", "110 W", "03:00")),
+            "the reopened composer does not show the saved 4 repetitions of 90 and 55 percent"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
@@ -1681,40 +1632,38 @@ fn a_restart_reloads_a_saved_intervals_block_with_its_parts_and_length() {
                 "Total time 24:00"
             )
             .is_some()),
-            "the reopened composer does not show the saved intervals block's total time"
+            "the reopened composer does not show the saved repeat block's total time"
         );
     });
 }
 
 #[test]
-fn adding_a_free_ride_block_shows_its_duration_and_no_target_or_watts() {
+fn a_saved_free_ride_block_shows_its_duration_and_no_target_or_watts() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Free ride workout", &[]);
+    saved.add_block(free_ride(600)).expect("room for the block");
+    save(&workouts, &saved);
     run(move |ui| {
         let controller = launch(ui, &folder);
         let window = controller.widget();
         window.present();
-        new_workout(ui, window);
-
-        click(
-            &find_button(window, "Add free-ride block")
-                .expect("the composer has an Add free-ride block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
+        open_saved_workout(ui, window, "Free ride workout");
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(600)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || duration_rows(window)
                 .first()
                 .is_some_and(|row| row.text().as_str() == "10:00")),
-            "a new free-ride block is not 10:00"
+            "the saved free-ride block is not 10:00"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Free ride").is_some()),
-            "the free-ride block is not titled Free ride"
+            "the free-ride block is not labelled Free ride"
         );
         assert!(
-            find_label(window, "You choose the effort.").is_some(),
-            "the free-ride block does not say that the rider chooses the effort"
+            find_button(window, "Add free-ride block").is_none(),
+            "the composer still has an Add free-ride block button"
         );
         assert!(
             target_rows(window).is_empty()
@@ -1740,20 +1689,18 @@ fn editing_the_duration_of_a_free_ride_changes_its_file_and_the_total_time() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Free ride workout", &[]);
+    saved.add_block(free_ride(600)).expect("room for the block");
+    save(&workouts, &saved);
     run(move |ui| {
         let controller = launch(ui, &folder);
         let window = controller.widget();
         window.present();
-        new_workout(ui, window);
-
-        click(
-            &find_button(window, "Add free-ride block")
-                .expect("the composer has an Add free-ride block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
+        open_saved_workout(ui, window, "Free ride workout");
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(600)]);
 
         first_row(duration_rows(window), "Duration").set_text("05:00");
-        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(300)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 5:00")
                 .is_some()),
@@ -1789,30 +1736,30 @@ fn editing_the_duration_of_a_free_ride_changes_its_file_and_the_total_time() {
             "05:00",
             DURATION_MESSAGE,
         );
-        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(300)]);
 
-        // A free-ride block of six hours is the whole workout, so one more is refused.
+        // A free-ride block of six hours is the whole workout, so one more block is refused.
         duration.set_text("360:00");
-        wait_for_block_list(ui, window, &workouts, &[free_ride(21600)]);
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(21600)]);
         let before = fs::read(&file).expect("the workout file is readable");
         click(
-            &find_button(window, "Add free-ride block")
-                .expect("the composer has an Add free-ride block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         ui.pump_for(SETTLE);
         assert!(
             find_label(window, SIX_HOURS_MESSAGE).is_some(),
-            "adding a free-ride block past six hours shows no message"
+            "adding a block past six hours shows no message"
         );
         assert_eq!(
             fs::read(&file).expect("the workout file is readable"),
             before,
-            "adding a free-ride block past six hours changed the workout file"
+            "adding a block past six hours changed the workout file"
         );
         assert_eq!(
             duration_rows(window).len(),
             1,
-            "adding a free-ride block past six hours added a block"
+            "adding a block past six hours added a block"
         );
     });
 }
@@ -1822,50 +1769,81 @@ fn a_free_ride_among_other_blocks_can_be_moved_duplicated_and_deleted() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Free ride workout", &[]);
+    saved.add_block(free_ride(600)).expect("room for the block");
+    save(&workouts, &saved);
     run(move |ui| {
         let controller = launch(ui, &folder);
         let window = controller.widget();
         window.present();
-        new_workout(ui, window);
+        open_saved_workout(ui, window, "Free ride workout");
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(600)]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
-        target_rows(window)[0].set_text("90");
-        wait_for_block_list(ui, window, &workouts, &[steady(90, 300)]);
-
-        click(
-            &find_button(window, "Add free-ride block")
-                .expect("the composer has an Add free-ride block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[steady(90, 300), free_ride(600)]);
-
-        click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(90, 300), free_ride(600), steady(100, 300)],
+            &[free_ride_step(600), labelled(Purpose::Active, 75, 300)],
+        );
+        target_rows(window)[0].set_text("90");
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[free_ride_step(600), labelled(Purpose::Active, 90, 300)],
+        );
+
+        click(
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
+        );
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                free_ride_step(600),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 75, 300),
+            ],
         );
         target_rows(window)[1].set_text("70");
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(90, 300), free_ride(600), steady(70, 300)],
+            &[
+                free_ride_step(600),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
 
+        click(&find_buttons_by_tooltip(window, "Move block down")[0]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[
+                labelled(Purpose::Active, 90, 300),
+                free_ride_step(600),
+                labelled(Purpose::Active, 70, 300),
+            ],
+        );
         click(&find_buttons_by_tooltip(window, "Move block up")[1]);
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[free_ride(600), steady(90, 300), steady(70, 300)],
+            &[
+                free_ride_step(600),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Free ride"),
@@ -1879,10 +1857,10 @@ fn a_free_ride_among_other_blocks_can_be_moved_duplicated_and_deleted() {
             window,
             &workouts,
             &[
-                free_ride(600),
-                free_ride(600),
-                steady(90, 300),
-                steady(70, 300),
+                free_ride_step(600),
+                free_ride_step(600),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
             ],
         );
         assert_eq!(
@@ -1896,7 +1874,11 @@ fn a_free_ride_among_other_blocks_can_be_moved_duplicated_and_deleted() {
             ui,
             window,
             &workouts,
-            &[free_ride(600), steady(90, 300), steady(70, 300)],
+            &[
+                free_ride_step(600),
+                labelled(Purpose::Active, 90, 300),
+                labelled(Purpose::Active, 70, 300),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Free ride"),
@@ -1906,7 +1888,7 @@ fn a_free_ride_among_other_blocks_can_be_moved_duplicated_and_deleted() {
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 20:00")
                 .is_some()),
-            "the total time does not count the free-ride block with the steady blocks"
+            "the total time does not count the free-ride block with the other blocks"
         );
     });
 }
@@ -1916,19 +1898,15 @@ fn a_restart_reloads_a_saved_free_ride_block_with_its_duration_and_total_time() 
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Free ride workout", &[]);
+    saved.add_block(free_ride(300)).expect("room for the block");
+    save(&workouts, &saved);
     run(move |ui| {
         let first = launch(ui, &folder);
         let window = first.widget();
         window.present();
-        new_workout(ui, window);
-
-        click(
-            &find_button(window, "Add free-ride block")
-                .expect("the composer has an Add free-ride block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[free_ride(600)]);
-        first_row(duration_rows(window), "Duration").set_text("05:00");
-        wait_for_block_list(ui, window, &workouts, &[free_ride(300)]);
+        open_saved_workout(ui, window, "Free ride workout");
+        wait_for_block_list(ui, window, &workouts, &[free_ride_step(300)]);
         window.destroy();
         drop(first);
 
@@ -1938,13 +1916,12 @@ fn a_restart_reloads_a_saved_free_ride_block_with_its_duration_and_total_time() 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_action_row(
                 relaunched,
-                "Untitled workout"
+                "Free ride workout"
             )
             .is_some_and(|row| row.subtitle().as_deref() == Some("5:00"))),
             "the library does not list the saved free-ride block's 5:00 total"
         );
-        let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
-        adw::prelude::ActionRowExt::activate(&row);
+        open_saved_workout(ui, relaunched, "Free ride workout");
 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || duration_rows(relaunched)
@@ -2034,14 +2011,14 @@ fn a_cool_down_can_be_edited_moved_duplicated_and_deleted_and_stays_a_cool_down(
         wait_for_block_list(ui, window, &workouts, &[cool_down(45, 300)]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[cool_down(45, 300), steady(100, 300)],
+            &[cool_down(45, 300), labelled(Purpose::Active, 75, 300)],
         );
 
         click(&find_buttons_by_tooltip(window, "Move block down")[0]);
@@ -2049,7 +2026,7 @@ fn a_cool_down_can_be_edited_moved_duplicated_and_deleted_and_stays_a_cool_down(
             ui,
             window,
             &workouts,
-            &[steady(100, 300), cool_down(45, 300)],
+            &[labelled(Purpose::Active, 75, 300), cool_down(45, 300)],
         );
         assert_eq!(
             shown_label_count(window, "Cool-down"),
@@ -2062,7 +2039,11 @@ fn a_cool_down_can_be_edited_moved_duplicated_and_deleted_and_stays_a_cool_down(
             ui,
             window,
             &workouts,
-            &[steady(100, 300), cool_down(45, 300), cool_down(45, 300)],
+            &[
+                labelled(Purpose::Active, 75, 300),
+                cool_down(45, 300),
+                cool_down(45, 300),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Cool-down"),
@@ -2075,7 +2056,7 @@ fn a_cool_down_can_be_edited_moved_duplicated_and_deleted_and_stays_a_cool_down(
             ui,
             window,
             &workouts,
-            &[steady(100, 300), cool_down(45, 300)],
+            &[labelled(Purpose::Active, 75, 300), cool_down(45, 300)],
         );
         assert_eq!(
             shown_label_count(window, "Cool-down"),
@@ -2190,8 +2171,7 @@ fn adding_a_recovery_block_shows_its_55_percent_target_and_three_minutes_and_is_
         );
 
         click(
-            &find_button(window, "Add recovery block")
-                .expect("the composer has an Add recovery block button"),
+            &find_button(window, "Add recovery").expect("the composer has an Add recovery button"),
         );
         wait_for_block_list(
             ui,
@@ -2258,14 +2238,14 @@ fn an_active_block_can_be_edited_moved_duplicated_and_deleted_and_stays_active()
         wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add cool-down")
+                .expect("the composer has an Add cool-down button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[labelled(Purpose::Active, 75, 300), steady(100, 300)],
+            &[labelled(Purpose::Active, 75, 300), cool_down(45, 300)],
         );
 
         click(&find_buttons_by_tooltip(window, "Move block down")[0]);
@@ -2273,7 +2253,7 @@ fn an_active_block_can_be_edited_moved_duplicated_and_deleted_and_stays_active()
             ui,
             window,
             &workouts,
-            &[steady(100, 300), labelled(Purpose::Active, 75, 300)],
+            &[cool_down(45, 300), labelled(Purpose::Active, 75, 300)],
         );
         assert_eq!(
             shown_label_count(window, "Active"),
@@ -2287,7 +2267,7 @@ fn an_active_block_can_be_edited_moved_duplicated_and_deleted_and_stays_active()
             window,
             &workouts,
             &[
-                steady(100, 300),
+                cool_down(45, 300),
                 labelled(Purpose::Active, 75, 300),
                 labelled(Purpose::Active, 75, 300),
             ],
@@ -2303,7 +2283,7 @@ fn an_active_block_can_be_edited_moved_duplicated_and_deleted_and_stays_active()
             ui,
             window,
             &workouts,
-            &[steady(100, 300), labelled(Purpose::Active, 75, 300)],
+            &[cool_down(45, 300), labelled(Purpose::Active, 75, 300)],
         );
         assert_eq!(
             shown_label_count(window, "Active"),
@@ -2325,8 +2305,7 @@ fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recover
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add recovery block")
-                .expect("the composer has an Add recovery block button"),
+            &find_button(window, "Add recovery").expect("the composer has an Add recovery button"),
         );
         wait_for_block_list(
             ui,
@@ -2365,14 +2344,17 @@ fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recover
         );
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[labelled(Purpose::Recovery, 55, 180), steady(100, 300)],
+            &[
+                labelled(Purpose::Recovery, 55, 180),
+                labelled(Purpose::Active, 75, 300),
+            ],
         );
 
         click(&find_buttons_by_tooltip(window, "Move block down")[0]);
@@ -2380,7 +2362,10 @@ fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recover
             ui,
             window,
             &workouts,
-            &[steady(100, 300), labelled(Purpose::Recovery, 55, 180)],
+            &[
+                labelled(Purpose::Active, 75, 300),
+                labelled(Purpose::Recovery, 55, 180),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Recovery"),
@@ -2394,7 +2379,7 @@ fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recover
             window,
             &workouts,
             &[
-                steady(100, 300),
+                labelled(Purpose::Active, 75, 300),
                 labelled(Purpose::Recovery, 55, 180),
                 labelled(Purpose::Recovery, 55, 180),
             ],
@@ -2410,7 +2395,10 @@ fn a_recovery_block_can_be_edited_moved_duplicated_and_deleted_and_stays_recover
             ui,
             window,
             &workouts,
-            &[steady(100, 300), labelled(Purpose::Recovery, 55, 180)],
+            &[
+                labelled(Purpose::Active, 75, 300),
+                labelled(Purpose::Recovery, 55, 180),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Recovery"),
@@ -2437,8 +2425,7 @@ fn a_restart_reloads_a_saved_active_and_recovery_block_with_their_labels_and_tar
         );
         wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
         click(
-            &find_button(window, "Add recovery block")
-                .expect("the composer has an Add recovery block button"),
+            &find_button(window, "Add recovery").expect("the composer has an Add recovery button"),
         );
         wait_for_block_list(
             ui,
@@ -2632,14 +2619,17 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
         wait_for_block_list(ui, window, &workouts, &[warm_up_ramp(45, 75, 300)]);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[warm_up_ramp(45, 75, 300), steady(100, 300)],
+            &[
+                warm_up_ramp(45, 75, 300),
+                labelled(Purpose::Active, 75, 300),
+            ],
         );
 
         click(&find_buttons_by_tooltip(window, "Move block down")[0]);
@@ -2647,7 +2637,10 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
             ui,
             window,
             &workouts,
-            &[steady(100, 300), warm_up_ramp(45, 75, 300)],
+            &[
+                labelled(Purpose::Active, 75, 300),
+                warm_up_ramp(45, 75, 300),
+            ],
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 1
@@ -2663,7 +2656,7 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
             window,
             &workouts,
             &[
-                steady(100, 300),
+                labelled(Purpose::Active, 75, 300),
                 warm_up_ramp(45, 75, 300),
                 warm_up_ramp(45, 75, 300),
             ],
@@ -2684,7 +2677,10 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
             ui,
             window,
             &workouts,
-            &[steady(100, 300), warm_up_ramp(45, 75, 300)],
+            &[
+                labelled(Purpose::Active, 75, 300),
+                warm_up_ramp(45, 75, 300),
+            ],
         );
         assert_eq!(
             shown_label_count(window, "Warm-up"),
@@ -2797,11 +2793,8 @@ fn a_continuous_ramp_block_shows_a_ramp_shape_row_set_to_continuous() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || ramp_shape_rows(window).len() == 1
                 && ramp_shape_rows(window)[0].selected() == 0),
@@ -2816,9 +2809,9 @@ fn a_continuous_ramp_block_shows_a_ramp_shape_row_set_to_continuous() {
             "the continuous ramp block is not labelled Ramp"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 4:00")
                 .is_some()),
-            "the continuous ramp does not keep its 10:00 total"
+            "the continuous ramp does not keep its 4:00 total"
         );
     });
 }
@@ -2834,13 +2827,10 @@ fn choosing_stepped_turns_a_ramp_into_four_steps_that_share_its_length() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         choose_shape(window, 0, true);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 60)]);
 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || steps_rows(window)
@@ -2848,15 +2838,15 @@ fn choosing_stepped_turns_a_ramp_into_four_steps_that_share_its_length() {
                 .is_some_and(|row| row.text().as_str() == "4")
                 && step_duration_rows(window)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "02:30")
+                    .is_some_and(|row| row.text().as_str() == "01:00")
                 && start_rows(window)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "50")
+                    .is_some_and(|row| row.text().as_str() == "60")
                 && end_rows(window)
                     .first()
-                    .is_some_and(|row| row.text().as_str() == "100")
+                    .is_some_and(|row| row.text().as_str() == "90")
                 && duration_rows(window).is_empty()),
-            "the stepped ramp does not show 4 steps of 02:30 from 50 to 100 and no Duration row"
+            "the stepped ramp does not show 4 steps of 01:00 from 60 to 90 and no Duration row"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
@@ -2864,18 +2854,18 @@ fn choosing_stepped_turns_a_ramp_into_four_steps_that_share_its_length() {
             "the stepped ramp is not described as Stepped ramp up"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 10:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 4:00")
                 .is_some()),
-            "the stepped ramp does not show its length of 10:00"
+            "the stepped ramp does not show its length of 4:00"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 4:00")
                 .is_some()),
-            "the stepped ramp does not keep the 10:00 total"
+            "the stepped ramp does not keep the 4:00 total"
         );
         assert!(
-            shown_watts(window).contains(&"100 W".to_string()),
-            "50 percent of the FTP 200 is not shown as 100 W beside the stepped start"
+            shown_watts(window).contains(&"120 W".to_string()),
+            "60 percent of the FTP 200 is not shown as 120 W beside the stepped start"
         );
     });
 }
@@ -2891,19 +2881,16 @@ fn the_steps_and_step_duration_of_a_stepped_ramp_are_edited_and_bad_values_are_r
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         choose_shape(window, 0, true);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 60)]);
 
         let file = only_workout_file(&workouts);
         let steps = first_row(steps_rows(window), "Steps");
         refused(ui, window, &steps, &file, "1", "6", STEPS_MESSAGE);
         refused(ui, window, &steps, &file, "100", "6", STEPS_MESSAGE);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 6, 150)]);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 6, 60)]);
 
         let step_duration = first_row(step_duration_rows(window), "Step duration");
         refused(
@@ -2912,14 +2899,14 @@ fn the_steps_and_step_duration_of_a_stepped_ramp_are_edited_and_bad_values_are_r
             &step_duration,
             &file,
             "00:00",
-            "01:00",
+            "00:30",
             DURATION_MESSAGE,
         );
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 6, 60)]);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 6, 30)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 6:00")
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 3:00")
                 .is_some()),
-            "the steps and the step duration do not make a total time of 6:00"
+            "the steps and the step duration do not make a total time of 3:00"
         );
     });
 }
@@ -2935,21 +2922,18 @@ fn a_stepped_ramp_is_described_as_up_down_or_plain_as_its_targets_change() {
         window.present();
         new_workout(ui, window);
 
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
-        wait_for_block_list(ui, window, &workouts, &[ramp(50, 100, 600)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
         choose_shape(window, 0, true);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150)]);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 60)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
                 .is_some()),
             "a rising stepped ramp is not described as Stepped ramp up"
         );
 
-        first_row(end_rows(window), "End target").set_text("50");
-        wait_for_saved(ui, &workouts, &[stepped(50, 50, 4, 150)]);
+        first_row(end_rows(window), "End target").set_text("60");
+        wait_for_saved(ui, &workouts, &[stepped(60, 60, 4, 60)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp")
                 .is_some()),
@@ -2957,7 +2941,7 @@ fn a_stepped_ramp_is_described_as_up_down_or_plain_as_its_targets_change() {
         );
 
         first_row(start_rows(window), "Start target").set_text("80");
-        wait_for_saved(ui, &workouts, &[stepped(80, 50, 4, 150)]);
+        wait_for_saved(ui, &workouts, &[stepped(80, 60, 4, 60)]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp down")
                 .is_some()),
@@ -3042,37 +3026,46 @@ fn a_stepped_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(100, 300), ramp(50, 100, 600)],
+            &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 240)],
         );
         choose_shape(window, 0, true);
-        wait_for_saved(ui, &workouts, &[steady(100, 300), stepped(50, 100, 4, 150)]);
+        wait_for_saved(
+            ui,
+            &workouts,
+            &[labelled(Purpose::Active, 75, 300), stepped(60, 90, 4, 60)],
+        );
 
         click(&find_buttons_by_tooltip(window, "Move block up")[1]);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150), steady(100, 300)]);
+        wait_for_saved(
+            ui,
+            &workouts,
+            &[stepped(60, 90, 4, 60), labelled(Purpose::Active, 75, 300)],
+        );
         click(&find_buttons_by_tooltip(window, "Duplicate block")[0]);
         wait_for_saved(
             ui,
             &workouts,
             &[
-                stepped(50, 100, 4, 150),
-                stepped(50, 100, 4, 150),
-                steady(100, 300),
+                stepped(60, 90, 4, 60),
+                stepped(60, 90, 4, 60),
+                labelled(Purpose::Active, 75, 300),
             ],
         );
         click(&find_buttons_by_tooltip(window, "Delete block")[1]);
-        wait_for_saved(ui, &workouts, &[stepped(50, 100, 4, 150), steady(100, 300)]);
+        wait_for_saved(
+            ui,
+            &workouts,
+            &[stepped(60, 90, 4, 60), labelled(Purpose::Active, 75, 300)],
+        );
     });
 }
 
@@ -3088,28 +3081,30 @@ fn a_stepped_shape_that_would_pass_six_hours_is_refused_and_the_ramp_stays_conti
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add steady block")
-                .expect("the composer has an Add steady block button"),
+            &find_button(window, "Add active block")
+                .expect("the composer has an Add active block button"),
         );
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300)]);
-        click(
-            &find_button(window, "Add ramp block")
-                .expect("the composer has an Add ramp block button"),
-        );
+        wait_for_block_list(ui, window, &workouts, &[labelled(Purpose::Active, 75, 300)]);
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(100, 300), ramp(50, 100, 600)],
+            &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 240)],
         );
         duration_rows(window)[1].set_text("00:01");
-        wait_for_block_list(ui, window, &workouts, &[steady(100, 300), ramp(50, 100, 1)]);
+        wait_for_block_list(
+            ui,
+            window,
+            &workouts,
+            &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 1)],
+        );
         duration_rows(window)[0].set_text("359:59");
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[steady(100, 21599), ramp(50, 100, 1)],
+            &[labelled(Purpose::Active, 75, 21599), ramp(60, 90, 1)],
         );
 
         choose_shape(window, 0, true);
@@ -3126,7 +3121,7 @@ fn a_stepped_shape_that_would_pass_six_hours_is_refused_and_the_ramp_stays_conti
         );
         assert_eq!(
             saved_block_list(&workouts),
-            Some(vec![steady(100, 21599), ramp(50, 100, 1)]),
+            Some(vec![labelled(Purpose::Active, 75, 21599), ramp(60, 90, 1)]),
             "the refused stepped shape changed the saved workout"
         );
     });
@@ -3247,52 +3242,32 @@ fn adding_a_two_part_pattern_shows_its_defaults_and_its_length() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add two-part pattern")
-                .expect("the composer has an Add two-part pattern button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 180), (55, 180)])],
-        );
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Pattern").is_some()),
-            "the pattern block is not labelled Pattern"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Repeated steps")
+                .is_some()),
+            "the repeat block is not described as Repeated steps"
         );
 
         let repetitions = first_row(repetitions_rows(window), "Repetitions");
-        let first_target = first_row(part_target_rows(window, 1), "Part 1 target");
-        let first_duration = first_row(part_duration_rows(window, 1), "Part 1 duration");
-        let second_target = first_row(part_target_rows(window, 2), "Part 2 target");
-        let second_duration = first_row(part_duration_rows(window, 2), "Part 2 duration");
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || repetitions.text().as_str() == "4"
-                && first_target.text().as_str() == "90"
-                && first_duration.text().as_str() == "03:00"
-                && second_target.text().as_str() == "55"
-                && second_duration.text().as_str() == "03:00"),
-            "a new two-part pattern is not 4 repetitions of 90 percent for 03:00, then 55 percent for 03:00"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&first_target, "180 W")
-                .is_some()),
-            "90 percent of the FTP 200 is not shown as 180 W beside Part 1 target"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(&second_target, "110 W")
-                .is_some()),
-            "55 percent of the FTP 200 is not shown as 110 W beside Part 2 target"
+                && step_shows(window, 0, "90", "180 W", "03:00")
+                && step_shows(window, 1, "55", "110 W", "03:00")),
+            "a new two-step repeat is not 4 repetitions of 90 percent for 03:00, then 55 percent for 03:00, with watts beside them"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 24:00")
                 .is_some()),
-            "the pattern block does not show its 24:00 length"
+            "the repeat block does not show its 24:00 length"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 24:00")
                 .is_some()),
-            "the composer does not total the pattern block as 24:00"
+            "the composer does not total the repeat block as 24:00"
         );
     });
 }
@@ -3309,33 +3284,33 @@ fn adding_a_three_part_pattern_shows_its_defaults_and_its_length() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add three-part pattern")
-                .expect("the composer has an Add three-part pattern button"),
+            &find_button(window, "Add three-step repeat")
+                .expect("the composer has an Add three-step repeat button"),
         );
         wait_for_block_rows(
             ui,
             window,
             &workouts,
-            &[pattern(4, &[(80, 180), (95, 180), (55, 180)])],
+            &[repeat(4, &[(80, 180), (95, 180), (55, 180)])],
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(window)
                 .first()
                 .is_some_and(|row| row.text().as_str() == "4")
-                && part_shows(window, 1, "80", "160 W", "03:00")
-                && part_shows(window, 2, "95", "190 W", "03:00")
-                && part_shows(window, 3, "55", "110 W", "03:00")),
-            "a new three-part pattern is not 4 repetitions of 80, 95 and 55 percent for 03:00 each, with watts beside them"
+                && step_shows(window, 0, "80", "160 W", "03:00")
+                && step_shows(window, 1, "95", "190 W", "03:00")
+                && step_shows(window, 2, "55", "110 W", "03:00")),
+            "a new three-step repeat is not 4 repetitions of 80, 95 and 55 percent for 03:00 each, with watts beside them"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 36:00")
                 .is_some()),
-            "four repetitions of three 3:00 parts are not shown as a 36:00 block"
+            "four repetitions of three 3:00 steps are not shown as a 36:00 block"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 36:00")
                 .is_some()),
-            "the composer does not total the three-part pattern as 36:00"
+            "the composer does not total the three-step repeat as 36:00"
         );
     });
 }
@@ -3352,50 +3327,31 @@ fn editing_each_part_and_the_repetitions_of_a_pattern_changes_its_file_its_watts
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add two-part pattern")
-                .expect("the composer has an Add two-part pattern button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 180), (55, 180)])],
-        );
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
 
-        first_row(part_target_rows(window, 2), "Part 2 target").set_text("70");
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 180), (70, 180)])],
-        );
+        target_rows(window)[1].set_text("70");
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (70, 180)])]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || part_shows(
-                window, 2, "70", "140 W", "03:00"
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 1, "70", "140 W", "03:00"
             )),
-            "70 percent of the FTP 200 is not shown as 140 W beside Part 2 target"
+            "70 percent of the FTP 200 is not shown as 140 W beside the Step 2 target"
         );
 
-        first_row(part_duration_rows(window, 1), "Part 1 duration").set_text("02:00");
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 120), (70, 180)])],
-        );
+        duration_rows(window)[0].set_text("02:00");
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 120), (70, 180)])]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 20:00")
                 .is_some()),
-            "four repetitions of 2:00 and 3:00 parts are not shown as a 20:00 block"
+            "four repetitions of 2:00 and 3:00 steps are not shown as a 20:00 block"
         );
 
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         first_row(repetitions_rows(window), "Repetitions").set_text("2");
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(2, &[(90, 120), (70, 180)])],
-        );
+        wait_for_block_rows(ui, window, &workouts, &[repeat(2, &[(90, 120), (70, 180)])]);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 10:00")
                 .is_some()),
@@ -3404,7 +3360,7 @@ fn editing_each_part_and_the_repetitions_of_a_pattern_changes_its_file_its_watts
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 10:00")
                 .is_some()),
-            "the total time does not follow the 10:00 pattern"
+            "the total time does not follow the 10:00 repeat block"
         );
     });
 }
@@ -3421,35 +3377,32 @@ fn each_limit_of_a_pattern_shows_its_message_and_writes_nothing() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add two-part pattern")
-                .expect("the composer has an Add two-part pattern button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 180), (55, 180)])],
-        );
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
         let file = only_workout_file(&workouts);
 
         refused(
             ui,
             window,
-            &first_row(part_target_rows(window, 1), "Part 1 target"),
+            &first_row(target_rows(window), "Target"),
             &file,
             "0",
             "90",
-            "Target must be a whole percent from 1 to 300.",
+            TARGET_MESSAGE,
         );
         refused(
             ui,
             window,
-            &first_row(part_duration_rows(window, 2), "Part 2 duration"),
+            &nth_row(duration_rows(window), 1, "Duration"),
             &file,
             "00:00",
             "03:00",
-            "Duration must be mm:ss, from 0:01 to 360:00.",
+            DURATION_MESSAGE,
         );
+
+        // The Repetitions edit goes last: the composer does not apply it to a repeat block, so this step fails.
         refused(
             ui,
             window,
@@ -3457,7 +3410,7 @@ fn each_limit_of_a_pattern_shows_its_message_and_writes_nothing() {
             &file,
             "0",
             "4",
-            "Repetitions must be a whole number from 1 to 99.",
+            REPETITIONS_MESSAGE,
         );
     });
 }
@@ -3474,64 +3427,54 @@ fn adding_and_removing_parts_keeps_each_watts_with_its_target_and_limits_the_cou
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add three-part pattern")
-                .expect("the composer has an Add three-part pattern button"),
+            &find_button(window, "Add three-step repeat")
+                .expect("the composer has an Add three-step repeat button"),
         );
         wait_for_block_rows(
             ui,
             window,
             &workouts,
-            &[pattern(4, &[(80, 180), (95, 180), (55, 180)])],
+            &[repeat(4, &[(80, 180), (95, 180), (55, 180)])],
         );
 
         click(
-            &find_buttons_by_tooltip(window, "Remove part 1")
+            &find_buttons_by_tooltip(window, "Remove step 1")
                 .into_iter()
                 .next()
-                .expect("Part 1 has a Remove part 1 button"),
+                .expect("Step 1 has a Remove step 1 button"),
         );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(95, 180), (55, 180)])],
-        );
+        wait_for_repeat_steps(ui, window, &workouts, 4, &[(95, 180), (55, 180)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || part_shows(
-                window, 1, "95", "190 W", "03:00"
-            ) && part_shows(
-                window, 2, "55", "110 W", "03:00"
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 0, "95", "190 W", "03:00"
+            ) && step_shows(
+                window, 1, "55", "110 W", "03:00"
             )),
-            "after removing part 1 the watts do not stay beside their targets"
+            "after removing step 1 the watts do not stay beside their targets"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || !remove_part_buttons(window).is_empty()
-                && remove_part_buttons(window)
+            ui.wait_until(SHOWN_DEADLINE, || !remove_step_buttons(window).is_empty()
+                && remove_step_buttons(window)
                     .iter()
                     .all(|button| !button.is_sensitive())),
-            "the remove part buttons stay sensitive at 2 parts"
+            "the remove step buttons are still sensitive at 2 steps"
         );
 
-        click(&find_button(window, "Add part").expect("the composer has an Add part button"));
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(95, 180), (55, 180), (55, 180)])],
-        );
+        click(&find_button(window, "Add step").expect("the composer has an Add step button"));
+        wait_for_repeat_steps(ui, window, &workouts, 4, &[(95, 180), (55, 180), (55, 180)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || part_shows(
-                window, 3, "55", "110 W", "03:00"
+            ui.wait_until(SHOWN_DEADLINE, || step_shows(
+                window, 2, "55", "110 W", "03:00"
             )),
-            "the added part is not a copy of the last part"
+            "the added step is not a copy of the last step"
         );
 
         let mut expected = vec![(95, 180), (55, 180), (55, 180)];
         for _ in 4..=8 {
-            click(&find_button(window, "Add part").expect("the composer has an Add part button"));
-            let last = *expected.last().expect("a part to copy");
+            click(&find_button(window, "Add step").expect("the composer has an Add step button"));
+            let last = *expected.last().expect("a step to copy");
             expected.push(last);
-            wait_for_block_rows(ui, window, &workouts, &[pattern(4, &expected)]);
+            wait_for_repeat_steps(ui, window, &workouts, 4, &expected);
         }
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
@@ -3539,18 +3482,18 @@ fn adding_and_removing_parts_keeps_each_watts_with_its_target_and_limits_the_cou
                 "Block length 1:36:00"
             )
             .is_some()),
-            "four repetitions of eight 3:00 parts are not shown as a 1:36:00 block"
+            "four repetitions of eight 3:00 steps are not shown as a 1:36:00 block"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Add part")
+            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Add step")
                 .is_some_and(|button| !button.is_sensitive())),
-            "the Add part button stays sensitive at 8 parts"
+            "the Add step button stays sensitive at 8 steps"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || remove_part_buttons(window)
+            ui.wait_until(SHOWN_DEADLINE, || remove_step_buttons(window)
                 .iter()
                 .all(|button| button.is_sensitive())),
-            "the remove part buttons are not sensitive at 8 parts"
+            "the remove step buttons are not sensitive at 8 steps"
         );
     });
 }
@@ -3567,23 +3510,13 @@ fn a_restart_reloads_a_saved_pattern_with_its_edits_and_total_time() {
         new_workout(ui, window);
 
         click(
-            &find_button(window, "Add two-part pattern")
-                .expect("the composer has an Add two-part pattern button"),
+            &find_button(window, "Add two-step repeat")
+                .expect("the composer has an Add two-step repeat button"),
         );
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(4, &[(90, 180), (55, 180)])],
-        );
-        first_row(part_target_rows(window, 2), "Part 2 target").set_text("70");
-        first_row(repetitions_rows(window), "Repetitions").set_text("2");
-        wait_for_block_rows(
-            ui,
-            window,
-            &workouts,
-            &[pattern(2, &[(90, 180), (70, 180)])],
-        );
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 180), (55, 180)])]);
+        target_rows(window)[1].set_text("70");
+        duration_rows(window)[0].set_text("02:00");
+        wait_for_block_rows(ui, window, &workouts, &[repeat(4, &[(90, 120), (70, 180)])]);
         window.destroy();
         drop(first);
 
@@ -3595,8 +3528,8 @@ fn a_restart_reloads_a_saved_pattern_with_its_edits_and_total_time() {
                 relaunched,
                 "Untitled workout"
             )
-            .is_some_and(|row| row.subtitle().as_deref() == Some("12:00"))),
-            "the library does not list the saved pattern's 12:00 total"
+            .is_some_and(|row| row.subtitle().as_deref() == Some("20:00"))),
+            "the library does not list the saved pattern's 20:00 total"
         );
         let row = find_action_row(relaunched, "Untitled workout").expect("the row is listed");
         adw::prelude::ActionRowExt::activate(&row);
@@ -3604,14 +3537,15 @@ fn a_restart_reloads_a_saved_pattern_with_its_edits_and_total_time() {
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || repetitions_rows(relaunched)
                 .first()
-                .is_some_and(|row| row.text().as_str() == "2")
-                && part_shows(relaunched, 2, "70", "140 W", "03:00")),
-            "the reopened composer does not show the saved 2 repetitions and Part 2 at 70 percent"
+                .is_some_and(|row| row.text().as_str() == "4")
+                && step_shows(relaunched, 0, "90", "180 W", "02:00")
+                && step_shows(relaunched, 1, "70", "140 W", "03:00")),
+            "the reopened composer does not show the saved 4 repetitions, the edited 02:00 Step 1 and Step 2 at 70 percent"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(
                 relaunched,
-                "Total time 12:00"
+                "Total time 20:00"
             )
             .is_some()),
             "the reopened composer does not show the saved pattern's total time"

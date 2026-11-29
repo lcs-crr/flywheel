@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use flywheel::{MainWindow, MainWindowInit, ScreenHold, ScreenKeeper};
-use flywheel_core::{Block, Workout, WorkoutStore};
+use flywheel_core::{Block, PowerTarget, StepTarget, Workout, WorkoutStore};
 use flywheel_trainer::fake::FakeBackend;
 use gtk::prelude::WidgetExt;
 use relm4::Controller;
@@ -139,7 +139,7 @@ pub fn saved_block_list(dir: &Path) -> Option<Vec<Block>> {
     Some(workout.blocks.clone())
 }
 
-/// The steady blocks of the only saved workout, as (target percent, duration in seconds), or None while no single workout is saved. A ramp block has two targets, so a test that saves one reads it with `saved_block_list`.
+/// The steady blocks of the only saved workout, as (target percent, duration in seconds), or None while no single workout is saved. A custom step with one percentage target counts as a steady block of that percentage and its planned duration. A ramp block has two targets, so a test that saves one reads it with `saved_block_list`.
 pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
     saved_block_list(dir).map(|blocks| {
         blocks
@@ -150,6 +150,17 @@ pub fn saved_blocks(dir: &Path) -> Option<Vec<(u32, u32)>> {
                     duration_secs,
                     ..
                 } => (target_percent, duration_secs),
+                Block::Step { step } => match step.target {
+                    StepTarget::Power {
+                        target: PowerTarget::Percent { percent },
+                    } => (percent, step.duration_secs),
+                    _ => panic!(
+                        "the workout has a step without a single percentage target, which saved_blocks cannot show"
+                    ),
+                },
+                Block::Repeat { .. } => {
+                    panic!("the workout has a repeat block, which saved_blocks cannot show")
+                }
                 Block::Ramp { .. } => {
                     panic!("the workout has a ramp block, which saved_blocks cannot show")
                 }

@@ -13,8 +13,8 @@ const ID: &str = "00000000-0000-4000-8000-000000000008";
 fn workout(blocks: &[Block]) -> Workout {
     let mut workout = Workout::with_id(Uuid::parse_str(ID).expect("a valid id"), "Test workout")
         .expect("a valid name");
-    for &block in blocks {
-        workout.add_block(block).expect("the block fits");
+    for block in blocks {
+        workout.add_block(block.clone()).expect("the block fits");
     }
     workout
 }

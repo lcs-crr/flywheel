@@ -24,8 +24,8 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use flywheel_core::{
-    Format, Ftp, LoadOutcome, RememberedTrainer, RememberedWindow, Settings, SettingsError,
-    SettingsStore,
+    Format, Ftp, LoadOutcome, PowerZone, RememberedTrainer, RememberedWindow, Settings,
+    SettingsError, SettingsStore,
 };
 use flywheel_trainer::bluez::BluezBackend;
 use flywheel_trainer::{DiscoveredTrainer, TrainerBackend};
@@ -34,7 +34,7 @@ use relm4::component::ComponentBuilder;
 use relm4::prelude::*;
 use uuid::Uuid;
 
-use preferences::{Preferences, PreferencesOutput};
+use preferences::{Preferences, PreferencesInit, PreferencesOutput};
 use prompt::FtpPrompt;
 use trainer_status::{
     ConnectedTrainer, TrainerStatus, TrainerStatusInit, TrainerStatusInput, TrainerStatusOutput,
@@ -92,6 +92,8 @@ pub enum MainInput {
     OpenPreferences,
     /// The rider changed the FTP in Preferences to a valid value.
     FtpChanged(Ftp),
+    /// The rider changed the configured FTP-relative power zones.
+    PowerZonesChanged(Vec<PowerZone>),
     /// The rider closed Preferences.
     PreferencesClosed,
     /// The trainer status picked a trainer to remember, or forgot the remembered one.
@@ -175,6 +177,9 @@ impl SimpleComponent for MainWindow {
             .launch(WorkspaceInit {
                 workouts_dir: init.workouts_dir,
                 ftp: settings.as_ref().map(|settings| settings.ftp),
+                power_zones: settings
+                    .as_ref()
+                    .map_or_else(Vec::new, |settings| settings.power_zones.clone()),
                 trainer_button: trainer_status.widget().clone().upcast(),
                 ride_clock: init.ride_clock,
                 screen_keeper: init.screen_keeper,
@@ -249,17 +254,26 @@ impl SimpleComponent for MainWindow {
                 if self.preferences.is_some() {
                     return;
                 }
-                let preferences =
-                    Preferences::builder()
-                        .launch(ftp)
-                        .forward(sender.input_sender(), |output| match output {
-                            PreferencesOutput::FtpChanged(ftp) => MainInput::FtpChanged(ftp),
-                            PreferencesOutput::Closed => MainInput::PreferencesClosed,
-                        });
+                let preferences = Preferences::builder()
+                    .launch(PreferencesInit {
+                        ftp,
+                        power_zones: self
+                            .settings
+                            .as_ref()
+                            .map_or_else(Vec::new, |settings| settings.power_zones.clone()),
+                    })
+                    .forward(sender.input_sender(), |output| match output {
+                        PreferencesOutput::FtpChanged(ftp) => MainInput::FtpChanged(ftp),
+                        PreferencesOutput::PowerZonesChanged(zones) => {
+                            MainInput::PowerZonesChanged(zones)
+                        }
+                        PreferencesOutput::Closed => MainInput::PreferencesClosed,
+                    });
                 preferences.widget().present(Some(&self.window));
                 self.preferences = Some(preferences);
             }
             MainInput::FtpChanged(ftp) => self.set_ftp(ftp),
+            MainInput::PowerZonesChanged(zones) => self.set_power_zones(zones),
             MainInput::PreferencesClosed => self.preferences = None,
             MainInput::TrainerRemembered(trainer) => self.set_trainer(trainer),
             MainInput::TrainerConnected(trainer) => {
@@ -315,6 +329,17 @@ impl MainWindow {
         settings.ftp = ftp;
         self.save();
         self.workspace.emit(WorkspaceInput::SetFtp(ftp));
+    }
+
+    /// Sets the configured FTP-relative power zones, writes the settings and updates an open composer.
+    fn set_power_zones(&mut self, zones: Vec<PowerZone>) {
+        let Some(settings) = self.settings.as_mut() else {
+            log::warn!("power zones are not saved because there are no settings yet");
+            return;
+        };
+        settings.power_zones = zones.clone();
+        self.save();
+        self.workspace.emit(WorkspaceInput::SetPowerZones(zones));
     }
 
     /// Sets the remembered trainer, or clears it, and writes the settings. Nothing can be written before the settings exist, which is only while the first-launch prompt is open.

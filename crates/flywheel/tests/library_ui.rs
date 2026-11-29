@@ -79,7 +79,7 @@ fn unreadable_workout_files_do_not_stop_the_list_and_are_reported_and_left_alone
     let newer_file = workout_file(&workouts, 3);
     let corrupt = "{ not json";
     let newer = format!(
-        r#"{{"version": 2, "id": "{}", "name": "Later", "description": "", "blocks": []}}"#,
+        r#"{{"version": 3, "id": "{}", "name": "Later", "description": "", "blocks": []}}"#,
         Uuid::from_u128(3)
     );
     fs::write(&corrupt_file, corrupt).expect("the corrupt file can be written");

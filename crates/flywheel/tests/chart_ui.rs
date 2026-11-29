@@ -97,38 +97,50 @@ fn the_composer_shows_a_profile_chart_that_reads_empty_for_a_new_workout() {
 fn each_kind_of_block_changes_the_summary_the_composer_shows() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    // The composer has no free-ride choice any more, so the free ride is seeded in a saved file and the other kinds are added to it.
+    let mut kinds = Workout::with_id(Uuid::from_u128(3), "Kinds").expect("the name is valid");
+    kinds
+        .add_block(Block::free_ride(600).expect("the block is valid"))
+        .expect("the block fits");
+    save(&workouts, &kinds);
     run(move |ui| {
         let controller = launch(ui, &folder);
         let window = controller.widget();
         window.present();
-        new_workout(ui, window);
-
-        add_block(window, "Add steady block");
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Kinds")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        adw::prelude::ActionRowExt::activate(
+            &find_action_row(window, "Kinds").expect("the row is listed"),
+        );
         wait_for_summary(
             ui,
             window,
-            "Workout of 5:00 in 1 block. Block 1: steady, 5:00 at 100% (200 W).",
+            "Workout of 10:00 in 1 block. Block 1: Free ride, 10:00 at no target.",
         );
 
-        add_block(window, "Add ramp block");
+        add_block(window, "Add active block");
         wait_for_summary(
             ui,
             window,
-            "Workout of 15:00 in 2 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: ramp, 10:00 from 50% (100 W) to 100% (200 W).",
+            "Workout of 15:00 in 2 blocks. Block 1: Free ride, 10:00 at no target. Block 2: active, 5:00 at 75% (150 W).",
         );
 
-        add_block(window, "Add intervals block");
+        add_block(window, "Add ramp up");
         wait_for_summary(
             ui,
             window,
-            "Workout of 39:00 in 3 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 3: intervals, 4 times 3:00 at 100% (200 W) then 3:00 at 50% (100 W).",
+            "Workout of 19:00 in 3 blocks. Block 1: Free ride, 10:00 at no target. Block 2: active, 5:00 at 75% (150 W). Block 3: ramp, 4:00 from 60% (120 W) to 90% (180 W).",
         );
 
-        add_block(window, "Add free-ride block");
+        add_block(window, "Add two-step repeat");
         wait_for_summary(
             ui,
             window,
-            "Workout of 49:00 in 4 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 3: intervals, 4 times 3:00 at 100% (200 W) then 3:00 at 50% (100 W). Block 4: free ride, 10:00, no target.",
+            "Workout of 43:00 in 4 blocks. Block 1: Free ride, 10:00 at no target. Block 2: active, 5:00 at 75% (150 W). Block 3: ramp, 4:00 from 60% (120 W) to 90% (180 W). Block 4: 4 times, Step 1, 3:00 at 90% (180 W) then Step 2, 3:00 at 55% (110 W).",
         );
     });
 }
@@ -143,11 +155,11 @@ fn editing_the_target_and_the_duration_of_a_block_changes_the_summary() {
         window.present();
         new_workout(ui, window);
 
-        add_block(window, "Add steady block");
+        add_block(window, "Add active block");
         wait_for_summary(
             ui,
             window,
-            "Workout of 5:00 in 1 block. Block 1: steady, 5:00 at 100% (200 W).",
+            "Workout of 5:00 in 1 block. Block 1: active, 5:00 at 75% (150 W).",
         );
 
         assert!(
@@ -158,14 +170,14 @@ fn editing_the_target_and_the_duration_of_a_block_changes_the_summary() {
         wait_for_summary(
             ui,
             window,
-            "Workout of 5:00 in 1 block. Block 1: steady, 5:00 at 90% (180 W).",
+            "Workout of 5:00 in 1 block. Block 1: active, 5:00 at 90% (180 W).",
         );
 
         duration_rows(window)[0].set_text("10:30");
         wait_for_summary(
             ui,
             window,
-            "Workout of 10:30 in 1 block. Block 1: steady, 10:30 at 90% (180 W).",
+            "Workout of 10:30 in 1 block. Block 1: active, 10:30 at 90% (180 W).",
         );
     });
 }
@@ -180,11 +192,11 @@ fn a_changed_ftp_changes_the_watts_in_the_summary() {
         window.present();
         new_workout(ui, window);
 
-        add_block(window, "Add steady block");
+        add_block(window, "Add active block");
         wait_for_summary(
             ui,
             window,
-            "Workout of 5:00 in 1 block. Block 1: steady, 5:00 at 100% (200 W).",
+            "Workout of 5:00 in 1 block. Block 1: active, 5:00 at 75% (150 W).",
         );
 
         choose_preferences(window);
@@ -198,7 +210,7 @@ fn a_changed_ftp_changes_the_watts_in_the_summary() {
         wait_for_summary(
             ui,
             window,
-            "Workout of 5:00 in 1 block. Block 1: steady, 5:00 at 100% (250 W).",
+            "Workout of 5:00 in 1 block. Block 1: active, 5:00 at 75% (188 W).",
         );
     });
 }
@@ -213,12 +225,12 @@ fn moving_duplicating_and_deleting_blocks_changes_the_summary() {
         window.present();
         new_workout(ui, window);
 
-        add_block(window, "Add steady block");
-        add_block(window, "Add ramp block");
+        add_block(window, "Add active block");
+        add_block(window, "Add ramp up");
         wait_for_summary(
             ui,
             window,
-            "Workout of 15:00 in 2 blocks. Block 1: steady, 5:00 at 100% (200 W). Block 2: ramp, 10:00 from 50% (100 W) to 100% (200 W).",
+            "Workout of 9:00 in 2 blocks. Block 1: active, 5:00 at 75% (150 W). Block 2: ramp, 4:00 from 60% (120 W) to 90% (180 W).",
         );
 
         assert!(
@@ -234,21 +246,21 @@ fn moving_duplicating_and_deleting_blocks_changes_the_summary() {
         wait_for_summary(
             ui,
             window,
-            "Workout of 15:00 in 2 blocks. Block 1: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 2: steady, 5:00 at 100% (200 W).",
+            "Workout of 9:00 in 2 blocks. Block 1: ramp, 4:00 from 60% (120 W) to 90% (180 W). Block 2: active, 5:00 at 75% (150 W).",
         );
 
         click(&find_buttons_by_tooltip(window, "Duplicate block")[0]);
         wait_for_summary(
             ui,
             window,
-            "Workout of 25:00 in 3 blocks. Block 1: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 2: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 3: steady, 5:00 at 100% (200 W).",
+            "Workout of 13:00 in 3 blocks. Block 1: ramp, 4:00 from 60% (120 W) to 90% (180 W). Block 2: ramp, 4:00 from 60% (120 W) to 90% (180 W). Block 3: active, 5:00 at 75% (150 W).",
         );
 
         click(&find_buttons_by_tooltip(window, "Delete block")[0]);
         wait_for_summary(
             ui,
             window,
-            "Workout of 15:00 in 2 blocks. Block 1: ramp, 10:00 from 50% (100 W) to 100% (200 W). Block 2: steady, 5:00 at 100% (200 W).",
+            "Workout of 9:00 in 2 blocks. Block 1: ramp, 4:00 from 60% (120 W) to 90% (180 W). Block 2: active, 5:00 at 75% (150 W).",
         );
     });
 }
@@ -278,7 +290,7 @@ fn a_six_hour_workout_with_a_300_percent_block_and_a_one_second_block_is_profile
         wait_for_summary(
             ui,
             window,
-            "Workout of 6:00:00 in 2 blocks. Block 1: steady, 5:59:59 at 300% (600 W). Block 2: free ride, 0:01, no target.",
+            "Workout of 6:00:00 in 2 blocks. Block 1: Step, 5:59:59 at 300% (600 W). Block 2: free ride, 0:01, no target.",
         );
     });
 }

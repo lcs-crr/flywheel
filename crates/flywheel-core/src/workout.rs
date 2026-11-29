@@ -4,15 +4,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::block::{Block, PatternPart, Purpose};
+use crate::block::{Block, PatternPart, PowerTarget, Purpose, StepTarget, WorkoutStep};
 use crate::limits::{
-    LimitError, PATTERN_PARTS_MIN, TARGET_PERCENT_MAX, check_block_secs, check_end_percent,
-    check_repetitions, check_rest_percent, check_rest_secs, check_start_percent, check_steps,
-    check_target_percent, check_work_percent, check_work_secs, check_workout_secs, checked_name,
+    LimitError, PATTERN_PARTS_MAX, PATTERN_PARTS_MIN, TARGET_PERCENT_MAX, check_block_secs,
+    check_end_percent, check_repetitions, check_rest_percent, check_rest_secs, check_start_percent,
+    check_steps, check_target_percent, check_work_percent, check_work_secs, check_workout_secs,
+    checked_name,
 };
 
 /// The file format version this release writes, and the newest it reads.
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 2;
+/// The oldest workout file version this release can read.
+const OLDEST_FORMAT_VERSION: u32 = 1;
 
 /// How many percentage points of FTP a steady warm-up rises when it is made to rise, before the end is capped at the top of the range.
 const WARM_UP_RISE_POINTS: u32 = 30;
@@ -121,9 +124,200 @@ impl Workout {
         Ok(())
     }
 
+    /// Converts valid legacy blocks into editable custom steps when a workout enters the composer.
+    /// Blocks with a duration below the new five-second minimum stay in their original form.
+    pub fn convert_legacy_steps(&mut self) -> bool {
+        let mut changed = false;
+        let old_blocks = std::mem::take(&mut self.blocks);
+        self.blocks = old_blocks
+            .into_iter()
+            .map(|block| match block {
+                Block::Steady {
+                    target_percent,
+                    duration_secs,
+                    purpose,
+                } => {
+                    let old = Block::Steady {
+                        target_percent,
+                        duration_secs,
+                        purpose,
+                    };
+                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
+                        return old;
+                    }
+                    let name = purpose
+                        .map_or_else(|| "Step".to_owned(), |purpose| purpose.label().to_owned());
+                    let target = StepTarget::Power {
+                        target: PowerTarget::Percent {
+                            percent: target_percent,
+                        },
+                    };
+                    convert_one_step(&name, target, duration_secs)
+                        .and_then(|step| Block::step(step).ok())
+                        .map_or(old.clone(), |new| {
+                            changed = true;
+                            new
+                        })
+                }
+                Block::Ramp {
+                    start_percent,
+                    end_percent,
+                    duration_secs,
+                    purpose,
+                } => {
+                    let old = Block::Ramp {
+                        start_percent,
+                        end_percent,
+                        duration_secs,
+                        purpose,
+                    };
+                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
+                        return old;
+                    }
+                    let name = purpose
+                        .map_or_else(|| "Ramp".to_owned(), |purpose| purpose.label().to_owned());
+                    convert_one_step(
+                        &name,
+                        StepTarget::Ramp {
+                            start_percent,
+                            end_percent,
+                        },
+                        duration_secs,
+                    )
+                    .and_then(|step| Block::step(step).ok())
+                    .map_or(old.clone(), |new| {
+                        changed = true;
+                        new
+                    })
+                }
+                Block::SteppedRamp {
+                    start_percent,
+                    end_percent,
+                    steps,
+                    step_secs,
+                } => {
+                    let old = Block::SteppedRamp {
+                        start_percent,
+                        end_percent,
+                        steps,
+                        step_secs,
+                    };
+                    let duration_secs = old.duration_secs();
+                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
+                        return old;
+                    }
+                    convert_one_step(
+                        "Ramp",
+                        StepTarget::SteppedRamp {
+                            start_percent,
+                            end_percent,
+                            steps,
+                        },
+                        duration_secs,
+                    )
+                    .and_then(|step| Block::step(step).ok())
+                    .map_or(old.clone(), |new| {
+                        changed = true;
+                        new
+                    })
+                }
+                Block::Intervals {
+                    repetitions,
+                    work_percent,
+                    work_secs,
+                    rest_percent,
+                    rest_secs,
+                } => {
+                    let old = Block::Intervals {
+                        repetitions,
+                        work_percent,
+                        work_secs,
+                        rest_percent,
+                        rest_secs,
+                    };
+                    let mut steps = Vec::new();
+                    let work = convert_one_step(
+                        "Work",
+                        StepTarget::Power {
+                            target: PowerTarget::Percent {
+                                percent: work_percent,
+                            },
+                        },
+                        work_secs,
+                    );
+                    let Some(work) = work else {
+                        return old;
+                    };
+                    steps.push(work);
+                    if rest_secs > 0 {
+                        let Some(rest) = convert_one_step(
+                            "Recovery",
+                            StepTarget::Power {
+                                target: PowerTarget::Percent {
+                                    percent: rest_percent,
+                                },
+                            },
+                            rest_secs,
+                        ) else {
+                            return old;
+                        };
+                        steps.push(rest);
+                    }
+                    Block::repeat(repetitions, &steps).map_or(old, |new| {
+                        changed = true;
+                        new
+                    })
+                }
+                Block::Pattern { repetitions, parts } => {
+                    let old = Block::Pattern { repetitions, parts };
+                    let Block::Pattern { parts, .. } = &old else {
+                        unreachable!()
+                    };
+                    let steps: Option<Vec<_>> = parts
+                        .as_slice()
+                        .iter()
+                        .enumerate()
+                        .map(|(index, part)| {
+                            convert_one_step(
+                                &format!("Step {}", index + 1),
+                                StepTarget::Power {
+                                    target: PowerTarget::Percent {
+                                        percent: part.target_percent,
+                                    },
+                                },
+                                part.duration_secs,
+                            )
+                        })
+                        .collect();
+                    let Some(steps) = steps else {
+                        return old;
+                    };
+                    Block::repeat(repetitions, &steps).map_or(old, |new| {
+                        changed = true;
+                        new
+                    })
+                }
+                Block::FreeRide { duration_secs } => {
+                    let old = Block::FreeRide { duration_secs };
+                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
+                        return old;
+                    }
+                    convert_one_step("Free ride", StepTarget::FreeRide, duration_secs)
+                        .and_then(|step| Block::step(step).ok())
+                        .map_or(old.clone(), |new| {
+                            changed = true;
+                            new
+                        })
+                }
+                step_or_repeat @ (Block::Step { .. } | Block::Repeat { .. }) => step_or_repeat,
+            })
+            .collect();
+        changed
+    }
+
     /// Inserts a copy of the block at `index` right after it. Nothing happens when there is no block at `index`. A copy that takes the workout past six hours is refused and the workout is unchanged.
     pub fn duplicate_block(&mut self, index: usize) -> Result<(), LimitError> {
-        let Some(&block) = self.blocks.get(index) else {
+        let Some(block) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
         check_workout_secs(self.total_secs() + u64::from(block.duration_secs()))?;
@@ -154,11 +348,11 @@ impl Workout {
 
     /// Makes the steady warm-up at `index` rise: it becomes a warm-up ramp that starts at its target and ends 30 percentage points higher. Its duration and purpose stay, and the total length of the workout is unchanged. A block that is not a steady warm-up is left alone, and so is a missing one.
     pub fn make_rising(&mut self, index: usize) -> Result<(), LimitError> {
-        let Some(&Block::Steady {
+        let Some(Block::Steady {
             target_percent,
             duration_secs,
             purpose: Some(Purpose::WarmUp),
-        }) = self.blocks.get(index)
+        }) = self.blocks.get(index).cloned()
         else {
             return Ok(());
         };
@@ -173,12 +367,12 @@ impl Workout {
 
     /// Makes the warm-up ramp at `index` steady: it becomes a steady warm-up at its start target, with the same duration and purpose. The total length of the workout is unchanged. A block that is not a warm-up ramp is left alone, and so is a missing one.
     pub fn make_steady(&mut self, index: usize) -> Result<(), LimitError> {
-        let Some(&Block::Ramp {
+        let Some(Block::Ramp {
             start_percent,
             duration_secs,
             purpose: Some(Purpose::WarmUp),
             ..
-        }) = self.blocks.get(index)
+        }) = self.blocks.get(index).cloned()
         else {
             return Ok(());
         };
@@ -256,7 +450,7 @@ impl Workout {
 
     /// Turns the ramp at `index` into a stepped ramp from the same start to the same end, in four equal steps that last a quarter of the ramp each, and at least a second. A ramp whose length is not a multiple of four seconds loses the seconds left over, up to three, so the stepped ramp is never longer than the ramp was, unless the ramp lasted under four seconds. A ramp with a purpose, a block of another kind and a missing index are left alone. A stepped ramp that takes the workout past six hours is refused and the workout is unchanged.
     pub fn make_stepped(&mut self, index: usize) -> Result<(), LimitError> {
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
         let Block::Ramp {
@@ -264,35 +458,38 @@ impl Workout {
             end_percent,
             duration_secs,
             purpose: None,
-        } = old
+        } = &old
         else {
             return Ok(());
         };
-        let step_secs = (duration_secs / STEPS_FROM_RAMP).max(1);
-        let block = Block::stepped_ramp(start_percent, end_percent, STEPS_FROM_RAMP, step_secs)?;
+        let step_secs = (*duration_secs / STEPS_FROM_RAMP).max(1);
+        let block = Block::stepped_ramp(*start_percent, *end_percent, STEPS_FROM_RAMP, step_secs)?;
         self.replace_block(index, old, block)
     }
 
     /// Turns the stepped ramp at `index` into a ramp with no purpose from the same start to the same end, lasting as long as its steps together. A block of another kind and a missing index are left alone. A ramp that takes the workout past six hours is refused and the workout is unchanged.
     pub fn make_continuous(&mut self, index: usize) -> Result<(), LimitError> {
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
         let Block::SteppedRamp {
             start_percent,
             end_percent,
             ..
-        } = old
+        } = &old
         else {
             return Ok(());
         };
-        let block = Block::ramp(start_percent, end_percent, old.duration_secs())?;
+        let block = Block::ramp(*start_percent, *end_percent, old.duration_secs())?;
         self.replace_block(index, old, block)
     }
 
-    /// Sets the repetitions of the intervals or pattern block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
+    /// Sets the repetitions of the intervals, pattern or repeat block at `index`, keeping its other fields. A count outside 1 to 99 is refused whatever the block at `index` is. A block that would make the workout pass six hours is refused and the workout is unchanged. A block of another kind is left alone.
     pub fn set_repetitions(&mut self, index: usize, repetitions: u32) -> Result<(), LimitError> {
         check_repetitions(repetitions)?;
+        if let Some(Block::Repeat { .. }) = self.blocks.get(index) {
+            return self.set_custom_repetitions(index, repetitions);
+        }
         if let Some(Block::Pattern { .. }) = self.blocks.get(index) {
             return self.replace_pattern(index, |_, parts| Ok((repetitions, parts)));
         }
@@ -330,6 +527,91 @@ impl Workout {
     pub fn set_rest_duration(&mut self, index: usize, rest_secs: u32) -> Result<(), LimitError> {
         check_rest_secs(rest_secs)?;
         self.replace_intervals(index, |parts| IntervalsParts { rest_secs, ..parts })
+    }
+
+    /// Updates one custom step, validates the block and workout total, and leaves the workout
+    /// unchanged if the edit breaks a limit. A `Step` uses part index 0; `Repeat` uses its part
+    /// index. Other block kinds and missing steps are left alone.
+    pub fn update_custom_step(
+        &mut self,
+        index: usize,
+        part: usize,
+        change: impl FnOnce(&mut WorkoutStep),
+    ) -> Result<(), LimitError> {
+        let Some(old) = self.blocks.get(index).cloned() else {
+            return Ok(());
+        };
+        let mut edited = old.clone();
+        let step = match &mut edited {
+            Block::Step { step } if part == 0 => Some(step),
+            Block::Repeat { steps, .. } => steps.get_mut(part),
+            _ => None,
+        };
+        let Some(step) = step else {
+            return Ok(());
+        };
+        change(step);
+        edited.check()?;
+        self.replace_block(index, old, edited)
+    }
+
+    /// Changes the repetition count of a custom repeat block, validating its resulting duration.
+    pub fn set_custom_repetitions(
+        &mut self,
+        index: usize,
+        repetitions: u32,
+    ) -> Result<(), LimitError> {
+        let Some(old) = self.blocks.get(index).cloned() else {
+            return Ok(());
+        };
+        let Block::Repeat { steps, .. } = &old else {
+            return Ok(());
+        };
+        let block = Block::repeat(repetitions, steps)?;
+        self.replace_block(index, old, block)
+    }
+
+    /// Adds a custom repeat step by copying the last step. A repeat already at the part limit is refused.
+    pub fn add_custom_repeat_step(&mut self, index: usize) -> Result<(), LimitError> {
+        let Some(old) = self.blocks.get(index).cloned() else {
+            return Ok(());
+        };
+        let Block::Repeat { repetitions, steps } = &old else {
+            return Ok(());
+        };
+        if steps.len() >= PATTERN_PARTS_MAX {
+            return Err(LimitError::TooManyParts);
+        }
+        let mut steps = steps.clone();
+        if let Some(last) = steps.last().cloned() {
+            steps.push(last);
+        }
+        let block = Block::repeat(*repetitions, &steps)?;
+        self.replace_block(index, old, block)
+    }
+
+    /// Removes a custom repeat step. A repeat must keep at least two steps.
+    pub fn remove_custom_repeat_step(
+        &mut self,
+        index: usize,
+        part: usize,
+    ) -> Result<(), LimitError> {
+        let Some(old) = self.blocks.get(index).cloned() else {
+            return Ok(());
+        };
+        let Block::Repeat { repetitions, steps } = &old else {
+            return Ok(());
+        };
+        if part >= steps.len() {
+            return Ok(());
+        }
+        if steps.len() <= PATTERN_PARTS_MIN {
+            return Err(LimitError::TooFewParts);
+        }
+        let mut steps = steps.clone();
+        steps.remove(part);
+        let block = Block::repeat(*repetitions, &steps)?;
+        self.replace_block(index, old, block)
     }
 
     /// Sets the target of one part of the pattern block at `index`, counted from 0, keeping its other fields. A target outside 1 to 300 percent is refused whatever the block at `index` is. A part that is not in the block, or a block of another kind, leaves the workout alone.
@@ -390,18 +672,18 @@ impl Workout {
     /// Sets the duration of the steady, ramp or free-ride block at `index` in seconds, keeping its targets. A duration that breaks a block limit, or that takes the workout past six hours, is refused and the workout is unchanged. An intervals, stepped ramp or pattern block lasts as long as its parts, so it is left alone and the call returns Ok without a change.
     pub fn set_duration(&mut self, index: usize, duration_secs: u32) -> Result<(), LimitError> {
         check_block_secs(duration_secs)?;
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
-        let resized = match old {
+        let resized = match &old {
             Block::Steady {
                 target_percent,
                 purpose,
                 ..
             } => Block::Steady {
-                target_percent,
+                target_percent: *target_percent,
                 duration_secs,
-                purpose,
+                purpose: *purpose,
             },
             Block::Ramp {
                 start_percent,
@@ -409,14 +691,24 @@ impl Workout {
                 purpose,
                 ..
             } => Block::Ramp {
-                start_percent,
-                end_percent,
+                start_percent: *start_percent,
+                end_percent: *end_percent,
                 duration_secs,
-                purpose,
+                purpose: *purpose,
             },
             Block::FreeRide { .. } => Block::FreeRide { duration_secs },
+            Block::Step { step } => {
+                let mut step = step.clone();
+                step.duration_secs = duration_secs;
+                let block = Block::Step { step };
+                block.check()?;
+                block
+            }
             // An intervals, stepped ramp or pattern block lasts as long as its parts, so its length is set through them.
-            Block::Intervals { .. } | Block::SteppedRamp { .. } | Block::Pattern { .. } => {
+            Block::Intervals { .. }
+            | Block::SteppedRamp { .. }
+            | Block::Pattern { .. }
+            | Block::Repeat { .. } => {
                 return Ok(());
             }
         };
@@ -434,7 +726,7 @@ impl Workout {
         index: usize,
         change: impl FnOnce(IntervalsParts) -> IntervalsParts,
     ) -> Result<(), LimitError> {
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
         let Block::Intervals {
@@ -443,16 +735,16 @@ impl Workout {
             work_secs,
             rest_percent,
             rest_secs,
-        } = old
+        } = &old
         else {
             return Ok(());
         };
         let parts = change(IntervalsParts {
-            repetitions,
-            work_percent,
-            work_secs,
-            rest_percent,
-            rest_secs,
+            repetitions: *repetitions,
+            work_percent: *work_percent,
+            work_secs: *work_secs,
+            rest_percent: *rest_percent,
+            rest_secs: *rest_secs,
         });
         let block = Block::intervals(
             parts.repetitions,
@@ -476,13 +768,13 @@ impl Workout {
         index: usize,
         change: impl FnOnce(u32, Vec<PatternPart>) -> Result<(u32, Vec<PatternPart>), LimitError>,
     ) -> Result<(), LimitError> {
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
-        let Block::Pattern { repetitions, parts } = old else {
+        let Block::Pattern { repetitions, parts } = &old else {
             return Ok(());
         };
-        let (repetitions, parts) = change(repetitions, parts.as_slice().to_vec())?;
+        let (repetitions, parts) = change(*repetitions, parts.as_slice().to_vec())?;
         let block = Block::pattern(repetitions, &parts)?;
         self.replace_block(index, old, block)
     }
@@ -493,7 +785,7 @@ impl Workout {
         index: usize,
         change: impl FnOnce(SteppedParts) -> SteppedParts,
     ) -> Result<(), LimitError> {
-        let Some(&old) = self.blocks.get(index) else {
+        let Some(old) = self.blocks.get(index).cloned() else {
             return Ok(());
         };
         let Block::SteppedRamp {
@@ -501,15 +793,15 @@ impl Workout {
             end_percent,
             steps,
             step_secs,
-        } = old
+        } = &old
         else {
             return Ok(());
         };
         let parts = change(SteppedParts {
-            start_percent,
-            end_percent,
-            steps,
-            step_secs,
+            start_percent: *start_percent,
+            end_percent: *end_percent,
+            steps: *steps,
+            step_secs: *step_secs,
         });
         let block = Block::stepped_ramp(
             parts.start_percent,
@@ -570,7 +862,7 @@ impl Workout {
                 supported: FORMAT_VERSION,
             });
         }
-        if found != FORMAT_VERSION {
+        if found < OLDEST_FORMAT_VERSION {
             return Err(WorkoutError::UnsupportedVersion { found });
         }
         let file: FileFormat = serde_json::from_str(text).map_err(WorkoutError::Malformed)?;
@@ -583,6 +875,10 @@ impl Workout {
         workout.validate().map_err(WorkoutError::Invalid)?;
         Ok(workout)
     }
+}
+
+fn convert_one_step(name: &str, target: StepTarget, duration_secs: u32) -> Option<WorkoutStep> {
+    WorkoutStep::new(name, target, duration_secs).ok()
 }
 
 /// Sorts workouts by name, ignoring case, and then by id so that two workouts with the same name always come in the same order.

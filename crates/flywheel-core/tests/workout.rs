@@ -1,9 +1,9 @@
 //! The workout model: its limits, the steady block, the watts a target resolves to, the editing rules, and the JSON file format.
 
 use flywheel_core::{
-    Block, Ftp, LimitError, PatternPart, Purpose, Workout, WorkoutError, parse_block_duration,
-    parse_repetitions, parse_rest_duration, parse_steps, parse_target_percent, parse_work_duration,
-    sort_workouts, stepped_level, target_watts,
+    Block, Ftp, LimitError, PatternPart, PowerTarget, Purpose, StepTarget, Workout, WorkoutError,
+    WorkoutStep, parse_block_duration, parse_repetitions, parse_rest_duration, parse_steps,
+    parse_target_percent, parse_work_duration, sort_workouts, stepped_level, target_watts,
 };
 use uuid::Uuid;
 
@@ -201,7 +201,7 @@ fn a_workout_file_is_versioned_and_tags_each_block_with_its_kind() {
     workout.add_block(steady(88, 600)).expect("fits");
     let value: serde_json::Value =
         serde_json::from_str(&workout.to_json()).expect("the JSON parses");
-    assert_eq!(value["version"], 1);
+    assert_eq!(value["version"], 2);
     assert_eq!(value["id"], ID);
     assert_eq!(value["name"], "Sweet spot");
     assert_eq!(value["description"], "Two blocks");
@@ -236,14 +236,14 @@ fn an_unknown_block_kind_makes_the_file_unreadable() {
 #[test]
 fn a_newer_version_is_reported_as_newer_even_when_its_blocks_have_unknown_kinds() {
     let text = format!(
-        r#"{{"version": 2, "id": "{ID}", "name": "Future", "description": "",
+        r#"{{"version": 3, "id": "{ID}", "name": "Future", "description": "",
             "blocks": [{{"kind": "ramp", "start_percent": 50}}]}}"#
     );
     assert!(matches!(
         Workout::from_json(&text),
         Err(WorkoutError::NewerVersion {
-            found: 2,
-            supported: 1
+            found: 3,
+            supported: 2
         })
     ));
 }
@@ -1290,7 +1290,7 @@ fn a_cool_down_survives_a_json_round_trip_with_its_purpose() {
 }
 
 #[test]
-fn a_version_one_file_without_purposes_loads_with_none_and_saves_back_unchanged() {
+fn a_version_one_file_without_purposes_loads_and_saves_as_the_current_version() {
     let text = r#"{
   "version": 1,
   "id": "00000000-0000-4000-8000-000000000001",
@@ -1315,7 +1315,9 @@ fn a_version_one_file_without_purposes_loads_with_none_and_saves_back_unchanged(
     assert_eq!(workout.blocks, vec![steady(88, 600), ramp(50, 100, 300)]);
     assert_eq!(workout.blocks[0].purpose(), None);
     assert_eq!(workout.blocks[1].purpose(), None);
-    assert_eq!(workout.to_json(), text, "re-saving changed the file");
+    let saved: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the saved JSON parses");
+    assert_eq!(saved["version"], 2);
 }
 
 #[test]
@@ -1787,7 +1789,7 @@ fn a_stepped_ramp_survives_a_json_round_trip_tagged_with_its_kind_and_four_field
 }
 
 #[test]
-fn a_file_with_a_continuous_ramp_still_reads_as_a_ramp_and_saves_back_unchanged() {
+fn a_file_with_a_continuous_ramp_still_reads_as_a_ramp_and_saves_as_the_current_version() {
     let text = r#"{
   "version": 1,
   "id": "00000000-0000-4000-8000-000000000001",
@@ -1805,7 +1807,18 @@ fn a_file_with_a_continuous_ramp_still_reads_as_a_ramp_and_saves_back_unchanged(
 "#;
     let workout = Workout::from_json(text).expect("the file loads");
     assert_eq!(workout.blocks, vec![ramp(90, 60, 240)]);
-    assert_eq!(workout.to_json(), text, "re-saving changed the file");
+    let saved: serde_json::Value =
+        serde_json::from_str(&workout.to_json()).expect("the saved JSON parses");
+    assert_eq!(saved["version"], 2);
+    assert_eq!(
+        saved["blocks"][0],
+        serde_json::json!({
+            "kind": "ramp",
+            "start_percent": 90,
+            "end_percent": 60,
+            "duration_secs": 240
+        })
+    );
 }
 
 #[test]
@@ -2040,7 +2053,7 @@ fn remove_part_drops_that_part_and_stops_at_two_parts() {
 fn a_pattern_with_a_part_added_then_removed_equals_the_original() {
     let original = pattern(4, &[part(90, 180), part(55, 180)]);
     let mut workout = workout("Pattern");
-    workout.add_block(original).expect("fits");
+    workout.add_block(original.clone()).expect("fits");
     workout.add_part(0).expect("fits");
     workout.remove_part(0, 2).expect("fits");
     assert_eq!(workout.blocks[0], original);
@@ -2138,4 +2151,84 @@ fn set_duration_leaves_a_pattern_alone_because_its_length_is_its_parts() {
         workout.blocks[0],
         pattern(4, &[part(90, 180), part(55, 180)])
     );
+}
+
+#[test]
+fn custom_range_steps_validate_and_round_trip_without_ambiguous_json_tags() {
+    let target = PowerTarget::range(100, 101).expect("valid range");
+    let mut step =
+        WorkoutStep::new("Active", StepTarget::Power { target }, 300).expect("valid custom step");
+    step.notes = "Keep it controlled".to_owned();
+    step.cadence_target = Some(90);
+    step.open_ended = true;
+
+    let mut workout = workout("Range ride");
+    workout
+        .add_block(Block::step(step).expect("valid block"))
+        .expect("fits");
+    let json = workout.to_json();
+    let value: serde_json::Value = serde_json::from_str(&json).expect("the JSON parses");
+    assert_eq!(value["version"], 2);
+    assert_eq!(
+        value["blocks"][0]["step"]["target"],
+        serde_json::json!({
+            "kind": "power",
+            "target": {"kind": "range", "lower_percent": 100, "upper_percent": 101}
+        })
+    );
+    assert_eq!(
+        Workout::from_json(&json).expect("the saved workout loads"),
+        workout
+    );
+}
+
+#[test]
+fn a_power_range_resolves_its_exact_midpoint_before_rounding_watts() {
+    let range = PowerTarget::range(100, 101).expect("valid range");
+    assert_eq!(range.midpoint_watts(ftp(200)), 201);
+}
+
+#[test]
+fn custom_steps_have_a_five_second_minimum_and_stepped_ramps_keep_equal_stages() {
+    let target = StepTarget::Power {
+        target: PowerTarget::percent(75).expect("valid target"),
+    };
+    assert_eq!(
+        WorkoutStep::new("Short", target.clone(), 4),
+        Err(LimitError::InvalidStepDuration)
+    );
+    assert!(WorkoutStep::new("Short", target, 5).is_ok());
+
+    let stepped = StepTarget::SteppedRamp {
+        start_percent: 60,
+        end_percent: 90,
+        steps: 4,
+    };
+    assert!(WorkoutStep::new("Ramp up", stepped.clone(), 240).is_ok());
+    assert_eq!(
+        WorkoutStep::new("Ramp up", stepped, 241),
+        Err(LimitError::UnequalSteppedRampDuration)
+    );
+}
+
+#[test]
+fn repeat_steps_are_stored_once_and_their_planned_duration_is_repeated() {
+    let target = StepTarget::Power {
+        target: PowerTarget::percent(75).expect("valid target"),
+    };
+    let steps = [
+        WorkoutStep::new("Work", target.clone(), 30).expect("valid step"),
+        WorkoutStep::new("Recovery", target, 30).expect("valid step"),
+    ];
+    let block = Block::repeat(4, &steps).expect("valid repeat");
+    assert_eq!(block.duration_secs(), 240);
+    let Block::Repeat {
+        repetitions,
+        steps: stored,
+    } = block
+    else {
+        panic!("the new repeat uses the custom-step representation");
+    };
+    assert_eq!(repetitions, 4);
+    assert_eq!(stored, steps);
 }

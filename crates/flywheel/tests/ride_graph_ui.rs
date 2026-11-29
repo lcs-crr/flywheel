@@ -19,8 +19,9 @@ use common::widgets::{
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{
-    Block, Ftp, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
-    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, Viewport, Workout, summary,
+    Block, Ftp, PowerTarget, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT,
+    RAMP_STEP_SECS, RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, StepTarget, Viewport, Workout,
+    WorkoutStep, summary,
 };
 use flywheel_trainer::fake::{Command, FakeBackend};
 use flywheel_trainer::{Features, Reading};
@@ -894,6 +895,63 @@ fn the_graph_reads_out_the_workout_as_the_summary_for_the_ftp_in_settings() {
             summary(&saved, Some(ftp)),
             "the graph does not read out the workout with the FTP's watts"
         );
+    });
+}
+
+#[test]
+fn the_graph_uses_an_open_ended_steps_planned_duration_for_the_workout_estimate() {
+    run(|ui| {
+        let open = WorkoutStep {
+            open_ended: true,
+            ..WorkoutStep::new(
+                "Open step",
+                StepTarget::Power {
+                    target: PowerTarget::percent(100).expect("a valid target"),
+                },
+                10,
+            )
+            .expect("a valid step")
+        };
+        let next = WorkoutStep::new(
+            "Next step",
+            StepTarget::Power {
+                target: PowerTarget::percent(75).expect("a valid target"),
+            },
+            20,
+        )
+        .expect("a valid step");
+        let mut saved = Workout::new("Open ride").expect("a valid name");
+        saved
+            .add_block(Block::step(open).expect("a valid step block"))
+            .expect("room for the step");
+        saved
+            .add_block(Block::step(next).expect("a valid step block"))
+            .expect("room for the next step");
+        let folder = folder_with_workout(&saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Open ride");
+        advance(ui, &clock, secs(5));
+        wait_for_now(ui, &window, 0.0);
+        wait_for_segments(ui, &window, "0-10 100%;10-30 75%");
+        assert_eq!(view(&window), Some((0, 30)));
+        let read_out = shown_graph(&window)
+            .expect("the ride graph is shown")
+            .property::<String>("summary");
+        assert_eq!(
+            read_out,
+            summary(&saved, Some(Ftp::new(200).expect("a valid FTP")))
+        );
+
+        advance(ui, &clock, secs(12));
+        wait_for_now(ui, &window, 10.0);
+        click(&find_button(&window, "Advance step").expect("the Advance step button"));
+        wait_for_label(ui, &window, "Block 2 of 2 · Next step");
+        wait_for_now(ui, &window, 10.0);
+        assert_eq!(view(&window), Some((0, 30)));
     });
 }
 

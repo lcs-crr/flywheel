@@ -13,6 +13,9 @@ pub const TARGET_PERCENT_MAX: u32 = 300;
 /// The shortest block, in seconds.
 pub const BLOCK_SECS_MIN: u32 = 1;
 
+/// The shortest duration allowed for a custom workout step, in seconds.
+pub const CUSTOM_STEP_SECS_MIN: u32 = 5;
+
 /// The longest block, and the longest workout, in seconds: six hours.
 pub const BLOCK_SECS_MAX: u32 = 21_600;
 
@@ -49,6 +52,16 @@ pub enum LimitError {
     NameTooLong,
     #[error("Target must be a whole percent from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}.")]
     InvalidTarget,
+    #[error("A power range must have its lower target at or below its upper target.")]
+    InvalidPowerRange,
+    #[error("A configured power zone needs a name.")]
+    InvalidZoneName,
+    #[error("The 8- and 20-minute FTP tests cannot be duplicated.")]
+    BuiltInTestCannotBeCopied,
+    #[error("A stepped ramp's planned duration must divide evenly across its steps.")]
+    UnequalSteppedRampDuration,
+    #[error("Cadence must be a whole number of revolutions per minute or empty.")]
+    InvalidCadence,
     #[error(
         "Start target must be a whole percent from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}."
     )]
@@ -63,6 +76,8 @@ pub enum LimitError {
     InvalidSteps,
     #[error("A pattern needs at least {PATTERN_PARTS_MIN} parts.")]
     TooFewParts,
+    #[error("A repeat needs at least one step.")]
+    TooFewRepeatSteps,
     #[error("A pattern has at most {PATTERN_PARTS_MAX} parts.")]
     TooManyParts,
     #[error(
@@ -79,6 +94,8 @@ pub enum LimitError {
     InvalidRestDuration,
     #[error("Duration must be mm:ss, from 0:01 to 360:00.")]
     InvalidDuration,
+    #[error("A custom step must last at least 5 seconds and at most 6 hours.")]
+    InvalidStepDuration,
     #[error("A block can last at most 6 hours.")]
     BlockTooLong,
     #[error("A workout can last at most 6 hours.")]
@@ -228,6 +245,15 @@ pub(crate) fn check_block_secs(secs: u32) -> Result<(), LimitError> {
         Ok(())
     } else {
         Err(LimitError::InvalidDuration)
+    }
+}
+
+/// Checks the duration of a custom step: five seconds to six hours.
+pub(crate) fn check_step_secs(secs: u32) -> Result<(), LimitError> {
+    if (CUSTOM_STEP_SECS_MIN..=BLOCK_SECS_MAX).contains(&secs) {
+        Ok(())
+    } else {
+        Err(LimitError::InvalidStepDuration)
     }
 }
 

@@ -35,7 +35,7 @@ fn erg_expected(name: &str, ftp: u32, rows: &[&str]) -> String {
 fn workout_with(blocks: &[Block]) -> Workout {
     let mut workout = Workout::new("Test Workout A").unwrap();
     for block in blocks {
-        workout.add_block(*block).unwrap();
+        workout.add_block(block.clone()).unwrap();
     }
     workout
 }
@@ -97,45 +97,20 @@ fn a_workout_of_several_blocks_is_written_in_order_with_a_step_where_the_power_c
 }
 
 #[test]
-fn intervals_are_written_as_their_expanded_steady_blocks_with_rest_between_the_work() {
-    // Three repetitions of one minute at 120 percent and one minute at 50 percent.
-    let workout = workout_with(&[Block::intervals(3, 120, 60, 50, 60).unwrap()]);
+fn mrc_refuses_intervals() {
+    let workout = workout_with(&[Block::intervals(3, 110, 60, 50, 30).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
-        mrc_expected(
-            "Test Workout A",
-            &[
-                "0.00\t120.00",
-                "1.00\t120.00",
-                "1.00\t50.00",
-                "2.00\t50.00",
-                "2.00\t120.00",
-                "3.00\t120.00",
-                "3.00\t50.00",
-                "4.00\t50.00",
-                "4.00\t120.00",
-                "5.00\t120.00",
-                "5.00\t50.00",
-                "6.00\t50.00",
-            ],
-        )
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::Repeat)
     );
 }
 
 #[test]
-fn intervals_with_no_rest_are_written_as_one_steady_run_of_the_work_power() {
-    let workout = workout_with(&[Block::intervals(3, 120, 60, 50, 0).unwrap()]);
+fn mrc_refuses_intervals_without_rest() {
+    let workout = workout_with(&[Block::intervals(3, 110, 60, 50, 0).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
-        mrc_expected(
-            "Test Workout A",
-            &[
-                "0.00\t120.00",
-                "1.00\t120.00",
-                "2.00\t120.00",
-                "3.00\t120.00",
-            ],
-        )
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::Repeat)
     );
 }
 
@@ -188,12 +163,11 @@ fn an_erg_ramp_is_written_in_watts_from_its_start_to_its_end() {
 }
 
 #[test]
-fn erg_watts_are_rounded_half_up_from_percent_of_ftp() {
-    // 3 percent of 150 W is 4.5 W, which is written as 5 W.
+fn erg_watts_preserve_fractional_targets() {
     let workout = workout_with(&[Block::steady(3, 60).unwrap()]);
     assert_eq!(
         export_workout(Format::Erg, &workout, Some(ftp(150))).expect("ERG export"),
-        erg_expected("Test Workout A", 150, &["0.00\t5", "1.00\t5"])
+        erg_expected("Test Workout A", 150, &["0.00\t4.50", "1.00\t4.50"])
     );
 }
 
@@ -309,87 +283,66 @@ fn a_step_leaves_no_block_and_the_next_block_starts_at_the_power_after_the_step(
 }
 
 #[test]
-fn a_point_that_goes_back_in_time_is_dropped_with_a_note() {
-    let imported =
-        read_mrc(&["0.00\t50.00", "5.00\t50.00", "3.00\t80.00", "10.00\t50.00"]).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 600).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::PointsDropped(1)]);
+fn a_point_that_goes_back_in_time_is_refused() {
+    let result = read_mrc(&["0.00\t50.00", "5.00\t50.00", "3.00\t80.00", "10.00\t50.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("point"), "{error}");
 }
 
 #[test]
-fn a_power_of_zero_is_clamped_to_one_percent_with_a_note() {
-    let imported = read_mrc(&["0.00\t0.00", "5.00\t0.00"]).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(1, 300).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::PowerClamped(2)]);
+fn zero_power_is_refused() {
+    let result = read_mrc(&["0.00\t0.00", "5.00\t0.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
 }
 
 #[test]
-fn a_power_above_300_percent_is_clamped_to_300_with_a_note() {
-    let imported = read_mrc(&["0.00\t400.00", "5.00\t400.00"]).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(300, 300).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::PowerClamped(2)]);
+fn power_above_the_limit_is_refused() {
+    let result = read_mrc(&["0.00\t400.00", "5.00\t400.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
 }
 
 #[test]
-fn a_power_is_rounded_half_up_to_a_whole_percent() {
-    let imported = read_mrc(&["0.00\t50.50", "5.00\t50.49"]).unwrap();
-    assert_eq!(
-        blocks_of(&imported),
-        vec![Block::ramp(51, 50, 300).unwrap()]
-    );
-    assert_eq!(imported.notes, vec![]);
+fn fractional_power_is_refused() {
+    let result = read_mrc(&["0.00\t50.50", "5.00\t50.49"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
 }
 
 #[test]
-fn a_time_is_rounded_half_up_to_the_nearest_second() {
-    // 0.025 minutes is 1.5 seconds, which rounds up to 2.
-    let imported = read_mrc(&["0.00\t50.00", "0.025\t50.00"]).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 2).unwrap()]);
+fn fractional_seconds_are_refused() {
+    let result = read_mrc(&["0.00\t50.00", "0.025\t50.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
 }
 
 #[test]
-fn a_segment_that_rounds_to_no_second_is_dropped_with_a_note() {
-    // 0.008 minutes is 0.48 seconds, which rounds to 0 seconds, so the first segment is left out.
-    let imported = read_mrc(&["0.00\t50.00", "0.008\t50.00", "5.00\t80.00"]).unwrap();
-    assert_eq!(
-        blocks_of(&imported),
-        vec![Block::ramp(50, 80, 300).unwrap()]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::ShortSegmentsDropped(1)]);
+fn a_subsecond_segment_is_refused() {
+    let result = read_mrc(&["0.00\t50.00", "0.008\t50.00", "5.00\t80.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
 }
 
 #[test]
-fn a_segment_longer_than_six_hours_is_held_at_six_hours_with_a_note() {
-    let imported = read_mrc(&["0.00\t50.00", "400.00\t50.00"]).unwrap();
-    assert_eq!(
-        blocks_of(&imported),
-        vec![Block::steady(50, 21600).unwrap()]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::DurationClamped(1)]);
+fn a_segment_longer_than_six_hours_is_refused() {
+    let result = read_mrc(&["0.00\t50.00", "400.00\t50.00"]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
 }
 
 #[test]
-fn blocks_that_would_take_the_workout_past_six_hours_are_left_out_with_a_note() {
-    // Blocks of 12000, 6000, 6000 and 1200 seconds: the third would make 24000 seconds, so it and the block after it are left out.
-    let imported = read_mrc(&[
+fn a_workout_longer_than_six_hours_is_refused() {
+    let result = read_mrc(&[
         "0.00\t50.00",
         "200.00\t50.00",
         "200.00\t80.00",
         "300.00\t80.00",
         "300.00\t100.00",
         "400.00\t100.00",
-        "400.00\t120.00",
-        "420.00\t120.00",
-    ])
-    .unwrap();
-    assert_eq!(
-        blocks_of(&imported),
-        vec![
-            Block::steady(50, 12000).unwrap(),
-            Block::steady(80, 6000).unwrap(),
-        ]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::TooLongDropped(2)]);
+    ]);
+    let error = result.expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("block"), "{error}");
 }
 
 /// An ERG file at `ftp` watts whose data rows are `rows`, read with the rider's FTP as `current`.
@@ -457,22 +410,17 @@ fn a_decimal_comma_is_refused_with_the_number_of_the_line_it_is_on() {
 }
 
 #[test]
-fn an_unknown_section_and_the_lines_in_it_are_left_out_and_counted() {
-    let text = "[COURSE HEADER]\nDESCRIPTION = Test Workout A\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t50.00\n[TEXT EVENT]\n1.00\t80.00\n[END TEXT EVENT]\n5.00\t50.00\n[END COURSE DATA]\n";
-    let imported = import_workout(Format::Mrc, text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::SectionsDropped(1)]);
+fn an_unknown_section_is_refused() {
+    let text = "[COURSE DATA]\n0.00\t50.00\n[TEXT EVENT]\n1.00\t80.00\n[END TEXT EVENT]\n5.00\t50.00\n[END COURSE DATA]\n";
+    let error = import_workout(Format::Mrc, text, "Example", None).unwrap_err();
+    assert!(error.to_string().contains("section"), "{error}");
 }
 
 #[test]
-fn a_line_that_is_neither_a_point_nor_a_header_is_left_out_with_a_note() {
-    let text = "[COURSE DATA]\n0.00\t50.00\nthis line is not a point\n5.00\t50.00\n";
-    let imported = import_workout(Format::Mrc, text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
-    assert_eq!(
-        imported.notes,
-        vec![ImportNote::NameMissing, ImportNote::LinesDropped(1)]
-    );
+fn an_unreadable_line_is_refused() {
+    let text = "[COURSE DATA]\n0.00\t50.00\nnot a point\n5.00\t50.00\n";
+    let error = import_workout(Format::Mrc, text, "Example", None).unwrap_err();
+    assert!(error.to_string().contains("line"), "{error}");
 }
 
 #[test]
@@ -483,7 +431,7 @@ fn a_file_with_one_point_is_refused() {
 #[test]
 fn points_that_all_share_one_time_make_no_block_and_are_refused() {
     assert_eq!(
-        read_mrc(&["5.00\t50.00", "5.00\t80.00"]),
+        read_mrc(&["0.00\t50.00", "0.00\t80.00"]),
         Err(ImportError::NoBlocks)
     );
 }
@@ -541,10 +489,9 @@ fn an_erg_file_is_read_as_percent_of_the_current_ftp_with_a_conversion_note() {
 
 #[test]
 fn an_erg_file_written_for_another_ftp_gets_a_second_note_naming_its_ftp() {
-    // 125 W at an FTP of 200 W is 62.5 percent, which rounds up to 63.
-    let text = erg_expected("Test Workout A", 250, &["0.00\t125", "5.00\t125"]);
+    let text = erg_expected("Test Workout A", 250, &["0.00\t120", "5.00\t120"]);
     let imported = read_erg(Some(ftp(200)), &text).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(63, 300).unwrap()]);
+    assert_eq!(blocks_of(&imported), vec![Block::steady(60, 300).unwrap()]);
     assert_eq!(
         imported.notes,
         vec![ImportNote::WattsConverted(200), ImportNote::FtpDiffers(250)]
@@ -552,26 +499,17 @@ fn an_erg_file_written_for_another_ftp_gets_a_second_note_naming_its_ftp() {
 }
 
 #[test]
-fn erg_watts_are_converted_at_the_current_ftp_with_half_up_rounding() {
-    // 101 W at an FTP of 200 W is 50.5 percent, which rounds up to 51. 150 W is 75 percent.
-    let text = erg_expected("Test Workout A", 200, &["0.00\t101", "5.00\t150"]);
-    let imported = read_erg(Some(ftp(200)), &text).unwrap();
-    assert_eq!(
-        blocks_of(&imported),
-        vec![Block::ramp(51, 75, 300).unwrap()]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::WattsConverted(200)]);
+fn erg_watts_that_need_percent_rounding_are_refused() {
+    let text = erg_expected("Example", 200, &["0.00\t101", "5.00\t150"]);
+    let error = read_erg(Some(ftp(200)), &text).unwrap_err();
+    assert!(error.to_string().contains("power"), "{error}");
 }
 
 #[test]
-fn an_erg_power_of_zero_watts_is_clamped_to_one_percent_with_a_note() {
-    let text = erg_expected("Test Workout A", 200, &["0.00\t0", "5.00\t0"]);
-    let imported = read_erg(Some(ftp(200)), &text).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(1, 300).unwrap()]);
-    assert_eq!(
-        imported.notes,
-        vec![ImportNote::WattsConverted(200), ImportNote::PowerClamped(2)]
-    );
+fn zero_erg_power_is_refused() {
+    let text = erg_expected("Example", 200, &["0.00\t0", "5.00\t0"]);
+    let error = read_erg(Some(ftp(200)), &text).unwrap_err();
+    assert!(error.to_string().contains("power"), "{error}");
 }
 
 #[test]
@@ -631,133 +569,96 @@ fn an_erg_file_round_trips_at_an_ftp_of_200_for_percents_that_are_whole_watts() 
 }
 
 #[test]
-fn intervals_export_to_mrc_and_import_as_their_steady_blocks_not_as_intervals() {
-    let original = workout_with(&[Block::intervals(3, 120, 60, 50, 60).unwrap()]);
-    let text = export_workout(Format::Mrc, &original, None).expect("MRC export");
-    let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
+fn mrc_does_not_flatten_intervals() {
+    let workout = workout_with(&[Block::intervals(3, 110, 60, 50, 30).unwrap()]);
     assert_eq!(
-        blocks_of(&imported),
-        vec![
-            Block::steady(120, 60).unwrap(),
-            Block::steady(50, 60).unwrap(),
-            Block::steady(120, 60).unwrap(),
-            Block::steady(50, 60).unwrap(),
-            Block::steady(120, 60).unwrap(),
-            Block::steady(50, 60).unwrap(),
-        ]
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::Repeat)
     );
 }
 
 #[test]
-fn intervals_with_no_rest_come_back_as_one_steady_block_of_the_work_power() {
-    // The known limitation: the work periods share their points, so they are one steady run.
-    let original = workout_with(&[Block::intervals(3, 120, 60, 50, 0).unwrap()]);
-    let text = export_workout(Format::Mrc, &original, None).expect("MRC export");
-    let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(120, 180).unwrap()]);
+fn mrc_does_not_merge_intervals_without_rest() {
+    let workout = workout_with(&[Block::intervals(3, 110, 60, 50, 0).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::Repeat)
+    );
 }
 
 #[test]
-fn two_adjacent_steady_blocks_at_one_power_merge_into_one_on_import() {
-    // The known limitation: their shared point is written once, so the file holds one steady run.
+fn adjacent_steady_blocks_are_refused_when_the_boundary_would_be_lost() {
     let original = workout_with(&[
         Block::steady(50, 300).unwrap(),
         Block::steady(50, 300).unwrap(),
     ]);
-    let text = export_workout(Format::Mrc, &original, None).expect("MRC export");
-    let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 600).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Mrc, &original, None),
+        Err(ExportError::BlockBoundary)
+    );
 }
 
 #[test]
-fn a_ramp_that_starts_and_ends_at_one_power_comes_back_as_a_steady_block() {
-    // The known limitation: a ramp with equal ends is written like a steady block, so it is read as one.
+fn a_flat_ramp_is_refused_when_it_would_become_steady() {
     let original = workout_with(&[Block::ramp(50, 50, 300).unwrap()]);
-    let text = export_workout(Format::Mrc, &original, None).expect("MRC export");
-    let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
+    assert_eq!(
+        export_workout(Format::Mrc, &original, None),
+        Err(ExportError::FlatRamp)
+    );
 }
 
 #[test]
-fn a_stepped_ramp_up_is_written_as_a_step_at_each_level_of_its_steps() {
+fn mrc_refuses_a_stepped_ramp() {
     let workout = workout_with(&[Block::stepped_ramp(60, 90, 4, 60).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
-        mrc_expected(
-            "Test Workout A",
-            &[
-                "0.00\t60.00",
-                "1.00\t60.00",
-                "1.00\t70.00",
-                "2.00\t70.00",
-                "2.00\t80.00",
-                "3.00\t80.00",
-                "3.00\t90.00",
-                "4.00\t90.00",
-            ],
-        )
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::SteppedRamp)
     );
 }
 
 #[test]
-fn a_stepped_ramp_down_is_written_in_watts_at_each_level_of_its_steps() {
+fn erg_refuses_a_stepped_ramp() {
     let workout = workout_with(&[Block::stepped_ramp(90, 60, 4, 60).unwrap()]);
     assert_eq!(
-        export_workout(Format::Erg, &workout, Some(ftp(200))).expect("ERG export"),
-        erg_expected(
-            "Test Workout A",
-            200,
-            &[
-                "0.00\t180",
-                "1.00\t180",
-                "1.00\t160",
-                "2.00\t160",
-                "2.00\t140",
-                "3.00\t140",
-                "3.00\t120",
-                "4.00\t120",
-            ],
-        )
+        export_workout(Format::Erg, &workout, Some(ftp(200))),
+        Err(ExportError::SteppedRamp)
     );
 }
 
 #[test]
-fn a_pattern_is_written_as_its_parts_in_order_in_every_repetition() {
-    // Two repetitions of two one-minute parts: 90 percent, then 55 percent.
+fn mrc_refuses_a_pattern() {
     let part = |target_percent, duration_secs| PatternPart {
         target_percent,
         duration_secs,
     };
     let workout = workout_with(&[Block::pattern(2, &[part(90, 60), part(55, 60)]).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
-        mrc_expected(
-            "Test Workout A",
-            &[
-                "0.00\t90.00",
-                "1.00\t90.00",
-                "1.00\t55.00",
-                "2.00\t55.00",
-                "2.00\t90.00",
-                "3.00\t90.00",
-                "3.00\t55.00",
-                "4.00\t55.00",
-            ],
-        )
+        export_workout(Format::Mrc, &workout, None),
+        Err(ExportError::Repeat)
     );
 }
 
 #[test]
-fn a_number_of_more_than_eighteen_digits_is_not_read_and_its_line_is_left_out() {
-    let imported = read_mrc(&["0.00\t50.00", "1.00\t1234567890123456789", "5.00\t50.00"]).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::LinesDropped(1)]);
+fn a_number_of_more_than_eighteen_digits_refuses_the_import_instead_of_leaving_its_line_out() {
+    let error = read_mrc(&["0.00\t50.00", "1.00\t1234567890123456789", "5.00\t50.00"])
+        .expect_err("a line that cannot be read cannot be left out silently");
+    assert!(
+        error
+            .to_string()
+            .contains("1 unreadable line was left out."),
+        "{error}"
+    );
 }
 
 #[test]
-fn a_section_header_inside_an_unknown_section_does_not_end_it() {
+fn a_section_header_inside_an_unknown_section_does_not_end_it_and_the_import_is_refused() {
     let text = "[COURSE HEADER]\nDESCRIPTION = Test Workout A\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t50.00\n[TEXT EVENT]\n1.00\t80.00\n[NOTE]\n2.00\t80.00\n[END TEXT EVENT]\n5.00\t50.00\n[END COURSE DATA]\n";
-    let imported = import_workout(Format::Mrc, text, "File Name", None).unwrap();
-    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::SectionsDropped(1)]);
+    let error = import_workout(Format::Mrc, text, "File Name", None)
+        .expect_err("an unknown section cannot be left out silently");
+    assert!(
+        error
+            .to_string()
+            .contains("1 unknown section was left out."),
+        "{error}"
+    );
 }

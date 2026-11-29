@@ -20,6 +20,12 @@ _Avoid_: Bike, device, turbo, rollers
 The power a trainer is asked to hold, always stated as a percentage of FTP and resolved to watts only when a ride needs it.
 _Avoid_: Setpoint, intensity, watts target
 
+**Power range**:
+A lower and upper power target, expressed as percentages of FTP, for an effort. Its midpoint is the target power sent to the trainer in ERG mode.
+
+**Cadence target**:
+A desired pedalling cadence for an effort, shown alongside the rider's actual cadence.
+
 **ERG mode**:
 How Flywheel drives a trainer during any block that has a target power: the trainer holds that power regardless of the rider's cadence.
 _Avoid_: Resistance mode, slope mode, simulation
@@ -39,8 +45,11 @@ A read-only workout that ships with Flywheel, such as an FTP test. Duplicating o
 _Avoid_: Template, preset, starter workout
 
 **Block**:
-One building piece of a workout, with a fixed duration. There are exactly six kinds: steady, ramp, stepped ramp, intervals, pattern and free-ride.
+One building piece of a workout, with a planned duration.
 _Avoid_: Step, segment, interval (for a block)
+
+**Open-ended step**:
+A workout step that continues until the rider advances it. Its planned duration contributes to the estimated workout length.
 
 **Steady block**:
 A block that holds one target power for its duration.
@@ -70,11 +79,15 @@ A block that moves from a start target power to an end target power in a set num
 
 **Intervals block**:
 A block that repeats a work part and a rest part a set number of times, each part with its own duration and target power.
-_Avoid_: Repeat, set, interval training
+_Avoid_: Set, interval training
 
-**Pattern block**:
-A block that runs a series of two to eight parts in order, each with its own duration and target power, and repeats the whole series a set number of times.
-_Avoid_: Cycle, loop, sequence
+**Repeat block**:
+A block that runs a series of repeat steps in order and repeats the whole series a set number of times.
+_Avoid_: Pattern block, cycle, loop, sequence
+
+**Repeat step**:
+One part of a repeat block, with its own duration and target power.
+_Avoid_: Part
 
 **Free-ride block**:
 A block with a duration but no target power: the trainer leaves ERG mode and the rider chooses their own effort.

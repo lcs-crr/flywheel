@@ -1,7 +1,8 @@
 //! The drawable profile of a workout: where each piece of power sits on the time axis, plus the axis labels and the sentence that describes the workout to a screen reader. Everything is whole seconds and whole percents; only the app turns these into pixels.
 
 use crate::{
-    Block, Ftp, IntensityChange, Purpose, Workout, format_total, stepped_level, target_watts,
+    Block, Ftp, IntensityChange, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep,
+    format_total, stepped_level, target_watts,
 };
 
 /// What a segment of the profile draws: a level in percent of FTP, or a free-ride band with no level.
@@ -112,18 +113,26 @@ impl Profile {
 pub fn profile(workout: &Workout) -> Profile {
     let mut builder = Builder::default();
     for block in &workout.blocks {
-        match *block {
+        match block {
             Block::Steady {
                 target_percent,
                 duration_secs,
                 ..
-            } => builder.level(target_percent, target_percent, duration_secs),
+            } => builder.level(*target_percent, *target_percent, *duration_secs),
             Block::Ramp {
                 start_percent,
                 end_percent,
                 duration_secs,
                 ..
-            } => builder.level(start_percent, end_percent, duration_secs),
+            } => builder.level(*start_percent, *end_percent, *duration_secs),
+            Block::Step { step } => profile_step(&mut builder, step),
+            Block::Repeat { repetitions, steps } => {
+                for _ in 0..*repetitions {
+                    for step in steps {
+                        profile_step(&mut builder, step);
+                    }
+                }
+            }
             Block::Intervals {
                 repetitions,
                 work_percent,
@@ -131,10 +140,10 @@ pub fn profile(workout: &Workout) -> Profile {
                 rest_percent,
                 rest_secs,
             } => {
-                for _ in 0..repetitions {
-                    builder.level(work_percent, work_percent, work_secs);
-                    if rest_secs > 0 {
-                        builder.level(rest_percent, rest_percent, rest_secs);
+                for _ in 0..*repetitions {
+                    builder.level(*work_percent, *work_percent, *work_secs);
+                    if *rest_secs > 0 {
+                        builder.level(*rest_percent, *rest_percent, *rest_secs);
                     }
                 }
             }
@@ -144,22 +153,49 @@ pub fn profile(workout: &Workout) -> Profile {
                 steps,
                 step_secs,
             } => {
-                for index in 0..steps {
-                    let level = stepped_level(start_percent, end_percent, steps, index);
-                    builder.level(level, level, step_secs);
+                for index in 0..*steps {
+                    let level = stepped_level(*start_percent, *end_percent, *steps, index);
+                    builder.level(level, level, *step_secs);
                 }
             }
             Block::Pattern { repetitions, parts } => {
-                for _ in 0..repetitions {
+                for _ in 0..*repetitions {
                     for part in parts.as_slice() {
                         builder.level(part.target_percent, part.target_percent, part.duration_secs);
                     }
                 }
             }
-            Block::FreeRide { duration_secs } => builder.free(duration_secs),
+            Block::FreeRide { duration_secs } => builder.free(*duration_secs),
         }
     }
     builder.finish()
+}
+
+/// Adds the profile for a custom step. A power range is drawn at its midpoint; the ride retains
+/// and displays the actual range.
+fn profile_step(builder: &mut Builder, step: &WorkoutStep) {
+    match &step.target {
+        StepTarget::Power { target } => {
+            let percent = target.midpoint_percent();
+            builder.level(percent, percent, step.duration_secs);
+        }
+        StepTarget::Ramp {
+            start_percent,
+            end_percent,
+        } => builder.level(*start_percent, *end_percent, step.duration_secs),
+        StepTarget::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+        } => {
+            let step_secs = step.duration_secs / *steps;
+            for index in 0..*steps {
+                let percent = stepped_level(*start_percent, *end_percent, *steps, index);
+                builder.level(percent, percent, step_secs);
+            }
+        }
+        StepTarget::FreeRide => builder.free(step.duration_secs),
+    }
 }
 
 /// Collects the segments of a profile while it walks the blocks in time order.
@@ -280,9 +316,9 @@ pub fn summary(workout: &Workout, ftp: Option<Ftp>) -> String {
         "Workout of {} in {count} {noun}.",
         format_total(workout.total_secs())
     );
-    for (index, &block) in workout.blocks.iter().enumerate() {
+    for (index, block) in workout.blocks.iter().enumerate() {
         text.push(' ');
-        text.push_str(&block_sentence(index + 1, block, ftp));
+        text.push_str(&block_sentence(index + 1, block.clone(), ftp));
     }
     text
 }
@@ -312,6 +348,15 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
             target_text(start_percent, ftp),
             target_text(end_percent, ftp)
         ),
+        Block::Step { step } => step_sentence(&step, ftp),
+        Block::Repeat { repetitions, steps } => {
+            let each = steps
+                .iter()
+                .map(|step| step_sentence(step, ftp))
+                .collect::<Vec<_>>()
+                .join(" then ");
+            format!("{}, {each}", times_text(repetitions))
+        }
         Block::Intervals {
             repetitions,
             work_percent,
@@ -366,6 +411,59 @@ fn block_sentence(number: usize, block: Block, ftp: Option<Ftp>) -> String {
         }
     };
     format!("Block {number}: {body}.")
+}
+
+fn step_sentence(step: &WorkoutStep, ftp: Option<Ftp>) -> String {
+    let target = match &step.target {
+        StepTarget::Power { target } => power_target_text(target, ftp),
+        StepTarget::Ramp {
+            start_percent,
+            end_percent,
+        } => format!(
+            "{} to {}",
+            target_text(*start_percent, ftp),
+            target_text(*end_percent, ftp)
+        ),
+        StepTarget::SteppedRamp {
+            start_percent,
+            end_percent,
+            steps,
+        } => format!(
+            "{} to {} in {steps} steps",
+            target_text(*start_percent, ftp),
+            target_text(*end_percent, ftp)
+        ),
+        StepTarget::FreeRide => "no target".to_owned(),
+    };
+    let open = if step.open_ended { ", open-ended" } else { "" };
+    if step.name.trim().is_empty() {
+        format!("{}, {target}{open}", duration_text(step.duration_secs))
+    } else {
+        format!(
+            "{}, {} at {target}{open}",
+            step.name,
+            duration_text(step.duration_secs)
+        )
+    }
+}
+
+fn power_target_text(target: &PowerTarget, ftp: Option<Ftp>) -> String {
+    let (lower, upper) = target.bounds_percent();
+    let bounds = if lower == upper {
+        target_text(lower, ftp)
+    } else if let Some(ftp) = ftp {
+        format!(
+            "{lower}%–{upper}% FTP ({}–{} W)",
+            target_watts(ftp, lower),
+            target_watts(ftp, upper)
+        )
+    } else {
+        format!("{lower}%–{upper}% FTP")
+    };
+    match target {
+        PowerTarget::Zone { name, .. } => format!("{name} ({bounds})"),
+        PowerTarget::Percent { .. } | PowerTarget::Range { .. } => bounds,
+    }
 }
 
 /// The word that names a steady or ramp block in the summary: its purpose's label in lower case when it has a purpose, and the kind's own word otherwise.
