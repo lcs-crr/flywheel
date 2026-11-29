@@ -4,12 +4,93 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::Ftp;
+use crate::limits::{NAME_CHARS_MAX, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN};
+
+/// A rider-configured power zone, expressed as whole percentages of FTP.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "PowerZoneFields")]
+pub struct PowerZone {
+    name: String,
+    lower_percent: u32,
+    upper_percent: u32,
+}
+
+/// The fields read from settings before the power-zone bounds are checked.
+#[derive(Deserialize)]
+struct PowerZoneFields {
+    name: String,
+    lower_percent: u32,
+    upper_percent: u32,
+}
+
+impl TryFrom<PowerZoneFields> for PowerZone {
+    type Error = PowerZoneError;
+
+    fn try_from(fields: PowerZoneFields) -> Result<Self, Self::Error> {
+        Self::new(&fields.name, fields.lower_percent, fields.upper_percent)
+    }
+}
+
+impl PowerZone {
+    /// A named FTP-relative range, with a trimmed name and whole-percent bounds from 1 to 300.
+    pub fn new(name: &str, lower_percent: u32, upper_percent: u32) -> Result<Self, PowerZoneError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(PowerZoneError::NameEmpty);
+        }
+        if name.chars().count() > NAME_CHARS_MAX {
+            return Err(PowerZoneError::NameTooLong);
+        }
+        if !(TARGET_PERCENT_MIN..=TARGET_PERCENT_MAX).contains(&lower_percent)
+            || upper_percent < lower_percent
+            || upper_percent > TARGET_PERCENT_MAX
+        {
+            return Err(PowerZoneError::InvalidRange);
+        }
+        Ok(Self {
+            name: name.to_owned(),
+            lower_percent,
+            upper_percent,
+        })
+    }
+
+    /// The label the rider gives this zone.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The lower bound, as a whole percent of FTP.
+    pub fn lower_percent(&self) -> u32 {
+        self.lower_percent
+    }
+
+    /// The upper bound, as a whole percent of FTP.
+    pub fn upper_percent(&self) -> u32 {
+        self.upper_percent
+    }
+}
+
+/// Why a configured power zone is not valid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum PowerZoneError {
+    #[error("a power zone needs a name")]
+    NameEmpty,
+    #[error("a power zone name must be at most {NAME_CHARS_MAX} characters")]
+    NameTooLong,
+    #[error(
+        "power zone bounds must be ordered whole percentages from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}"
+    )]
+    InvalidRange,
+}
 
 /// The settings the app keeps between runs. The file carries a schema version so that a later release can add fields. A field that an older release does not know is ignored when that release reads the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub version: u32,
     pub ftp: Ftp,
+    /// The rider's configured FTP-relative zones. Files from before zones existed load with none, and settings with none omit this field when written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub power_zones: Vec<PowerZone>,
     /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trainer: Option<RememberedTrainer>,
@@ -124,6 +205,7 @@ impl Settings {
         Self {
             version: Self::VERSION,
             ftp,
+            power_zones: Vec::new(),
             trainer: None,
             window: None,
         }

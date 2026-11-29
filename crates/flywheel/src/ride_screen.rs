@@ -8,8 +8,8 @@ use std::time::Duration;
 use adw::prelude::*;
 use flywheel_core::{
     Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, PowerTrace, Profile, Ride, RideState,
-    Score, Shortfall, TestOutcome, TracePoint, ViewControl, Viewport, Workout, format_total,
-    profile, retry_delay, summary,
+    Score, Shortfall, StepTarget, TestOutcome, TracePoint, ViewControl, Viewport, Workout,
+    format_total, profile, retry_delay, summary,
 };
 use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
 use gtk::{gdk, glib};
@@ -226,6 +226,7 @@ pub struct RideScreen {
     countdown: gtk::Label,
     block: gtk::Label,
     part: gtk::Label,
+    step_details: gtk::Label,
     target: gtk::Label,
     time_left: gtk::Label,
     elapsed: gtk::Label,
@@ -340,6 +341,21 @@ fn grade_text(percent: i32) -> String {
     }
 }
 
+fn ride_target_text(ride: &Ride) -> String {
+    let watts = ride.target_watts().unwrap_or(0);
+    if let Some(step) = ride.current_step()
+        && let StepTarget::Power { target } = &step.target
+    {
+        let (lower, upper) = target.bounds_percent();
+        return if lower == upper {
+            format!("Target {lower}% ({watts} W)")
+        } else {
+            format!("Target {lower}–{upper}% ({watts} W)")
+        };
+    }
+    format!("Target {}% ({watts} W)", ride.target_percent().unwrap_or(0))
+}
+
 impl SimpleComponent for RideScreen {
     type Init = RideScreenInit;
     type Input = RideScreenInput;
@@ -367,6 +383,8 @@ impl SimpleComponent for RideScreen {
 
         let block = heading("");
         let part = detail("");
+        let step_details = small("");
+        step_details.set_visible(false);
         let target = detail("");
         let grade = detail("");
         grade.set_visible(false);
@@ -387,6 +405,7 @@ impl SimpleComponent for RideScreen {
         let riding_page = column(&[
             block.upcast_ref(),
             part.upcast_ref(),
+            step_details.upcast_ref(),
             target.upcast_ref(),
             grade.upcast_ref(),
             time_left.upcast_ref(),
@@ -616,6 +635,7 @@ impl SimpleComponent for RideScreen {
             countdown,
             block,
             part,
+            step_details,
             target,
             time_left,
             elapsed,
@@ -688,8 +708,17 @@ impl SimpleComponent for RideScreen {
                 }
             }
             RideScreenInput::SkipBlock => {
-                self.session.skip_block();
-                // A skip moves the ride on by a block, which can be within the join gap of the last point, so the run is ended here.
+                let open_ended = self
+                    .session
+                    .ride()
+                    .current_step()
+                    .is_some_and(|step| step.open_ended);
+                if open_ended {
+                    self.session.advance_step();
+                } else {
+                    self.session.skip_block();
+                }
+                // Moving on from a step can be within the join gap of the last point, so the run is ended here.
                 self.power_trace.end_run();
             }
             RideScreenInput::Easier => self.session.nudge_down(),
@@ -891,9 +920,10 @@ impl RideScreen {
             _ => match ride.block_index() {
                 Some(index) => {
                     let position = format!("Block {} of {}", index + 1, ride.plan().blocks().len());
-                    let text = match ride.purpose() {
-                        Some(purpose) => format!("{position} · {}", purpose.label()),
-                        None => position,
+                    let text = match (ride.purpose(), ride.current_step()) {
+                        (_, Some(step)) => format!("{position} · {}", step.name),
+                        (Some(purpose), None) => format!("{position} · {}", purpose.label()),
+                        (None, None) => position,
                     };
                     self.block.set_label(&text);
                     match ride.part_label() {
@@ -903,6 +933,12 @@ impl RideScreen {
                         }
                         None => self.part.set_visible(false),
                     }
+                    if let Some(step) = ride.current_step() {
+                        self.step_details.set_label(&step.notes);
+                        self.step_details.set_visible(!step.notes.is_empty());
+                    } else {
+                        self.step_details.set_visible(false);
+                    }
                     match ride.grade_percent() {
                         Some(percent) => {
                             self.target.set_label("Free ride");
@@ -910,11 +946,7 @@ impl RideScreen {
                             self.grade.set_visible(true);
                         }
                         None => {
-                            self.target.set_label(&format!(
-                                "Target {}% ({} W)",
-                                ride.target_percent().unwrap_or(0),
-                                ride.target_watts().unwrap_or(0)
-                            ));
+                            self.target.set_label(&ride_target_text(ride));
                             self.grade.set_visible(false);
                         }
                     }
@@ -1261,6 +1293,10 @@ impl RideScreen {
             Some(rpm) => format!("{rpm} rpm"),
             None => "— rpm".to_owned(),
         };
+        let cadence = match ride.current_step().and_then(|step| step.cadence_target) {
+            Some(target) => format!("Cadence target {target} rpm · {cadence}"),
+            None => cadence,
+        };
         self.cadence.set_label(&cadence);
         let heart_rate = match self.readings.heart_rate(now) {
             Some(bpm) => format!("{bpm} bpm"),
@@ -1278,6 +1314,12 @@ impl RideScreen {
         for button in [&self.easier, &self.harder, &self.skip] {
             button.set_tooltip_text(locked);
         }
+        self.skip
+            .set_label(if ride.current_step().is_some_and(|step| step.open_ended) {
+                "Advance step"
+            } else {
+                "Skip block"
+            });
         self.skip.set_sensitive(ride.can_skip());
         self.easier.set_sensitive(ride.can_nudge_down());
         self.harder.set_sensitive(ride.can_nudge_up());

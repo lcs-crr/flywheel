@@ -1,8 +1,8 @@
 //! The ZWO workout files: what Flywheel writes, what it reads back, and how the names of imported workouts are kept apart.
 
 use flywheel_core::{
-    Block, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, PatternPart, Workout,
-    export_workout, import_workout, unique_name,
+    Block, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, PatternPart, Purpose,
+    Workout, export_workout, import_workout, unique_name,
 };
 
 #[test]
@@ -28,7 +28,7 @@ fn a_steady_block_is_written_as_a_steady_state_element_with_its_fraction_of_ftp(
 fn workout_with(blocks: &[Block]) -> Workout {
     let mut workout = Workout::new("Test Workout A").unwrap();
     for block in blocks {
-        workout.add_block(*block).unwrap();
+        workout.add_block(block.clone()).unwrap();
     }
     workout
 }
@@ -42,26 +42,26 @@ fn written_blocks(blocks: &[Block]) -> String {
 }
 
 #[test]
-fn a_rising_ramp_is_written_as_a_warmup_from_its_start_low_to_its_end_high() {
+fn a_rising_ramp_preserves_its_unlabelled_purpose() {
     assert_eq!(
         written_blocks(&[Block::ramp(50, 90, 600).unwrap()]),
-        "    <Warmup Duration=\"600\" PowerLow=\"0.5\" PowerHigh=\"0.9\"/>\n"
+        "    <Ramp Duration=\"600\" PowerLow=\"0.5\" PowerHigh=\"0.9\"/>\n"
     );
 }
 
 #[test]
-fn a_falling_ramp_is_written_as_a_cooldown_with_its_start_as_power_low() {
+fn a_falling_ramp_preserves_its_unlabelled_purpose() {
     assert_eq!(
         written_blocks(&[Block::ramp(90, 50, 600).unwrap()]),
-        "    <Cooldown Duration=\"600\" PowerLow=\"0.9\" PowerHigh=\"0.5\"/>\n"
+        "    <Ramp Duration=\"600\" PowerLow=\"0.9\" PowerHigh=\"0.5\"/>\n"
     );
 }
 
 #[test]
-fn a_flat_ramp_is_written_as_a_warmup_with_equal_ends() {
+fn a_flat_ramp_is_written_with_equal_ends() {
     assert_eq!(
         written_blocks(&[Block::ramp(70, 70, 120).unwrap()]),
-        "    <Warmup Duration=\"120\" PowerLow=\"0.7\" PowerHigh=\"0.7\"/>\n"
+        "    <Ramp Duration=\"120\" PowerLow=\"0.7\" PowerHigh=\"0.7\"/>\n"
     );
 }
 
@@ -104,8 +104,8 @@ fn a_four_kind_workout_is_written_in_block_order() {
             "  <sportType>bike</sportType>\n",
             "  <workout>\n",
             "    <SteadyState Duration=\"300\" Power=\"0.55\"/>\n",
-            "    <Warmup Duration=\"600\" PowerLow=\"0.5\" PowerHigh=\"0.9\"/>\n",
-            "    <Cooldown Duration=\"600\" PowerLow=\"0.9\" PowerHigh=\"0.5\"/>\n",
+            "    <Ramp Duration=\"600\" PowerLow=\"0.5\" PowerHigh=\"0.9\"/>\n",
+            "    <Ramp Duration=\"600\" PowerLow=\"0.9\" PowerHigh=\"0.5\"/>\n",
             "    <IntervalsT Repeat=\"3\" OnDuration=\"60\" OffDuration=\"0\" OnPower=\"1.1\" OffPower=\"0.5\"/>\n",
             "    <FreeRide Duration=\"300\"/>\n",
             "  </workout>\n",
@@ -194,8 +194,8 @@ fn every_element_kind_is_read_as_its_block() {
         vec![
             Block::steady(55, 300).unwrap(),
             Block::steady(80, 120).unwrap(),
-            Block::ramp(50, 90, 600).unwrap(),
-            Block::ramp(90, 50, 600).unwrap(),
+            Block::labelled_ramp(Purpose::WarmUp, 50, 90, 600).unwrap(),
+            Block::labelled_ramp(Purpose::CoolDown, 90, 50, 600).unwrap(),
             Block::ramp(50, 75, 60).unwrap(),
             Block::intervals(3, 110, 60, 50, 30).unwrap(),
             Block::free_ride(300).unwrap(),
@@ -205,20 +205,14 @@ fn every_element_kind_is_read_as_its_block() {
 }
 
 #[test]
-fn a_block_with_start_and_end_tags_is_read_and_its_text_events_are_counted() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"0.5\">\n",
-            "      <textevent timeoffset=\"0\" message=\"Go\"/>\n",
-            "    </SteadyState>\n",
-        ),
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::steady(50, 60).unwrap()]
+fn a_timed_text_event_is_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<SteadyState Duration="60" Power="0.5"><textevent timeoffset="30" message="Go"/></SteadyState>"#,
     );
-    assert_eq!(imported.notes, vec![ImportNote::TextDropped(1)]);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("text"), "{error}");
 }
 
 #[test]
@@ -236,95 +230,62 @@ fn read_blocks(elements: &str) -> Vec<Block> {
 }
 
 #[test]
-fn power_above_300_percent_is_held_at_300_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <SteadyState Duration=\"60\" Power=\"3.5\"/>\n",
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::steady(300, 60).unwrap()]
+fn power_above_the_limit_is_refused() {
+    let text = zwo_file("Example", r#"<SteadyState Duration="60" Power="3.5"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
+}
+
+#[test]
+fn zero_power_is_refused() {
+    let text = zwo_file("Example", r#"<SteadyState Duration="60" Power="0"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
+}
+
+#[test]
+fn fractional_percent_power_is_refused() {
+    let text = zwo_file("Example", r#"<SteadyState Duration="60" Power="0.755"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("power"), "{error}");
+}
+
+#[test]
+fn zero_duration_is_refused() {
+    let text = zwo_file("Example", r#"<FreeRide Duration="0"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
+}
+
+#[test]
+fn duration_over_six_hours_is_refused() {
+    let text = zwo_file("Example", r#"<FreeRide Duration="30000"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
+}
+
+#[test]
+fn fractional_seconds_are_refused() {
+    let text = zwo_file("Example", r#"<FreeRide Duration="59.5"/>"#);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("duration"), "{error}");
+}
+
+#[test]
+fn repeat_count_outside_limits_is_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<IntervalsT Repeat="150" OnDuration="60" OffDuration="30" OnPower="1.1" OffPower="0.5"/>"#,
     );
-    assert_eq!(imported.notes, vec![ImportNote::PowerClamped(1)]);
-}
-
-#[test]
-fn power_of_zero_is_held_at_one_percent_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <SteadyState Duration=\"60\" Power=\"0\"/>\n",
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::steady(1, 60).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::PowerClamped(1)]);
-}
-
-#[test]
-fn power_rounds_half_up_by_its_digits_so_0_755_is_76_and_1_005_is_101() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"0.755\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"1.005\"/>\n",
-        ),
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![
-            Block::steady(76, 60).unwrap(),
-            Block::steady(101, 60).unwrap()
-        ]
-    );
-    assert_eq!(imported.notes, Vec::<ImportNote>::new());
-}
-
-#[test]
-fn a_duration_of_zero_is_held_at_one_second_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <FreeRide Duration=\"0\"/>\n",
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(1).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::DurationClamped(1)]);
-}
-
-#[test]
-fn a_duration_over_six_hours_is_held_at_six_hours_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <FreeRide Duration=\"30000\"/>\n",
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::free_ride(21_600).unwrap()]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::DurationClamped(1)]);
-}
-
-#[test]
-fn a_duration_rounds_half_up_to_whole_seconds() {
-    assert_eq!(
-        read_blocks("    <FreeRide Duration=\"59.5\"/>\n"),
-        vec![Block::free_ride(60).unwrap()]
-    );
-}
-
-#[test]
-fn a_repeat_of_zero_or_over_99_is_held_at_the_limit_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <IntervalsT Repeat=\"0\" OnDuration=\"60\" OffDuration=\"30\" OnPower=\"1.1\" OffPower=\"0.5\"/>\n",
-            "    <IntervalsT Repeat=\"150\" OnDuration=\"60\" OffDuration=\"30\" OnPower=\"1.1\" OffPower=\"0.5\"/>\n",
-        ),
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![
-            Block::intervals(1, 110, 60, 50, 30).unwrap(),
-            Block::intervals(99, 110, 60, 50, 30).unwrap(),
-        ]
-    );
-    assert_eq!(imported.notes, vec![ImportNote::RepetitionsClamped(2)]);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("repeat"), "{error}");
 }
 
 #[test]
@@ -341,61 +302,54 @@ fn a_missing_repeat_is_one_repetition_with_no_note() {
 }
 
 #[test]
-fn a_cadence_setting_is_dropped_with_a_count_and_the_block_is_kept() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <SteadyState Duration=\"60\" Power=\"0.5\" Cadence=\"90\"/>\n",
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::steady(50, 60).unwrap()]
+fn a_cadence_range_is_refused_when_it_cannot_be_represented() {
+    let text = zwo_file(
+        "Example",
+        r#"<SteadyState Duration="60" Power="0.5" CadenceLow="80" CadenceHigh="100"/>"#,
     );
-    assert_eq!(imported.notes, vec![ImportNote::CadenceDropped(1)]);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("cadence"), "{error}");
 }
 
 #[test]
-fn text_events_are_dropped_and_counted() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <FreeRide Duration=\"60\"/>\n",
-            "    <textevent timeoffset=\"0\" message=\"Go\"/>\n",
-            "    <textevent timeoffset=\"30\" message=\"Hold\"/>\n",
-        ),
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(60).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::TextDropped(2)]);
+fn text_events_are_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<FreeRide Duration="60"/><textevent timeoffset="30" message="Hold"/>"#,
+    );
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("text"), "{error}");
 }
 
 #[test]
-fn unknown_elements_and_blocks_missing_a_value_are_dropped_with_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <Surprise Duration=\"60\"/>\n",
-            "    <SteadyState Duration=\"60\"/>\n",
-            "    <FreeRide Duration=\"60\"/>\n",
-        ),
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(60).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::ElementsDropped(2)]);
+fn unknown_elements_are_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<Surprise Duration="60"/><FreeRide Duration="60"/>"#,
+    );
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("element"), "{error}");
 }
 
 #[test]
-fn harmless_attributes_are_ignored_without_a_note() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <FreeRide Duration=\"60\" FlatRoad=\"0\" pace=\"0\" Zone=\"2\" show_avg=\"1\"/>\n",
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(60).unwrap()]);
-    assert_eq!(imported.notes, Vec::<ImportNote>::new());
+fn unrecognized_settings_are_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<FreeRide Duration="60" FlatRoad="0" pace="0" Zone="2" show_avg="1"/>"#,
+    );
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("setting"), "{error}");
 }
 
 #[test]
 fn a_cooldown_falls_from_its_power_low_to_its_power_high() {
     assert_eq!(
         read_blocks("    <Cooldown Duration=\"30\" PowerLow=\"1\" PowerHigh=\"0.25\"/>\n"),
-        vec![Block::ramp(100, 25, 30).unwrap()]
+        vec![Block::labelled_ramp(Purpose::CoolDown, 100, 25, 30).unwrap()]
     );
 }
 
@@ -403,7 +357,7 @@ fn a_cooldown_falls_from_its_power_low_to_its_power_high() {
 fn a_warmup_rises_from_its_power_low_to_its_power_high() {
     assert_eq!(
         read_blocks("    <Warmup Duration=\"30\" PowerLow=\"0.5\" PowerHigh=\"1.5\"/>\n"),
-        vec![Block::ramp(50, 150, 30).unwrap()]
+        vec![Block::labelled_ramp(Purpose::WarmUp, 50, 150, 30).unwrap()]
     );
 }
 
@@ -411,47 +365,41 @@ fn a_warmup_rises_from_its_power_low_to_its_power_high() {
 fn a_warmup_without_a_power_high_is_flat_at_its_power_low() {
     assert_eq!(
         read_blocks("    <Warmup Duration=\"120\" PowerLow=\"0.5\"/>\n"),
-        vec![Block::ramp(50, 50, 120).unwrap()]
+        vec![Block::labelled_ramp(Purpose::WarmUp, 50, 50, 120).unwrap()]
     );
 }
 
 #[test]
-fn intervals_longer_than_six_hours_have_their_repeats_shortened_to_fit() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        "    <IntervalsT Repeat=\"10\" OnDuration=\"3000\" OffDuration=\"0\" OnPower=\"1.1\" OffPower=\"0.5\"/>\n",
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::intervals(7, 110, 3000, 50, 0).unwrap()]
+fn repeats_exceeding_six_hours_are_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<IntervalsT Repeat="10" OnDuration="3000" OffDuration="0" OnPower="1.1" OffPower="0.5"/>"#,
     );
-    assert_eq!(imported.notes, vec![ImportNote::RepetitionsClamped(1)]);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("repeat"), "{error}");
 }
 
 #[test]
-fn one_repetition_longer_than_six_hours_is_too_long_and_left_out() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <IntervalsT Repeat=\"2\" OnDuration=\"21600\" OffDuration=\"1\" OnPower=\"1.1\" OffPower=\"0.5\"/>\n",
-            "    <FreeRide Duration=\"60\"/>\n",
-        ),
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(60).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::TooLongDropped(1)]);
+fn a_repetition_over_six_hours_is_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<IntervalsT Repeat="2" OnDuration="21600" OffDuration="1" OnPower="1.1" OffPower="0.5"/><FreeRide Duration="60"/>"#,
+    );
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("block"), "{error}");
 }
 
 #[test]
-fn blocks_past_six_hours_are_left_out_with_one_count_for_the_rest() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        &"    <FreeRide Duration=\"7200\"/>\n".repeat(5),
-    ));
-    assert_eq!(
-        imported.workout.blocks,
-        vec![Block::free_ride(7200).unwrap(); 3]
+fn a_workout_over_six_hours_is_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<FreeRide Duration="7200"/><FreeRide Duration="7200"/><FreeRide Duration="7200"/><FreeRide Duration="7200"/>"#,
     );
-    assert_eq!(imported.notes, vec![ImportNote::TooLongDropped(2)]);
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("block"), "{error}");
 }
 
 #[test]
@@ -477,17 +425,14 @@ fn a_file_with_no_readable_block_is_refused() {
 }
 
 #[test]
-fn a_power_that_is_not_a_number_or_is_negative_drops_its_block() {
-    let imported = read(&zwo_file(
-        "Test Workout A",
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"abc\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"-0.5\"/>\n",
-            "    <FreeRide Duration=\"60\"/>\n",
-        ),
-    ));
-    assert_eq!(imported.workout.blocks, vec![Block::free_ride(60).unwrap()]);
-    assert_eq!(imported.notes, vec![ImportNote::ElementsDropped(2)]);
+fn an_invalid_power_is_refused() {
+    let text = zwo_file(
+        "Example",
+        r#"<SteadyState Duration="60" Power="abc"/><FreeRide Duration="60"/>"#,
+    );
+    let error = import_workout(Format::Zwo, &text, "Example", None)
+        .expect_err("the workout must be imported without changes");
+    assert!(error.to_string().contains("element"), "{error}");
 }
 
 #[test]
@@ -604,7 +549,7 @@ fn a_file_of_exactly_the_size_limit_is_read() {
 }
 
 #[test]
-fn the_deepest_allowed_nesting_is_read_and_one_level_more_is_refused() {
+fn deeply_nested_unknown_elements_are_refused_and_excessive_depth_has_a_limit() {
     let nested = |levels: usize| {
         format!(
             "<workout_file><workout><SteadyState Duration=\"300\" Power=\"0.55\">{}{}</SteadyState></workout></workout_file>",
@@ -612,10 +557,12 @@ fn the_deepest_allowed_nesting_is_read_and_one_level_more_is_refused() {
             "</a>".repeat(levels)
         )
     };
-    // The workout_file, workout and SteadyState elements take three of the 32 allowed levels.
-    assert!(import_workout(Format::Zwo, &nested(29), "File Name", None).is_ok());
+    assert!(matches!(
+        import_workout(Format::Zwo, &nested(29), "Example", None),
+        Err(ImportError::Unrepresentable { .. })
+    ));
     assert_eq!(
-        import_workout(Format::Zwo, &nested(30), "File Name", None),
+        import_workout(Format::Zwo, &nested(30), "Example", None),
         Err(ImportError::TooDeep)
     );
 }
@@ -720,83 +667,54 @@ fn a_missing_or_blank_name_takes_the_file_name_with_a_note() {
 }
 
 #[test]
-fn a_stepped_ramp_up_is_written_as_one_steady_state_per_step_at_its_level() {
+fn a_stepped_ramp_up_is_refused_by_zwo() {
+    let workout = workout_with(&[Block::stepped_ramp(60, 90, 4, 60).unwrap()]);
     assert_eq!(
-        written_blocks(&[Block::stepped_ramp(60, 90, 4, 60).unwrap()]),
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"0.6\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.7\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.8\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.9\"/>\n",
-        )
+        export_workout(Format::Zwo, &workout, None),
+        Err(flywheel_core::ExportError::SteppedRamp)
     );
 }
 
 #[test]
-fn a_stepped_ramp_down_is_written_in_reverse_and_its_levels_round_half_up() {
+fn a_stepped_ramp_down_is_refused_by_zwo() {
+    let workout = workout_with(&[Block::stepped_ramp(90, 60, 4, 60).unwrap()]);
     assert_eq!(
-        written_blocks(&[Block::stepped_ramp(90, 60, 4, 60).unwrap()]),
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"0.9\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.8\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.7\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.6\"/>\n",
-        )
-    );
-    assert_eq!(
-        written_blocks(&[Block::stepped_ramp(50, 100, 4, 60).unwrap()]),
-        concat!(
-            "    <SteadyState Duration=\"60\" Power=\"0.5\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.67\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"0.83\"/>\n",
-            "    <SteadyState Duration=\"60\" Power=\"1\"/>\n",
-        )
+        export_workout(Format::Zwo, &workout, None),
+        Err(flywheel_core::ExportError::SteppedRamp)
     );
 }
 
 #[test]
-fn a_pattern_is_written_as_a_steady_state_for_each_part_in_every_repetition() {
-    let pattern = Block::pattern(
-        2,
-        &[
-            PatternPart {
-                target_percent: 90,
-                duration_secs: 180,
-            },
-            PatternPart {
-                target_percent: 55,
-                duration_secs: 180,
-            },
-        ],
-    )
-    .expect("a valid pattern block");
+fn a_pattern_is_refused_by_zwo() {
+    let part = |target_percent, duration_secs| PatternPart {
+        target_percent,
+        duration_secs,
+    };
+    let workout = workout_with(&[Block::pattern(2, &[part(90, 180), part(55, 180)]).unwrap()]);
     assert_eq!(
-        written_blocks(&[pattern]),
-        concat!(
-            "    <SteadyState Duration=\"180\" Power=\"0.9\"/>\n",
-            "    <SteadyState Duration=\"180\" Power=\"0.55\"/>\n",
-            "    <SteadyState Duration=\"180\" Power=\"0.9\"/>\n",
-            "    <SteadyState Duration=\"180\" Power=\"0.55\"/>\n",
-        )
+        export_workout(Format::Zwo, &workout, None),
+        Err(flywheel_core::ExportError::Repeat)
     );
 }
 
 #[test]
-fn an_attribute_with_no_digits_drops_its_element_and_keeps_the_rest() {
+fn an_attribute_with_no_digits_refuses_the_import_instead_of_dropping_its_element() {
     for power in ["", "."] {
         let body = format!(
             "    <SteadyState Duration=\"300\" Power=\"{power}\"/>\n    <FreeRide Duration=\"60\"/>\n"
         );
-        let imported = read(&zwo_file("Test Workout A", &body));
-        assert_eq!(
-            imported.workout.blocks,
-            vec![Block::free_ride(60).unwrap()],
-            "{power:?}"
-        );
-        assert_eq!(
-            imported.notes,
-            vec![ImportNote::ElementsDropped(1)],
-            "{power:?}"
+        let error = import_workout(
+            Format::Zwo,
+            &zwo_file("Test Workout A", &body),
+            "File Name",
+            None,
+        )
+        .expect_err("an element that cannot be read cannot be left out silently");
+        assert!(
+            error
+                .to_string()
+                .contains("1 unreadable element was left out."),
+            "{power:?}: {error}"
         );
     }
 }

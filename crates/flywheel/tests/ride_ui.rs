@@ -19,7 +19,7 @@ use common::widgets::{
     press_escape, ride_page,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::{Block, PatternPart, Purpose, Workout};
+use flywheel_core::{Block, PatternPart, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep};
 use flywheel_trainer::fake::{Command, FakeBackend, Sent};
 use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
@@ -1261,6 +1261,10 @@ fn skip_button(window: &impl IsA<gtk::Widget>) -> gtk::Button {
     find_button(window, "Skip block").expect("the Skip block button")
 }
 
+fn advance_step_button(window: &impl IsA<gtk::Widget>) -> gtk::Button {
+    find_button(window, "Advance step").expect("the Advance step button")
+}
+
 /// Presses the intensity button `label`, then waits until the intensity shows `percent`.
 fn press_intensity(ui: &Ui, window: &impl IsA<gtk::Widget>, label: &str, percent: u32) {
     click(&find_button(window, label).expect("the intensity button"));
@@ -1440,6 +1444,108 @@ fn skip_block_is_insensitive_in_the_countdown_and_enabled_once_riding() {
             skip_button(&window).is_sensitive(),
             "Skip block is disabled while riding"
         );
+    });
+}
+
+#[test]
+fn the_rider_can_advance_an_open_ended_step_after_its_estimate() {
+    run(|ui| {
+        let open = WorkoutStep {
+            notes: "Stay smooth until you are ready.".to_owned(),
+            cadence_target: Some(90),
+            open_ended: true,
+            ..WorkoutStep::new(
+                "Open step",
+                StepTarget::Power {
+                    target: PowerTarget::range(100, 101).expect("a valid range"),
+                },
+                10,
+            )
+            .expect("a valid step")
+        };
+        let next = WorkoutStep::new(
+            "Next step",
+            StepTarget::Power {
+                target: PowerTarget::Percent { percent: 75 },
+            },
+            20,
+        )
+        .expect("a valid step");
+        let mut workout = Workout::new("Open ride").expect("a valid name");
+        workout
+            .add_block(Block::step(open).expect("a valid step block"))
+            .expect("room for the step");
+        workout
+            .add_block(Block::step(next).expect("a valid step block"))
+            .expect("room for the next step");
+        let folder = folder_with_workout(&workout);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Open ride");
+        advance(ui, &clock, secs(5));
+        wait_for_targets(ui, &backend, &[201]);
+        wait_for_label(ui, &window, "Block 1 of 2 · Open step");
+        wait_for_label(ui, &window, "Stay smooth until you are ready.");
+        wait_for_label(ui, &window, "Target 100–101% (201 W)");
+        wait_for_label(ui, &window, "0:30 left in workout");
+
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .inject_reading(Reading {
+                cadence_rpm: Some(88.0),
+                ..Reading::default()
+            });
+        wait_for_label(ui, &window, "Cadence target 90 rpm · 88 rpm");
+
+        advance(ui, &clock, secs(12));
+        wait_for_label(ui, &window, "Advance step");
+        wait_for_label(ui, &window, "Block 1 of 2 · Open step");
+        wait_for_label(ui, &window, "0:20 left in workout");
+        click(&advance_step_button(&window));
+        wait_for_label(ui, &window, "Block 2 of 2 · Next step");
+        wait_for_label(ui, &window, "Target 75% (150 W)");
+        wait_for_targets(ui, &backend, &[201, 150]);
+    });
+}
+
+#[test]
+fn advancing_the_last_open_ended_step_completes_the_ride() {
+    run(|ui| {
+        let open = WorkoutStep {
+            open_ended: true,
+            ..WorkoutStep::new(
+                "Open finish",
+                StepTarget::Power {
+                    target: PowerTarget::percent(80).expect("a valid target"),
+                },
+                10,
+            )
+            .expect("a valid step")
+        };
+        let mut workout = Workout::new("Open finish ride").expect("a valid name");
+        workout
+            .add_block(Block::step(open).expect("a valid step block"))
+            .expect("room for the step");
+        let folder = folder_with_workout(&workout);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Open finish ride");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 1 · Open finish");
+        wait_for_targets(ui, &backend, &[160]);
+        advance(ui, &clock, secs(12));
+        wait_for_label(ui, &window, "Advance step");
+
+        click(&advance_step_button(&window));
+        wait_for_label(ui, &window, "Workout complete");
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
     });
 }
 

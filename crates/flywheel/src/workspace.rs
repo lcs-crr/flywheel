@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use flywheel_core::{
-    ExportError, Format, Ftp, FtpTest, Ride, Workout, WorkoutStore, built_in_workouts,
+    ExportError, Format, Ftp, FtpTest, PowerZone, Ride, Workout, WorkoutStore, built_in_workouts,
     export_workout, import_workout, plan, sort_workouts, unique_name,
 };
 use flywheel_trainer::DiscoveredTrainer;
@@ -34,6 +34,8 @@ pub struct WorkspaceInit {
     pub workouts_dir: PathBuf,
     /// The FTP that the composer shows the targets in watts of, or None while the FTP is unknown.
     pub ftp: Option<Ftp>,
+    /// The power zones the composer offers as FTP-relative target choices.
+    pub power_zones: Vec<PowerZone>,
     /// The trainer button, which the library's header bar shows.
     pub trainer_button: gtk::Widget,
     /// The clock that a ride reads its time from.
@@ -71,6 +73,8 @@ pub enum WorkspaceInput {
     Popped(adw::NavigationPage),
     /// The FTP changed, so the composer shows the targets in new watts.
     SetFtp(Ftp),
+    /// The configured FTP-relative power zones changed.
+    SetPowerZones(Vec<PowerZone>),
     /// A trainer is connected, so the Ride buttons can be enabled.
     TrainerConnected(ConnectedTrainer),
     /// The rider ended the trainer link, so a running ride pauses and says so, without trying to reconnect.
@@ -113,6 +117,7 @@ pub struct Workspace {
     store: WorkoutStore,
     workouts: Vec<Workout>,
     ftp: Option<Ftp>,
+    power_zones: Vec<PowerZone>,
     /// The ride page while a ride is open. Dropping it stops the ride.
     ride: Option<Controller<RideScreen>>,
     /// The trainer that is connected, which a ride sends its commands to.
@@ -162,6 +167,7 @@ impl Workspace {
                 store: self.store.clone(),
                 workout,
                 ftp: self.ftp,
+                power_zones: self.power_zones.clone(),
             })
             .forward(sender.input_sender(), |output| match output {
                 ComposerOutput::Ride(workout) => WorkspaceInput::RideFromComposer(workout),
@@ -335,10 +341,21 @@ impl Workspace {
         });
     }
 
-    /// Says why a workout cannot be exported in a format. A free-ride block gets a dialog, because its message is a sentence the rider should read, and a missing FTP gets a toast.
+    /// Says why a workout cannot be exported in a format. A missing FTP gets a toast; lost workout behavior gets a dialog before export is cancelled.
     fn refuse_export(&self, error: ExportError) {
         match error {
-            ExportError::FreeRideBlock => {
+            ExportError::FreeRideBlock
+            | ExportError::SteppedRamp
+            | ExportError::Purpose
+            | ExportError::Repeat
+            | ExportError::StepDetails
+            | ExportError::WorkoutDescription
+            | ExportError::OpenEnded
+            | ExportError::PowerRange
+            | ExportError::Cadence
+            | ExportError::DurationPrecision
+            | ExportError::BlockBoundary
+            | ExportError::FlatRamp => {
                 let dialog = adw::AlertDialog::new(
                     Some("This workout cannot be exported"),
                     Some(&error.to_string()),
@@ -421,6 +438,7 @@ impl SimpleComponent for Workspace {
             store: WorkoutStore::new(init.workouts_dir),
             workouts: Vec::new(),
             ftp: init.ftp,
+            power_zones: init.power_zones,
             ride: None,
             trainer: None,
             clock: init.ride_clock,
@@ -520,6 +538,12 @@ impl SimpleComponent for Workspace {
                 self.library.emit(LibraryInput::SetFtp(Some(ftp)));
                 if let Some(composer) = &self.composer {
                     composer.emit(ComposerInput::SetFtp(ftp));
+                }
+            }
+            WorkspaceInput::SetPowerZones(zones) => {
+                self.power_zones = zones.clone();
+                if let Some(composer) = &self.composer {
+                    composer.emit(ComposerInput::SetPowerZones(zones));
                 }
             }
             WorkspaceInput::TrainerConnected(trainer) => {

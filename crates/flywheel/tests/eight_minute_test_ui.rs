@@ -1,4 +1,4 @@
-// Drives the 8-minute test under Broadway: its row in the FTP tests section, its duplicate, its two efforts, the score dialog that offers a new FTP, the pauses that void it in either effort, and the ways a ride ends without a score. The test moves the clock itself, so the 49-minute ride takes seconds, and the trainer it talks to is the fake one, whose commands and readings are checked. Only one test rides both efforts in full; the others score from the effort they ride and jump over the rest, which is the same rule the core tests check.
+// Drives the 8-minute test under Broadway: its row in the FTP tests section, where it offers Ride and no Duplicate, its two efforts, the score dialog that offers a new FTP, the pauses that void it in either effort, and the ways a ride ends without a score. The test moves the clock itself, so the 49-minute ride takes seconds, and the trainer it talks to is the fake one, whose commands and readings are checked. Only one test rides both efforts in full; the others score from the effort they ride and jump over the rest, which is the same rule the core tests check.
 
 mod common;
 
@@ -14,7 +14,6 @@ use common::app::{
 use common::ui::{Ui, run};
 use common::widgets::{click, descendants, find_button, find_buttons_by_tooltip, find_label};
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::Block;
 use flywheel_trainer::fake::{Command, FakeBackend};
 use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
@@ -314,24 +313,6 @@ fn saved_names(folder: &TempDir) -> Vec<String> {
     names
 }
 
-/// The blocks of the 8-minute test: the warm-up, the routine, the first effort, the recovery and the second effort.
-fn expected_blocks() -> Vec<Block> {
-    vec![
-        Block::steady(55, 600).expect("a valid block"),
-        Block::steady(75, 60).expect("a valid block"),
-        Block::steady(50, 60).expect("a valid block"),
-        Block::steady(75, 120).expect("a valid block"),
-        Block::steady(50, 60).expect("a valid block"),
-        Block::steady(110, 60).expect("a valid block"),
-        Block::steady(50, 120).expect("a valid block"),
-        Block::steady(110, 60).expect("a valid block"),
-        Block::steady(50, 240).expect("a valid block"),
-        Block::free_ride(480).expect("a valid block"),
-        Block::steady(50, 600).expect("a valid block"),
-        Block::free_ride(480).expect("a valid block"),
-    ]
-}
-
 /// Starts the 8-minute test from the library with the trainer connected, and waits for its countdown.
 fn start_eight_test(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
     connect_trainer(ui, window, backend);
@@ -406,7 +387,7 @@ fn press_back(window: &impl IsA<gtk::Widget>) {
 }
 
 #[test]
-fn the_8_minute_test_is_listed_after_the_20_minute_test_with_ride_and_duplicate_only() {
+fn the_8_minute_test_is_listed_after_the_20_minute_test_with_ride_only() {
     run(|ui| {
         let folder = folder_with_nothing();
         let backend = backend();
@@ -440,8 +421,8 @@ fn the_8_minute_test_is_listed_after_the_20_minute_test_with_ride_and_duplicate_
             .collect();
         assert_eq!(
             buttons,
-            vec![Some("Ride".to_owned()), Some("Duplicate".to_owned())],
-            "the row offers more than Ride and Duplicate"
+            vec![Some("Ride".to_owned())],
+            "the row offers more than Ride"
         );
         assert!(
             !descendants(&row)
@@ -453,7 +434,7 @@ fn the_8_minute_test_is_listed_after_the_20_minute_test_with_ride_and_duplicate_
 }
 
 #[test]
-fn duplicating_the_8_minute_test_saves_an_editable_copy_with_the_same_blocks() {
+fn the_8_minute_test_cannot_be_duplicated() {
     run(|ui| {
         let folder = folder_with_nothing();
         let backend = backend();
@@ -463,20 +444,16 @@ fn duplicating_the_8_minute_test_saves_an_editable_copy_with_the_same_blocks() {
 
         wait_for_label(ui, &window, "FTP tests");
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || eight_duplicate_button(&window).is_some()),
-            "the 8-minute test has no Duplicate button"
+            ui.wait_until(SHOWN_DEADLINE, || eight_ride_button(&window).is_some()),
+            "the 8-minute test row is not shown"
         );
-        click(&eight_duplicate_button(&window).expect("the Duplicate button"));
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || saved_names(&folder)
-                == vec![EIGHT.to_owned()]),
-            "the copy is not saved as 8-minute test"
+            eight_duplicate_button(&window).is_none(),
+            "the 8-minute test offers Duplicate, so a custom copy of it can be made"
         );
-        let saved = saved_workouts(&workouts_path(&folder));
-        assert_eq!(saved[0].blocks, expected_blocks());
         assert!(
-            eight_ride_button(&window).is_some(),
-            "the library does not stay visible"
+            saved_names(&folder).is_empty(),
+            "a workout was saved for the 8-minute test"
         );
     });
 }

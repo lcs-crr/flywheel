@@ -1,7 +1,7 @@
 //! The library: the workouts as a list, each with its name, its total time and a Ride button, or the empty state when there are none. It reports what the rider taps and presses, and the workspace does the work.
 
 use adw::prelude::*;
-use flywheel_core::{BuiltIn, Format, Ftp, Workout, built_in_workouts, format_total};
+use flywheel_core::{BuiltIn, Format, Ftp, FtpTest, Workout, built_in_workouts, format_total};
 use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
@@ -135,7 +135,7 @@ fn workout_row(
     row
 }
 
-/// The row of a built-in FTP test. It is read-only: it has a Ride button, which is disabled when `reason` says why the test cannot be ridden, and a Duplicate button that saves an editable copy. It is not activatable, and it has no edit, rename, export or delete.
+/// The row of a built-in FTP test. It is read-only and has a Ride button. Only the ramp test can be duplicated; the self-paced 8- and 20-minute tests remain rideable as tests, without creating editable copies.
 fn built_in_row(
     built_in: &BuiltIn,
     reason: Option<&str>,
@@ -159,13 +159,15 @@ fn built_in_row(
     });
     row.add_suffix(&ride);
 
-    let duplicate = gtk::Button::with_label("Duplicate");
-    duplicate.set_valign(gtk::Align::Center);
-    let duplicate_sender = sender.clone();
-    duplicate.connect_clicked(move |_| {
-        let _ = duplicate_sender.output(LibraryOutput::DuplicateBuiltIn(id));
-    });
-    row.add_suffix(&duplicate);
+    if built_in.test == Some(FtpTest::Ramp) {
+        let duplicate = gtk::Button::with_label("Duplicate");
+        duplicate.set_valign(gtk::Align::Center);
+        let duplicate_sender = sender.clone();
+        duplicate.connect_clicked(move |_| {
+            let _ = duplicate_sender.output(LibraryOutput::DuplicateBuiltIn(id));
+        });
+        row.add_suffix(&duplicate);
+    }
     row
 }
 

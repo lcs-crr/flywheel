@@ -378,7 +378,7 @@ fn corrupt_newer_and_mismatched_files_are_skipped_and_reported_and_left_alone() 
         (corrupt.clone(), "{ not json".to_owned()),
         (
             newer.clone(),
-            r#"{"version": 2, "id": "00000000-0000-4000-8000-0000000000c3", "name": "Later", "description": "", "blocks": [{"kind": "ramp"}]}"#.to_owned(),
+            r#"{"version": 3, "id": "00000000-0000-4000-8000-0000000000c3", "name": "Later", "description": "", "blocks": [{"kind": "ramp"}]}"#.to_owned(),
         ),
         (
             mismatched.clone(),
@@ -426,8 +426,8 @@ fn corrupt_newer_and_mismatched_files_are_skipped_and_reported_and_left_alone() 
             .find(|skip| skip.file_name == newer)
             .map(|skip| &skip.cause),
         Some(WorkoutError::NewerVersion {
-            found: 2,
-            supported: 1
+            found: 3,
+            supported: 2
         })
     ));
     assert!(matches!(

@@ -71,9 +71,15 @@ pub struct BuiltIn {
 impl BuiltIn {
     /// A plain, editable copy of this built-in under `name`, with a new id, the same blocks and no test.
     pub fn copy(&self, name: &str) -> Result<Workout, LimitError> {
+        if matches!(
+            self.test,
+            Some(FtpTest::TwentyMinute | FtpTest::EightMinute)
+        ) {
+            return Err(LimitError::BuiltInTestCannotBeCopied);
+        }
         let mut workout = Workout::new(name)?;
-        for &block in &self.workout.blocks {
-            workout.add_block(block)?;
+        for block in &self.workout.blocks {
+            workout.add_block(block.clone())?;
         }
         Ok(workout)
     }

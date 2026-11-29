@@ -3,7 +3,8 @@
 use std::fs;
 
 use flywheel_core::{
-    Ftp, LoadOutcome, RememberedTrainer, RememberedWindow, Settings, SettingsError, SettingsStore,
+    Ftp, LoadOutcome, PowerZone, PowerZoneError, RememberedTrainer, RememberedWindow, Settings,
+    SettingsError, SettingsStore,
 };
 use tempfile::TempDir;
 
@@ -18,6 +19,10 @@ fn remembered() -> RememberedTrainer {
     }
 }
 
+fn power_zone() -> PowerZone {
+    PowerZone::new("Endurance", 56, 75).expect("a valid power zone")
+}
+
 fn store_in(dir: &TempDir) -> SettingsStore {
     SettingsStore::new(dir.path().join("settings.json"))
 }
@@ -27,6 +32,58 @@ fn settings_survive_a_json_round_trip() {
     let settings = Settings::new(ftp(250));
     let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
     assert_eq!(loaded, settings);
+}
+
+#[test]
+fn configured_power_zones_survive_a_settings_round_trip() {
+    let mut settings = Settings::new(ftp(250));
+    settings.power_zones.push(power_zone());
+
+    let loaded = Settings::from_json(&settings.to_json()).expect("the settings load");
+
+    assert_eq!(loaded.power_zones, settings.power_zones);
+}
+
+#[test]
+fn an_older_settings_file_loads_without_power_zones() {
+    let settings = Settings::from_json(r#"{ "version": 1, "ftp": 240 }"#)
+        .expect("the old settings file loads");
+
+    assert!(settings.power_zones.is_empty());
+}
+
+#[test]
+fn power_zone_names_are_trimmed_and_bounds_are_checked() {
+    let zone = PowerZone::new(" Endurance ", 56, 75).expect("a valid zone");
+    assert_eq!(zone.name(), "Endurance");
+    assert_eq!((zone.lower_percent(), zone.upper_percent()), (56, 75));
+    assert_eq!(PowerZone::new("  ", 56, 75), Err(PowerZoneError::NameEmpty));
+    assert_eq!(
+        PowerZone::new("Z1", 0, 55),
+        Err(PowerZoneError::InvalidRange)
+    );
+    assert_eq!(
+        PowerZone::new("Z1", 76, 75),
+        Err(PowerZoneError::InvalidRange)
+    );
+    assert_eq!(
+        PowerZone::new("Z1", 56, 301),
+        Err(PowerZoneError::InvalidRange)
+    );
+}
+
+#[test]
+fn invalid_saved_power_zone_bounds_make_settings_malformed() {
+    let text = r#"{
+        "version": 1,
+        "ftp": 240,
+        "power_zones": [{"name": "Endurance", "lower_percent": 0, "upper_percent": 75}]
+    }"#;
+
+    assert!(matches!(
+        Settings::from_json(text),
+        Err(SettingsError::Malformed(_))
+    ));
 }
 
 #[test]

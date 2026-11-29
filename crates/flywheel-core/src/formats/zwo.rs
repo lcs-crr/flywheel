@@ -5,8 +5,8 @@ use quick_xml::{Reader, Writer, XmlVersion};
 
 use super::{ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, imported_name};
 use crate::{
-    BLOCK_SECS_MAX, BLOCK_SECS_MIN, Block, REPETITIONS_MAX, REPETITIONS_MIN, TARGET_PERCENT_MAX,
-    TARGET_PERCENT_MIN, Workout, stepped_level,
+    BLOCK_SECS_MAX, BLOCK_SECS_MIN, Block, PowerTarget, Purpose, REPETITIONS_MAX, REPETITIONS_MIN,
+    StepTarget, TARGET_PERCENT_MAX, TARGET_PERCENT_MIN, Workout, WorkoutStep, stepped_level,
 };
 
 /// The most elements a file may nest. A Zwift file nests four deep, so this only stops a garbage file from running the reader on.
@@ -27,7 +27,7 @@ pub(super) fn write(workout: &Workout) -> String {
     text_element(&mut writer, "sportType", "bike");
     emit(&mut writer, Event::Start(BytesStart::new("workout")));
     for block in &workout.blocks {
-        write_block(&mut writer, *block);
+        write_block(&mut writer, block.clone());
     }
     emit(&mut writer, Event::End(BytesEnd::new("workout")));
     emit(&mut writer, Event::End(BytesEnd::new("workout_file")));
@@ -39,6 +39,85 @@ pub(super) fn write(workout: &Workout) -> String {
 /// Writes one block as its element. A steady block is a `SteadyState`.
 fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
     match block {
+        Block::Step { step } => {
+            let duration = step.duration_secs.to_string();
+            let cadence = step.cadence_target.map(|value| value.to_string());
+            match step.target {
+                StepTarget::FreeRide => {
+                    let mut element = BytesStart::new("FreeRide");
+                    element.push_attribute(("Duration", duration.as_str()));
+                    if let Some(ref cadence) = cadence {
+                        element.push_attribute(("Cadence", cadence.as_str()));
+                    }
+                    emit(writer, Event::Empty(element));
+                }
+                StepTarget::Power {
+                    target: PowerTarget::Percent { percent },
+                } => {
+                    let power = percent_fraction(percent);
+                    let mut element = BytesStart::new("SteadyState");
+                    element.push_attribute(("Duration", duration.as_str()));
+                    element.push_attribute(("Power", power.as_str()));
+                    if let Some(ref cadence) = cadence {
+                        element.push_attribute(("Cadence", cadence.as_str()));
+                    }
+                    emit(writer, Event::Empty(element));
+                }
+                StepTarget::Ramp {
+                    start_percent,
+                    end_percent,
+                } => {
+                    let low = percent_fraction(start_percent);
+                    let high = percent_fraction(end_percent);
+                    let element_name = match step.name.as_str() {
+                        "Warm-up" => "Warmup",
+                        "Cool-down" => "Cooldown",
+                        _ => "Ramp",
+                    };
+                    let mut element = BytesStart::new(element_name);
+                    element.push_attribute(("Duration", duration.as_str()));
+                    element.push_attribute(("PowerLow", low.as_str()));
+                    element.push_attribute(("PowerHigh", high.as_str()));
+                    if let Some(ref cadence) = cadence {
+                        element.push_attribute(("Cadence", cadence.as_str()));
+                    }
+                    emit(writer, Event::Empty(element));
+                }
+                _ => unreachable!("export_workout validates the step target"),
+            }
+        }
+        Block::Repeat { repetitions, steps } => {
+            let [first, second] = steps.as_slice() else {
+                unreachable!("export_workout validates repeat blocks")
+            };
+            let (
+                StepTarget::Power {
+                    target:
+                        PowerTarget::Percent {
+                            percent: work_percent,
+                        },
+                },
+                StepTarget::Power {
+                    target:
+                        PowerTarget::Percent {
+                            percent: rest_percent,
+                        },
+                },
+            ) = (&first.target, &second.target)
+            else {
+                unreachable!("export_workout validates repeat targets")
+            };
+            write_block(
+                writer,
+                Block::Intervals {
+                    repetitions,
+                    work_percent: *work_percent,
+                    work_secs: first.duration_secs,
+                    rest_percent: *rest_percent,
+                    rest_secs: second.duration_secs,
+                },
+            );
+        }
         Block::Steady {
             target_percent,
             duration_secs,
@@ -48,13 +127,13 @@ fn write_block(writer: &mut Writer<Vec<u8>>, block: Block) {
             start_percent,
             end_percent,
             duration_secs,
-            ..
+            purpose,
         } => {
-            // In Zwift's own files PowerLow is the power at the start of a Warmup or a Cooldown and PowerHigh the power at its end, whichever is larger: a cooldown is written PowerLow="1" PowerHigh="0.25". A ramp that falls is a Cooldown and any other ramp a Warmup.
-            let element = if end_percent < start_percent {
-                "Cooldown"
-            } else {
-                "Warmup"
+            // PowerLow is the start and PowerHigh the end, regardless of direction.
+            let element = match purpose {
+                Some(Purpose::WarmUp) => "Warmup",
+                Some(Purpose::CoolDown) => "Cooldown",
+                _ => "Ramp",
             };
             let duration = duration_secs.to_string();
             let power_low = percent_fraction(start_percent);
@@ -234,6 +313,23 @@ pub(super) fn read(text: &str, fallback_name: &str) -> Result<ImportedWorkout, I
     if root.name != "workout_file" {
         return Err(ImportError::WrongRoot);
     }
+    if root
+        .children
+        .iter()
+        .filter(|child| child.name == "workout")
+        .count()
+        > 1
+    {
+        return Err(ImportError::Unrepresentable {
+            reason: "The file contains multiple workouts.".to_owned(),
+        });
+    }
+    let sport = child_text(&root, "sportType");
+    if !sport.is_empty() && !sport.eq_ignore_ascii_case("bike") {
+        return Err(ImportError::Unrepresentable {
+            reason: "The workout's sport is not cycling.".to_owned(),
+        });
+    }
     let mut notes = Vec::new();
     let name = imported_name(&child_text(&root, "name"), fallback_name, &mut notes);
 
@@ -241,6 +337,38 @@ pub(super) fn read(text: &str, fallback_name: &str) -> Result<ImportedWorkout, I
     let mut blocks = Vec::new();
     for workout in root.children.iter().filter(|child| child.name == "workout") {
         for element in &workout.children {
+            if has_unknown_setting(element) {
+                return Err(ImportError::Unrepresentable {
+                    reason: "A block has an unrecognized setting.".to_owned(),
+                });
+            }
+            if element.attributes.iter().any(|(key, value)| {
+                matches!(
+                    key.as_str(),
+                    "Power" | "PowerLow" | "PowerHigh" | "OnPower" | "OffPower"
+                ) && has_nonzero_extra_digits(value, 2)
+            }) {
+                return Err(ImportError::Unrepresentable {
+                    reason: "A power target is not a whole percent of FTP.".to_owned(),
+                });
+            }
+            if element.attributes.iter().any(|(key, value)| {
+                matches!(key.as_str(), "Duration" | "OnDuration" | "OffDuration")
+                    && has_nonzero_extra_digits(value, 0)
+            }) {
+                return Err(ImportError::Unrepresentable {
+                    reason: "A duration is not a whole number of seconds.".to_owned(),
+                });
+            }
+            if element
+                .attributes
+                .iter()
+                .any(|(key, value)| key == "Repeat" && has_nonzero_extra_digits(value, 0))
+            {
+                return Err(ImportError::Unrepresentable {
+                    reason: "A repeat count is not a whole number.".to_owned(),
+                });
+            }
             match read_element(element, &mut tally) {
                 Ok(block) => blocks.push(block),
                 Err(Skip::Dropped) => tally.dropped += 1,
@@ -256,13 +384,36 @@ pub(super) fn read(text: &str, fallback_name: &str) -> Result<ImportedWorkout, I
     let mut workout = Workout::new(&name)?;
     workout.set_description(&child_text(&root, "description"));
     for (index, block) in blocks.iter().enumerate() {
-        if workout.add_block(*block).is_err() {
+        if workout.add_block(block.clone()).is_err() {
             tally.too_long += blocks.len() - index;
             break;
         }
     }
     tally.push_notes(&mut notes);
     Ok(ImportedWorkout { workout, notes })
+}
+
+/// Whether a decimal has non-zero digits beyond the precision the model holds.
+fn has_nonzero_extra_digits(value: &str, precision: usize) -> bool {
+    value
+        .trim()
+        .split_once('.')
+        .is_some_and(|(_, fraction)| fraction.bytes().skip(precision).any(|digit| digit != b'0'))
+}
+
+/// Whether a known workout element has a setting the reader cannot preserve.
+fn has_unknown_setting(element: &Node) -> bool {
+    let allowed: &[&str] = match element.name.as_str() {
+        "SteadyState" | "SolidState" => &["Duration", "Power"],
+        "Warmup" | "Cooldown" | "Ramp" => &["Duration", "PowerLow", "PowerHigh"],
+        "IntervalsT" => &["Repeat", "OnDuration", "OffDuration", "OnPower", "OffPower"],
+        "FreeRide" => &["Duration"],
+        _ => return false,
+    };
+    element
+        .attributes
+        .iter()
+        .any(|(key, _)| !allowed.contains(&key.as_str()) && !key.starts_with("Cadence"))
 }
 
 /// Reads one element of a workout into its block. A text event is only counted, and the children of a block element are counted as text events or as dropped elements.
@@ -285,13 +436,63 @@ fn read_element(element: &Node, tally: &mut Tally) -> Result<Block, Skip> {
             tally.dropped += 1;
         }
     }
-    let block = block?;
-    if element
+    let mut block = block?;
+    let cadence_settings: Vec<_> = element
         .attributes
         .iter()
-        .any(|(key, _)| key.starts_with("Cadence"))
-    {
-        local.cadence += 1;
+        .filter(|(key, _)| key.starts_with("Cadence"))
+        .collect();
+    if !cadence_settings.is_empty() {
+        if let [(key, value)] = cadence_settings.as_slice()
+            && key == "Cadence"
+            && !has_nonzero_extra_digits(value, 0)
+            && let Some(cadence) = round_half_up(value, 0)
+            && let Ok(cadence) = u32::try_from(cadence)
+            && cadence > 0
+        {
+            let step_target = match &block {
+                Block::Steady {
+                    target_percent,
+                    duration_secs,
+                    ..
+                } => Some((
+                    StepTarget::Power {
+                        target: PowerTarget::percent(*target_percent).map_err(|_| Skip::Dropped)?,
+                    },
+                    *duration_secs,
+                )),
+                Block::Ramp {
+                    start_percent,
+                    end_percent,
+                    duration_secs,
+                    ..
+                } => Some((
+                    StepTarget::Ramp {
+                        start_percent: *start_percent,
+                        end_percent: *end_percent,
+                    },
+                    *duration_secs,
+                )),
+                Block::FreeRide { duration_secs } => Some((StepTarget::FreeRide, *duration_secs)),
+                _ => None,
+            };
+            if let Some((target, duration)) = step_target {
+                let name = match &block {
+                    Block::FreeRide { .. } => "Free ride",
+                    Block::Steady { .. } => "Step",
+                    Block::Ramp { .. } => block.purpose().map_or("Ramp", Purpose::label),
+                    _ => "",
+                };
+                let mut step =
+                    WorkoutStep::new(name, target, duration).map_err(|_| Skip::Dropped)?;
+                step.cadence_target = Some(cadence);
+                block = Block::step(step).map_err(|_| Skip::Dropped)?;
+            } else {
+                local.cadence += 1;
+            }
+        } else {
+            local.cadence += 1;
+        }
     }
     tally.absorb(&local);
     Ok(block)
@@ -313,7 +514,12 @@ fn ramp(element: &Node, start: &str, end: &str, tally: &mut Tally) -> Result<Blo
         start_percent
     };
     let secs = seconds(element, "Duration", BLOCK_SECS_MIN, tally)?;
-    Block::ramp(start_percent, end_percent, secs).map_err(|_| Skip::Dropped)
+    match element.name.as_str() {
+        "Warmup" => Block::labelled_ramp(Purpose::WarmUp, start_percent, end_percent, secs),
+        "Cooldown" => Block::labelled_ramp(Purpose::CoolDown, start_percent, end_percent, secs),
+        _ => Block::ramp(start_percent, end_percent, secs),
+    }
+    .map_err(|_| Skip::Dropped)
 }
 
 /// An intervals block. A missing `Repeat` means one repetition. Repetitions are shortened to what fits in six hours, and a single repetition that does not fit is too long.

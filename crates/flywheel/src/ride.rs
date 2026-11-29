@@ -194,6 +194,13 @@ impl Session {
         self.queue.send(commands);
     }
 
+    /// Advances an open-ended step to the next planned step.
+    pub fn advance_step(&mut self) {
+        self.tick();
+        let commands = self.ride.advance_step();
+        self.queue.send(commands);
+    }
+
     /// Raises the intensity of this ride by 5%.
     pub fn nudge_up(&mut self) {
         self.tick();

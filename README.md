@@ -6,11 +6,11 @@ Flywheel is a GNOME app, written in Rust with GTK 4 and libadwaita, that compose
 
 ## What it does
 
-- Composes workouts from six kinds of block, with every power target a percent of your FTP, so a workout follows your FTP when it changes.
-- Keeps a library of your workouts and the built-in ones, which you can duplicate and edit.
+- Composes workouts from eight block choices, with targets and ranges relative to your FTP. Configure power zones, add step names, notes and cadence targets, and make steps open-ended.
+- Keeps a library of your workouts and the built-in ones. The 8- and 20-minute FTP tests stay read-only; the ramp test can be duplicated and edited.
 - Rides a workout on the trainer. The ride screen shows the workout's profile with a marker for now and your power drawn over the part you have ridden. You can pause, stop, skip a block, nudge the intensity by 5% steps, and set the grade in a free-ride block.
 - Runs the ramp, 20-minute and 8-minute FTP tests, scores them and proposes a new FTP.
-- Imports and exports workouts as MRC, ERG and ZWO files. The MRC and ERG layouts were not checked against the format documentation, so files from other software may differ in small details.
+- Imports and exports workouts as MRC, ERG and ZWO files, refusing a file or export when Flywheel cannot preserve its workout settings. The MRC and ERG layouts were not checked against the format documentation, so files from other software may differ in small details.
 - Remembers the size of the main window between sessions.
 
 Your settings are kept in a `flywheel` folder under your user config folder, and your workouts in a `flywheel` folder under your user data folder.
