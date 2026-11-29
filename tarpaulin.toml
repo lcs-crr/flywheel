@@ -1,0 +1,13 @@
+# cargo-tarpaulin settings, read by `cargo tarpaulin` from the repo root. dev/coverage.sh is the entry point that runs it.
+#
+# crates/flywheel/src/main.rs is left out: it only calls flywheel::run, and the app's code lives in the library. The report goes to target/coverage, which the build output directory already ignores.
+
+[default]
+# The workspace has no root package, so without this tarpaulin would measure nothing.
+workspace = true
+exclude-files = ["crates/flywheel/src/main.rs"]
+# Two jobs, as CI does: with every core linking test binaries at once, the machine ran out of memory.
+jobs = 2
+locked = true
+out = ["Json"]
+output-dir = "target/coverage"
