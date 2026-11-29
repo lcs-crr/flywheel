@@ -18,6 +18,25 @@ struct ZoneDraft {
     name: String,
     lower_percent: String,
     upper_percent: String,
+    /// The zone this draft last held while its fields were valid, or None for a zone added and not yet valid. It is what stays saved while the fields are being corrected, so removing a zone takes effect at once even when another zone is half edited.
+    saved: Option<PowerZone>,
+}
+
+impl ZoneDraft {
+    /// Reads the fields as a zone, refusing a partial or invalid edit.
+    fn parse(&self) -> Result<PowerZone, PowerZoneError> {
+        let lower = self
+            .lower_percent
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| PowerZoneError::InvalidRange)?;
+        let upper = self
+            .upper_percent
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| PowerZoneError::InvalidRange)?;
+        PowerZone::new(&self.name, lower, upper)
+    }
 }
 
 impl From<PowerZone> for ZoneDraft {
@@ -26,6 +45,7 @@ impl From<PowerZone> for ZoneDraft {
             name: zone.name().to_owned(),
             lower_percent: zone.lower_percent().to_string(),
             upper_percent: zone.upper_percent().to_string(),
+            saved: Some(zone),
         }
     }
 }
@@ -147,38 +167,30 @@ impl Preferences {
         group.add(&row);
     }
 
-    /// Reads all draft fields as zones, refusing a partial or invalid edit.
-    fn parsed_zones(&self) -> Result<Vec<PowerZone>, PowerZoneError> {
-        self.zones
-            .iter()
-            .map(|draft| {
-                let lower = draft
-                    .lower_percent
-                    .trim()
-                    .parse::<u32>()
-                    .map_err(|_| PowerZoneError::InvalidRange)?;
-                let upper = draft
-                    .upper_percent
-                    .trim()
-                    .parse::<u32>()
-                    .map_err(|_| PowerZoneError::InvalidRange)?;
-                PowerZone::new(&draft.name, lower, upper)
-            })
-            .collect()
-    }
-
-    /// Sends valid zones to the main window, or shows why the edit cannot be saved yet.
-    fn save_valid_zones(&self, sender: &ComponentSender<Self>) {
-        match self.parsed_zones() {
-            Ok(zones) => {
-                self.zone_message.set_visible(false);
-                let _ = sender.output(PreferencesOutput::PowerZonesChanged(zones));
+    /// Sends the zones to the main window, and shows why an edit cannot be saved yet. Each zone whose fields are valid is saved as typed. A zone being corrected stays as it was last valid, and a zone added and not yet valid is left out, so the saved zones always match the zones that were added and removed.
+    fn save_valid_zones(&mut self, sender: &ComponentSender<Self>) {
+        let mut first_error = None;
+        for draft in &mut self.zones {
+            match draft.parse() {
+                Ok(zone) => draft.saved = Some(zone),
+                Err(error) => {
+                    first_error.get_or_insert(error);
+                }
             }
-            Err(error) => {
+        }
+        match first_error {
+            None => self.zone_message.set_visible(false),
+            Some(error) => {
                 self.zone_message.set_label(&zone_error_text(error));
                 self.zone_message.set_visible(true);
             }
         }
+        let zones = self
+            .zones
+            .iter()
+            .filter_map(|draft| draft.saved.clone())
+            .collect();
+        let _ = sender.output(PreferencesOutput::PowerZonesChanged(zones));
     }
 }
 
@@ -284,6 +296,7 @@ impl SimpleComponent for Preferences {
                     name: String::new(),
                     lower_percent: String::new(),
                     upper_percent: String::new(),
+                    saved: None,
                 });
                 self.rebuild_zones(&sender);
                 self.save_valid_zones(&sender);

@@ -32,7 +32,8 @@ const ENDURANCE_CHOICE: &str = "Endurance (56–75%)";
 const DURATION_MESSAGE: &str = "A custom step must last at least 5 seconds and at most 6 hours.";
 const RANGE_MESSAGE: &str =
     "A power range must have its lower target at or below its upper target.";
-const CADENCE_MESSAGE: &str = "Cadence must be a whole number of revolutions per minute or empty.";
+const CADENCE_MESSAGE: &str =
+    "Cadence must be a whole number of revolutions per minute above zero, or empty.";
 const TWO_STEP_TOTAL: &str = "Total time 24:00";
 
 /// A clock that moves only when the test moves it, so a ride takes no real time.
@@ -458,8 +459,49 @@ fn each_of_the_eight_add_choices_appends_its_block_to_the_saved_workout() {
                 "{label:?} does not add its block"
             );
         }
-        let expected: Vec<Block> = choices.into_iter().map(|(_, block)| block).collect();
+        // Each block is added as the custom step or repeat that reopening it would give, so nothing waits on a reopen to be editable.
+        let expected: Vec<Block> = choices
+            .into_iter()
+            .map(|(_, block)| block.into_custom_steps())
+            .collect();
+        assert!(
+            expected
+                .iter()
+                .all(|block| matches!(block, Block::Step { .. } | Block::Repeat { .. })),
+            "a choice was added as a legacy block: {expected:?}"
+        );
         wait_for_blocks(ui, &dir, &expected);
+    });
+}
+
+#[test]
+fn a_block_just_added_is_editable_as_a_custom_step_without_reopening() {
+    run(|ui| {
+        let folder = folder_with(FTP_200_SETTINGS, &[]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        new_workout(ui, &window);
+        let dir = workouts_path(&folder);
+
+        click(&find_button(&window, "Add warm-up").expect("the composer has the button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !find_entry_rows(&window, "Step name")
+                .is_empty()),
+            "a just-added warm-up does not show the custom step fields"
+        );
+        entry(&window, "Step name", 0).set_text("Spin up");
+        entry(&window, "Cadence target (rpm)", 0).set_text("95");
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(WorkoutStep {
+                cadence_target: Some(95),
+                ..percent_step("Spin up", 45, 300)
+            })
+            .expect("a valid step")],
+        );
     });
 }
 
@@ -468,7 +510,7 @@ fn a_custom_step_refuses_four_seconds_and_accepts_five() {
     run(|ui| {
         let saved = workout_with(
             "Ramp steps",
-            Block::repeat(1, &[climb_ramp(180)]).expect("a valid repeat"),
+            Block::step(climb_ramp(180)).expect("a valid step"),
         );
         let folder = folder_with(FTP_200_SETTINGS, &[saved]);
         let backend = backend();
@@ -494,7 +536,11 @@ fn a_custom_step_refuses_four_seconds_and_accepts_five() {
             "0:05",
             DURATION_MESSAGE,
         );
-        wait_for_steps(ui, &dir, &[climb_ramp(5)]);
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(climb_ramp(5)).expect("a valid step")],
+        );
     });
 }
 
@@ -620,10 +666,7 @@ fn a_power_range_step_rides_at_the_midpoint_of_its_bounds() {
             PowerTarget::range(90, 105).expect("a valid range"),
             30,
         );
-        let saved = workout_with(
-            "Range ride",
-            Block::repeat(1, &[step]).expect("a valid repeat"),
-        );
+        let saved = workout_with("Range ride", Block::step(step).expect("a valid step"));
         let folder = folder_with(FTP_200_SETTINGS, &[saved]);
         let backend = backend();
         let clock = Arc::new(ManualClock::default());
@@ -696,10 +739,7 @@ fn a_zone_step_rides_at_the_midpoint_of_its_bounds_at_the_ftp() {
             PowerTarget::zone("Endurance", 56, 75).expect("a valid zone"),
             30,
         );
-        let saved = workout_with(
-            "Zone ride",
-            Block::repeat(1, &[step]).expect("a valid repeat"),
-        );
+        let saved = workout_with("Zone ride", Block::step(step).expect("a valid step"));
         let folder = folder_with(FTP_250_ZONE_SETTINGS, &[saved]);
         let backend = backend();
         let clock = Arc::new(ManualClock::default());
@@ -799,6 +839,18 @@ fn an_invalid_cadence_target_shows_its_message_and_keeps_the_file() {
                 percent_step("Step 2", 55, 180),
             ],
         );
+        // Zero is a whole number, but a cadence target of 0 rpm asks for no pedalling, so it is refused too. The field is emptied first, because replacing 90 passes through an empty field, which is a valid edit that saves.
+        entry(&window, "Cadence target (rpm)", 0).set_text("");
+        wait_for_steps(ui, &dir, &two_step_steps());
+        refused(
+            ui,
+            &window,
+            &entry(&window, "Cadence target (rpm)", 0),
+            &file,
+            "0",
+            "90",
+            CADENCE_MESSAGE,
+        );
     });
 }
 
@@ -810,10 +862,7 @@ fn the_ride_shows_the_step_name_notes_and_cadence_target_and_keeps_its_watts() {
             cadence_target: Some(90),
             ..percent_step("Climb", 100, 30)
         };
-        let saved = workout_with(
-            "Climb ride",
-            Block::repeat(1, &[climb]).expect("a valid repeat"),
-        );
+        let saved = workout_with("Climb ride", Block::step(climb).expect("a valid step"));
         let folder = folder_with(FTP_200_SETTINGS, &[saved]);
         let backend = backend();
         let clock = Arc::new(ManualClock::default());
@@ -979,6 +1028,215 @@ fn a_power_step_refuses_four_seconds_and_accepts_five() {
                 percent_step("Step 1", 90, 5),
                 percent_step("Step 2", 55, 180),
             ],
+        );
+    });
+}
+
+/// A saved workout holding the one standalone `step`, opened in the composer, with the folder it lives in.
+fn open_standalone_step(
+    ui: &Ui,
+    step: WorkoutStep,
+) -> (TempDir, Controller<MainWindow>, adw::ApplicationWindow) {
+    let saved = workout_with("Standalone", Block::step(step).expect("a valid step"));
+    let folder = folder_with(FTP_200_SETTINGS, &[saved]);
+    let backend = backend();
+    let clock = Arc::new(ManualClock::default());
+    let controller = launch(ui, &folder, &backend, &clock);
+    let window = controller.widget().clone();
+    open_from_library(ui, &window, "Standalone");
+    (folder, controller, window)
+}
+
+#[test]
+fn a_range_edit_saves_both_bounds_as_the_pair_the_fields_show() {
+    run(|ui| {
+        let step = power_step(
+            "Climb",
+            PowerTarget::range(60, 90).expect("a valid range"),
+            180,
+        );
+        let (folder, _controller, window) = open_standalone_step(ui, step);
+        let dir = workouts_path(&folder);
+
+        // An upper bound under the lower one is refused and not saved.
+        entry(&window, "Upper target", 0).set_text("50");
+        wait_for_label(ui, &window, RANGE_MESSAGE);
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(power_step(
+                "Climb",
+                PowerTarget::range(60, 90).expect("a valid range"),
+                180,
+            ))
+            .expect("a valid step")],
+        );
+
+        // The lower bound that follows is saved with the upper bound the field shows, not the one that was saved before.
+        entry(&window, "Lower target", 0).set_text("40");
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(power_step(
+                "Climb",
+                PowerTarget::range(40, 50).expect("a valid range"),
+                180,
+            ))
+            .expect("a valid step")],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, RANGE_MESSAGE)),
+            "the accepted pair leaves the refusal on screen"
+        );
+    });
+}
+
+#[test]
+fn a_zone_shows_its_bounds_read_only_and_a_range_starts_from_them() {
+    run(|ui| {
+        let folder = folder_with(FTP_250_ZONE_SETTINGS, &[]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        new_workout(ui, &window);
+        let dir = workouts_path(&folder);
+        click(&find_button(&window, "Add two-step repeat").expect("the composer has the button"));
+        wait_for_steps(ui, &dir, &two_step_steps());
+
+        power_type_row(&window, 0)
+            .expect("the composer shows the Power target type row")
+            .set_selected(2);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || selected_power_type(&window, 0)
+                .as_deref()
+                == Some(ENDURANCE_CHOICE)
+                && entry_text(&window, "Lower target", 0).as_deref() == Some("56")),
+            "the zone does not show its bounds"
+        );
+        assert!(
+            !entry(&window, "Lower target", 0).is_editable()
+                && !entry(&window, "Upper target", 0).is_editable(),
+            "a zone's bounds can be edited, which leaves a zone name on another range"
+        );
+
+        // Power range starts from the zone's bounds and can be edited.
+        power_type_row(&window, 0)
+            .expect("the composer shows the Power target type row")
+            .set_selected(1);
+        wait_for_steps(
+            ui,
+            &dir,
+            &[
+                power_step(
+                    "Step 1",
+                    PowerTarget::range(56, 75).expect("a valid range"),
+                    180,
+                ),
+                percent_step("Step 2", 55, 180),
+            ],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || entry(&window, "Lower target", 0)
+                .is_editable()),
+            "a range's bounds cannot be edited"
+        );
+    });
+}
+
+#[test]
+fn changing_the_stage_count_keeps_the_stage_duration_the_field_shows() {
+    run(|ui| {
+        let step = WorkoutStep::new(
+            "Stairs",
+            StepTarget::SteppedRamp {
+                start_percent: 60,
+                end_percent: 90,
+                steps: 3,
+            },
+            180,
+        )
+        .expect("a valid step");
+        let (folder, _controller, window) = open_standalone_step(ui, step);
+        let dir = workouts_path(&folder);
+        assert_eq!(
+            entry_text(&window, "Step duration", 0).as_deref(),
+            Some("01:00")
+        );
+
+        entry(&window, "Steps", 0).set_text("4");
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(
+                WorkoutStep::new(
+                    "Stairs",
+                    StepTarget::SteppedRamp {
+                        start_percent: 60,
+                        end_percent: 90,
+                        steps: 4,
+                    },
+                    240,
+                )
+                .expect("a valid step"),
+            )
+            .expect("a valid step")],
+        );
+        assert_eq!(
+            entry_text(&window, "Step duration", 0).as_deref(),
+            Some("01:00"),
+            "the stage duration field disagrees with the saved step"
+        );
+    });
+}
+
+#[test]
+fn a_step_name_with_markup_characters_shows_as_typed() {
+    run(|ui| {
+        let step = power_step(
+            "Fast & <b>hard</b>",
+            PowerTarget::percent(90).expect("a valid target"),
+            180,
+        );
+        let (_folder, _controller, window) = open_standalone_step(ui, step);
+        wait_for_label(ui, &window, "Fast & <b>hard</b>");
+    });
+}
+
+#[test]
+fn the_shape_rows_follow_what_a_step_targets_and_not_its_name() {
+    run(|ui| {
+        let (_folder, _controller, window) = open_standalone_step(
+            ui,
+            power_step(
+                "Hill",
+                PowerTarget::percent(90).expect("a valid target"),
+                180,
+            ),
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_combo_rows(&window, "Target shape")
+                .len()
+                == 1),
+            "a power step not named Warm-up has no Target shape row"
+        );
+        assert!(
+            find_combo_rows(&window, "Ramp shape").is_empty(),
+            "a power step shows a Ramp shape row"
+        );
+    });
+}
+
+#[test]
+fn a_ramp_step_has_both_shape_rows_whatever_it_is_called() {
+    run(|ui| {
+        let (_folder, _controller, window) = open_standalone_step(ui, climb_ramp(180));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_combo_rows(&window, "Target shape")
+                .len()
+                == 1
+                && find_combo_rows(&window, "Ramp shape").len() == 1),
+            "a ramp step does not show Target shape and Ramp shape"
         );
     });
 }

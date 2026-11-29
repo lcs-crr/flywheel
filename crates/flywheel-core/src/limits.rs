@@ -60,7 +60,7 @@ pub enum LimitError {
     BuiltInTestCannotBeCopied,
     #[error("A stepped ramp's planned duration must divide evenly across its steps.")]
     UnequalSteppedRampDuration,
-    #[error("Cadence must be a whole number of revolutions per minute or empty.")]
+    #[error("Cadence must be a whole number of revolutions per minute above zero, or empty.")]
     InvalidCadence,
     #[error(
         "Start target must be a whole percent from {TARGET_PERCENT_MIN} to {TARGET_PERCENT_MAX}."
@@ -76,7 +76,7 @@ pub enum LimitError {
     InvalidSteps,
     #[error("A pattern needs at least {PATTERN_PARTS_MIN} parts.")]
     TooFewParts,
-    #[error("A repeat needs at least one step.")]
+    #[error("A repeat needs at least {PATTERN_PARTS_MIN} steps.")]
     TooFewRepeatSteps,
     #[error("A pattern has at most {PATTERN_PARTS_MAX} parts.")]
     TooManyParts,

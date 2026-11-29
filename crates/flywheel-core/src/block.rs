@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::Ftp;
 use crate::limits::{
-    BLOCK_SECS_MAX, LimitError, PATTERN_PARTS_MAX, check_block_secs, check_end_percent,
-    check_parts_count, check_repetitions, check_rest_percent, check_rest_secs, check_start_percent,
-    check_step_secs, check_steps, check_target_percent, check_work_percent, check_work_secs,
+    BLOCK_SECS_MAX, LimitError, PATTERN_PARTS_MAX, PATTERN_PARTS_MIN, check_block_secs,
+    check_end_percent, check_parts_count, check_repetitions, check_rest_percent, check_rest_secs,
+    check_start_percent, check_step_secs, check_steps, check_target_percent, check_work_percent,
+    check_work_secs,
 };
 
 /// What a steady or ramp block is for: an optional label that names the part of the workout it belongs to. It changes nothing about how the block is ridden.
@@ -306,6 +307,9 @@ impl WorkoutStep {
             && !self.duration_secs.is_multiple_of(*steps)
         {
             return Err(LimitError::UnequalSteppedRampDuration);
+        }
+        if self.cadence_target == Some(0) {
+            return Err(LimitError::InvalidCadence);
         }
         Ok(())
     }
@@ -693,7 +697,7 @@ fn check_range(lower_percent: u32, upper_percent: u32) -> Result<(), LimitError>
 
 fn check_repeat(repetitions: u32, steps: &[WorkoutStep]) -> Result<(), LimitError> {
     check_repetitions(repetitions)?;
-    if steps.is_empty() {
+    if steps.len() < PATTERN_PARTS_MIN {
         return Err(LimitError::TooFewRepeatSteps);
     }
     if steps.len() > PATTERN_PARTS_MAX {
