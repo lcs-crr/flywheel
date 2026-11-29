@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+reviews:
+  profile: chill
+  poem: false
+
+  # Left out of review: the Flathub manifest is human-written (see AGENTS.md), the two lock files are generated and
+  # checked by CI, and .agents and skills-lock.json hold vendored agent skills.
+  path_filters:
+    - "!io.github.lcs_crr.Flywheel.yml"
+    - "!Cargo.lock"
+    - "!cargo-sources.json"
+    - "!.agents/**"
+    - "!skills-lock.json"
+
+  auto_review:
+    drafts: false
+    # Renovate's pull requests are dependency bumps that CI already checks. The bot's login is listed both ways because
+    # the match is exact.
+    ignore_usernames:
+      - "renovate[bot]"
+      - "renovate"
+
+  # CodeRabbit only comments. It never pushes commits, so every commit in history has an author and, where an agent
+  # wrote it, the Co-Authored-By trailer that AGENTS.md requires.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  pre_merge_checks:
+    docstrings:
+      mode: "off"
+
+  path_instructions:
+    - path: "crates/flywheel-core/**"
+      instructions: |
+        The workout model, ride clock, importers, exporters and FTP test analysis. It has no GTK or Bluetooth dependency and should stay that way.
+        Targets are whole percent of FTP, and watts are worked out only when a ride needs them (docs/adr/0001-targets-are-percent-of-ftp-only.md).
+        Look for rounding and overflow in percent-to-watts conversion, division by zero, off-by-one errors in block and interval boundaries, and ride clock behaviour across countdown, pause and resume.
+        Workout files and ERG imports are untrusted input, so malformed data should come back as an error rather than a panic.
+        Use the terms in GLOSSARY.md.
+
+    - path: "crates/flywheel-trainer/**"
+      instructions: |
+        Bluetooth trainer control, through the Fitness Machine Service (FTMS) only, behind the `Trainer` trait (docs/adr/0002-trainer-control-through-ftms-only.md).
+        Look for notification parsing that trusts lengths, flags or endianness without checking, control point requests sent before control is granted or without waiting for the response, connection drops and reconnects that leave state stale, and tasks that are not cancelled when the ride ends.
+        Features the trainer lacks should be reported at connect, not discovered mid-ride.
+        Real Bluetooth behaviour can only be checked by hand, so say what a reviewer should test against a real trainer.
+
+    - path: "crates/flywheel/**"
+      instructions: |
+        The GTK4, libadwaita and relm4 interface.
+        Look for reference cycles from closures that hold strong clones of widgets or components, GTK calls from outside the main thread, blocking work on the main loop, and timers or signal handlers that outlive the component or keep firing while a ride is paused.
+        Interface tests build the real components under Broadway and drive them through their widgets (docs/adr/0003-test-the-interface-by-driving-real-components.md), so a behaviour change should come with such a test.
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - "AGENTS.md"
+      - "GLOSSARY.md"
+      - "docs/adr/*.md"
