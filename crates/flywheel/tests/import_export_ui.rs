@@ -11,7 +11,7 @@ use common::app::{
 use common::ui::run;
 use common::widgets::{find_action_row, find_label, find_menu_buttons_by_tooltip};
 use flywheel::MainInput;
-use flywheel_core::{Block, Format};
+use flywheel_core::{Block, ExportError, Format, ImportError, MAX_FILE_BYTES};
 use relm4::ComponentController;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -473,5 +473,78 @@ fn a_free_ride_workout_is_refused_by_mrc_and_erg_with_a_message_and_no_file() {
         assert!(!mrc.exists(), "the refused MRC export wrote a file");
         assert!(!erg.exists(), "the refused ERG export wrote a file");
         assert!(zwo.exists(), "the ZWO export wrote no file");
+    });
+}
+
+#[test]
+fn a_file_that_is_too_large_not_text_or_missing_is_refused_with_its_reason() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let chosen = folder.path().join("chosen");
+    fs::create_dir_all(&chosen).expect("the chosen folder can be created");
+    let large = chosen.join("large.zwo");
+    fs::write(&large, vec![b' '; MAX_FILE_BYTES + 1]).expect("the large file can be written");
+    let binary_zwo = chosen.join("binary.zwo");
+    fs::write(&binary_zwo, [0xff, 0xfe, 0xfd]).expect("the ZWO file can be written");
+    let binary_mrc = chosen.join("binary.mrc");
+    fs::write(&binary_mrc, [0xff, 0xfe, 0xfd]).expect("the MRC file can be written");
+    let missing = chosen.join("missing.zwo");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        controller.emit(MainInput::ImportFiles(vec![
+            large, binary_zwo, binary_mrc, missing,
+        ]));
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "missing.zwo")
+                .is_some()),
+            "the import shows no summary row for the missing file"
+        );
+        for (file, reason) in [
+            ("large.zwo", ImportError::TooLarge.to_string()),
+            ("binary.zwo", ImportError::NotXml.to_string()),
+            ("binary.mrc", ImportError::NotText.to_string()),
+            ("missing.zwo", "The file could not be opened.".to_owned()),
+        ] {
+            let row = find_action_row(window, file)
+                .unwrap_or_else(|| panic!("the import shows no summary row for {file}"));
+            assert_eq!(row.subtitle().as_deref(), Some(reason.as_str()), "{file}");
+        }
+    });
+}
+
+#[test]
+fn exporting_as_erg_with_no_ftp_set_says_an_ftp_is_needed_and_writes_no_file() {
+    let folder = TempDir::new().expect("a temporary folder");
+    save(
+        &workouts_path(&folder),
+        &workout(1, "Test Workout A", &[(55, 300)]),
+    );
+    let exports = folder.path().join("exports");
+    fs::create_dir_all(&exports).expect("the exports folder can be created");
+    let erg = exports.join("steady.erg");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout A")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Erg,
+            path: erg.clone(),
+        });
+
+        let message = ExportError::FtpNeeded.to_string();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, &message).is_some()),
+            "the ERG export shows no message that an FTP is needed"
+        );
+        assert!(!erg.exists(), "the refused ERG export wrote a file");
     });
 }

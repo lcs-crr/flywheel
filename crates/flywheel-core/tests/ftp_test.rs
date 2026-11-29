@@ -168,3 +168,10 @@ fn the_warm_up_never_counts() {
     let mut tracker = Shortfall::new();
     assert_eq!(first_end(&mut tracker, 0, 600, None, 100, |_| 0), None);
 }
+
+#[test]
+fn an_effort_test_has_no_score_from_a_power_log_alone() {
+    let log = minute_at(200);
+    assert!(FtpTest::TwentyMinute.score(&log).is_none());
+    assert!(FtpTest::EightMinute.score(&log).is_none());
+}

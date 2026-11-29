@@ -746,3 +746,18 @@ fn a_pattern_is_written_as_its_parts_in_order_in_every_repetition() {
         )
     );
 }
+
+#[test]
+fn a_number_of_more_than_eighteen_digits_is_not_read_and_its_line_is_left_out() {
+    let imported = read_mrc(&["0.00\t50.00", "1.00\t1234567890123456789", "5.00\t50.00"]).unwrap();
+    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
+    assert_eq!(imported.notes, vec![ImportNote::LinesDropped(1)]);
+}
+
+#[test]
+fn a_section_header_inside_an_unknown_section_does_not_end_it() {
+    let text = "[COURSE HEADER]\nDESCRIPTION = Test Workout A\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t50.00\n[TEXT EVENT]\n1.00\t80.00\n[NOTE]\n2.00\t80.00\n[END TEXT EVENT]\n5.00\t50.00\n[END COURSE DATA]\n";
+    let imported = import_workout(Format::Mrc, text, "File Name", None).unwrap();
+    assert_eq!(blocks_of(&imported), vec![Block::steady(50, 300).unwrap()]);
+    assert_eq!(imported.notes, vec![ImportNote::SectionsDropped(1)]);
+}

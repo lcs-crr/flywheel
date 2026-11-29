@@ -780,3 +780,45 @@ fn a_pattern_is_written_as_a_steady_state_for_each_part_in_every_repetition() {
         )
     );
 }
+
+#[test]
+fn an_attribute_with_no_digits_drops_its_element_and_keeps_the_rest() {
+    for power in ["", "."] {
+        let body = format!(
+            "    <SteadyState Duration=\"300\" Power=\"{power}\"/>\n    <FreeRide Duration=\"60\"/>\n"
+        );
+        let imported = read(&zwo_file("Test Workout A", &body));
+        assert_eq!(
+            imported.workout.blocks,
+            vec![Block::free_ride(60).unwrap()],
+            "{power:?}"
+        );
+        assert_eq!(
+            imported.notes,
+            vec![ImportNote::ElementsDropped(1)],
+            "{power:?}"
+        );
+    }
+}
+
+#[test]
+fn a_name_written_as_cdata_is_read_as_its_text() {
+    let text = "<workout_file><name><![CDATA[Test Workout A]]></name><workout><FreeRide Duration=\"60\"/></workout></workout_file>";
+    let imported = read(text);
+    assert_eq!(imported.workout.name, "Test Workout A");
+    assert_eq!(imported.notes, Vec::new());
+}
+
+#[test]
+fn a_document_with_no_root_or_with_two_roots_is_not_xml() {
+    for text in [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+        "<workout_file/><workout_file/>",
+    ] {
+        assert_eq!(
+            import_workout(Format::Zwo, text, "File Name", None),
+            Err(ImportError::NotXml),
+            "{text}"
+        );
+    }
+}
