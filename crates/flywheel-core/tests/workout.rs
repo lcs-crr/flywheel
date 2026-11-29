@@ -2212,6 +2212,25 @@ fn custom_steps_have_a_five_second_minimum_and_stepped_ramps_keep_equal_stages()
 }
 
 #[test]
+fn a_custom_step_cadence_target_must_be_a_positive_rpm() {
+    let target = StepTarget::Power {
+        target: PowerTarget::percent(75).expect("valid target"),
+    };
+    let mut step = WorkoutStep::new("Spin", target.clone(), 300).expect("valid custom step");
+    step.cadence_target = Some(0);
+    assert_eq!(Block::step(step.clone()), Err(LimitError::InvalidCadence));
+    let recovery = WorkoutStep::new("Easy", target, 300).expect("valid custom step");
+    assert_eq!(
+        Block::repeat(2, &[step.clone(), recovery]),
+        Err(LimitError::InvalidCadence)
+    );
+
+    step.cadence_target = Some(90);
+    let accepted = Block::step(step.clone()).expect("a cadence of 90 rpm is valid");
+    assert_eq!(accepted, Block::Step { step });
+}
+
+#[test]
 fn repeat_steps_are_stored_once_and_their_planned_duration_is_repeated() {
     let target = StepTarget::Power {
         target: PowerTarget::percent(75).expect("valid target"),

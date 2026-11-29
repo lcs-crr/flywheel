@@ -214,27 +214,13 @@ pub fn import_workout(
             reason: note.to_string(),
         });
     }
+    // Only a custom step or repeat has the five-second minimum. A legacy block that is shorter stays in its original form, the form the files write it in, so it imports as it is.
     let too_short = imported.workout.blocks.iter().any(|block| match block {
-        Block::Steady { duration_secs, .. }
-        | Block::Ramp { duration_secs, .. }
-        | Block::FreeRide { duration_secs } => *duration_secs < CUSTOM_STEP_SECS_MIN,
-        Block::Intervals {
-            work_secs,
-            rest_secs,
-            ..
-        } => {
-            *work_secs < CUSTOM_STEP_SECS_MIN
-                || (*rest_secs > 0 && *rest_secs < CUSTOM_STEP_SECS_MIN)
-        }
-        Block::SteppedRamp { step_secs, .. } => *step_secs < CUSTOM_STEP_SECS_MIN,
-        Block::Pattern { parts, .. } => parts
-            .as_slice()
-            .iter()
-            .any(|part| part.duration_secs < CUSTOM_STEP_SECS_MIN),
         Block::Step { step } => step.duration_secs < CUSTOM_STEP_SECS_MIN,
         Block::Repeat { steps, .. } => steps
             .iter()
             .any(|step| step.duration_secs < CUSTOM_STEP_SECS_MIN),
+        _ => false,
     });
     if too_short {
         return Err(ImportError::Unrepresentable {

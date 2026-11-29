@@ -124,194 +124,17 @@ impl Workout {
         Ok(())
     }
 
-    /// Converts valid legacy blocks into editable custom steps when a workout enters the composer.
-    /// Blocks with a duration below the new five-second minimum stay in their original form.
+    /// Converts valid legacy blocks into editable custom steps when a workout enters the composer, with the same conversion that `Block::into_custom_steps` gives a block the composer adds.
+    /// Blocks that cannot be converted, such as one shorter than the five-second minimum, stay in their original form. Returns whether any block changed.
     pub fn convert_legacy_steps(&mut self) -> bool {
         let mut changed = false;
-        let old_blocks = std::mem::take(&mut self.blocks);
-        self.blocks = old_blocks
-            .into_iter()
-            .map(|block| match block {
-                Block::Steady {
-                    target_percent,
-                    duration_secs,
-                    purpose,
-                } => {
-                    let old = Block::Steady {
-                        target_percent,
-                        duration_secs,
-                        purpose,
-                    };
-                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
-                        return old;
-                    }
-                    let name = purpose
-                        .map_or_else(|| "Step".to_owned(), |purpose| purpose.label().to_owned());
-                    let target = StepTarget::Power {
-                        target: PowerTarget::Percent {
-                            percent: target_percent,
-                        },
-                    };
-                    convert_one_step(&name, target, duration_secs)
-                        .and_then(|step| Block::step(step).ok())
-                        .map_or(old.clone(), |new| {
-                            changed = true;
-                            new
-                        })
-                }
-                Block::Ramp {
-                    start_percent,
-                    end_percent,
-                    duration_secs,
-                    purpose,
-                } => {
-                    let old = Block::Ramp {
-                        start_percent,
-                        end_percent,
-                        duration_secs,
-                        purpose,
-                    };
-                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
-                        return old;
-                    }
-                    let name = purpose
-                        .map_or_else(|| "Ramp".to_owned(), |purpose| purpose.label().to_owned());
-                    convert_one_step(
-                        &name,
-                        StepTarget::Ramp {
-                            start_percent,
-                            end_percent,
-                        },
-                        duration_secs,
-                    )
-                    .and_then(|step| Block::step(step).ok())
-                    .map_or(old.clone(), |new| {
-                        changed = true;
-                        new
-                    })
-                }
-                Block::SteppedRamp {
-                    start_percent,
-                    end_percent,
-                    steps,
-                    step_secs,
-                } => {
-                    let old = Block::SteppedRamp {
-                        start_percent,
-                        end_percent,
-                        steps,
-                        step_secs,
-                    };
-                    let duration_secs = old.duration_secs();
-                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
-                        return old;
-                    }
-                    convert_one_step(
-                        "Ramp",
-                        StepTarget::SteppedRamp {
-                            start_percent,
-                            end_percent,
-                            steps,
-                        },
-                        duration_secs,
-                    )
-                    .and_then(|step| Block::step(step).ok())
-                    .map_or(old.clone(), |new| {
-                        changed = true;
-                        new
-                    })
-                }
-                Block::Intervals {
-                    repetitions,
-                    work_percent,
-                    work_secs,
-                    rest_percent,
-                    rest_secs,
-                } => {
-                    let old = Block::Intervals {
-                        repetitions,
-                        work_percent,
-                        work_secs,
-                        rest_percent,
-                        rest_secs,
-                    };
-                    let mut steps = Vec::new();
-                    let work = convert_one_step(
-                        "Work",
-                        StepTarget::Power {
-                            target: PowerTarget::Percent {
-                                percent: work_percent,
-                            },
-                        },
-                        work_secs,
-                    );
-                    let Some(work) = work else {
-                        return old;
-                    };
-                    steps.push(work);
-                    if rest_secs > 0 {
-                        let Some(rest) = convert_one_step(
-                            "Recovery",
-                            StepTarget::Power {
-                                target: PowerTarget::Percent {
-                                    percent: rest_percent,
-                                },
-                            },
-                            rest_secs,
-                        ) else {
-                            return old;
-                        };
-                        steps.push(rest);
-                    }
-                    Block::repeat(repetitions, &steps).map_or(old, |new| {
-                        changed = true;
-                        new
-                    })
-                }
-                Block::Pattern { repetitions, parts } => {
-                    let old = Block::Pattern { repetitions, parts };
-                    let Block::Pattern { parts, .. } = &old else {
-                        unreachable!()
-                    };
-                    let steps: Option<Vec<_>> = parts
-                        .as_slice()
-                        .iter()
-                        .enumerate()
-                        .map(|(index, part)| {
-                            convert_one_step(
-                                &format!("Step {}", index + 1),
-                                StepTarget::Power {
-                                    target: PowerTarget::Percent {
-                                        percent: part.target_percent,
-                                    },
-                                },
-                                part.duration_secs,
-                            )
-                        })
-                        .collect();
-                    let Some(steps) = steps else {
-                        return old;
-                    };
-                    Block::repeat(repetitions, &steps).map_or(old, |new| {
-                        changed = true;
-                        new
-                    })
-                }
-                Block::FreeRide { duration_secs } => {
-                    let old = Block::FreeRide { duration_secs };
-                    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
-                        return old;
-                    }
-                    convert_one_step("Free ride", StepTarget::FreeRide, duration_secs)
-                        .and_then(|step| Block::step(step).ok())
-                        .map_or(old.clone(), |new| {
-                            changed = true;
-                            new
-                        })
-                }
-                step_or_repeat @ (Block::Step { .. } | Block::Repeat { .. }) => step_or_repeat,
-            })
-            .collect();
+        for block in &mut self.blocks {
+            let converted = block.clone().into_custom_steps();
+            if converted != *block {
+                *block = converted;
+                changed = true;
+            }
+        }
         changed
     }
 
@@ -606,7 +429,7 @@ impl Workout {
             return Ok(());
         }
         if steps.len() <= PATTERN_PARTS_MIN {
-            return Err(LimitError::TooFewParts);
+            return Err(LimitError::TooFewRepeatSteps);
         }
         let mut steps = steps.clone();
         steps.remove(part);
@@ -875,6 +698,100 @@ impl Workout {
         workout.validate().map_err(WorkoutError::Invalid)?;
         Ok(workout)
     }
+}
+
+impl Block {
+    /// Returns this legacy block as an editable custom step or repeat, or the block itself when it is already one or cannot be converted. A block cannot be converted when it is shorter than the five-second minimum of a custom step, and an intervals block with no rest stays as it is, because a repeat needs at least two steps and the file formats can write the zero rest of the original.
+    #[must_use]
+    pub fn into_custom_steps(self) -> Block {
+        let percent = |percent: u32| StepTarget::Power {
+            target: PowerTarget::Percent { percent },
+        };
+        let converted = match &self {
+            Block::Steady {
+                target_percent,
+                duration_secs,
+                purpose,
+            } => {
+                let name =
+                    purpose.map_or_else(|| "Step".to_owned(), |purpose| purpose.label().to_owned());
+                single_step(&name, percent(*target_percent), *duration_secs)
+            }
+            Block::Ramp {
+                start_percent,
+                end_percent,
+                duration_secs,
+                purpose,
+            } => {
+                let name =
+                    purpose.map_or_else(|| "Ramp".to_owned(), |purpose| purpose.label().to_owned());
+                single_step(
+                    &name,
+                    StepTarget::Ramp {
+                        start_percent: *start_percent,
+                        end_percent: *end_percent,
+                    },
+                    *duration_secs,
+                )
+            }
+            Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                steps,
+                ..
+            } => single_step(
+                "Ramp",
+                StepTarget::SteppedRamp {
+                    start_percent: *start_percent,
+                    end_percent: *end_percent,
+                    steps: *steps,
+                },
+                self.duration_secs(),
+            ),
+            Block::Intervals {
+                repetitions,
+                work_percent,
+                work_secs,
+                rest_percent,
+                rest_secs,
+            } => {
+                let work = convert_one_step("Work", percent(*work_percent), *work_secs);
+                let rest = if *rest_secs == 0 {
+                    None
+                } else {
+                    convert_one_step("Recovery", percent(*rest_percent), *rest_secs)
+                };
+                work.zip(rest)
+                    .and_then(|(work, rest)| Block::repeat(*repetitions, &[work, rest]).ok())
+            }
+            Block::Pattern { repetitions, parts } => parts
+                .as_slice()
+                .iter()
+                .enumerate()
+                .map(|(index, part)| {
+                    convert_one_step(
+                        &format!("Step {}", index + 1),
+                        percent(part.target_percent),
+                        part.duration_secs,
+                    )
+                })
+                .collect::<Option<Vec<_>>>()
+                .and_then(|steps| Block::repeat(*repetitions, &steps).ok()),
+            Block::FreeRide { duration_secs } => {
+                single_step("Free ride", StepTarget::FreeRide, *duration_secs)
+            }
+            Block::Step { .. } | Block::Repeat { .. } => None,
+        };
+        converted.unwrap_or(self)
+    }
+}
+
+/// A custom step block of one step, or `None` when the step would last less than the five-second minimum or break another limit.
+fn single_step(name: &str, target: StepTarget, duration_secs: u32) -> Option<Block> {
+    if duration_secs < crate::limits::CUSTOM_STEP_SECS_MIN {
+        return None;
+    }
+    convert_one_step(name, target, duration_secs).and_then(|step| Block::step(step).ok())
 }
 
 fn convert_one_step(name: &str, target: StepTarget, duration_secs: u32) -> Option<WorkoutStep> {

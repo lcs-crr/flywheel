@@ -1,6 +1,6 @@
 //! Files must not import when doing so would silently change their workout.
 
-use flywheel_core::{Format, import_workout};
+use flywheel_core::{Format, ImportError, import_workout};
 
 #[test]
 fn a_representable_zwo_workout_imports_successfully() {
@@ -33,17 +33,40 @@ fn a_zwo_with_multiple_workouts_is_refused() {
     </workout_file>"#;
     let error = import_workout(Format::Zwo, text, "Example", None)
         .expect_err("separate workouts must not be silently combined");
-    assert!(error.to_string().contains("workout"), "{error}");
+    match error {
+        ImportError::Unrepresentable { reason } => {
+            assert!(reason.contains("multiple workouts"), "{reason}");
+        }
+        other => panic!("expected an unrepresentable file, got {other:?}"),
+    }
 }
 
 #[test]
 fn a_custom_step_shorter_than_five_seconds_is_refused() {
+    // A cadence target makes the step a custom step, and a custom step lasts at least five seconds.
     let text = r#"<workout_file><name>Example</name><workout>
-        <SteadyState Duration="4" Power="0.55"/>
+        <SteadyState Duration="4" Power="0.55" Cadence="90"/>
     </workout></workout_file>"#;
     let error = import_workout(Format::Zwo, text, "Example", None)
         .expect_err("custom steps must last at least five seconds");
-    assert!(error.to_string().contains("five seconds"), "{error}");
+    // The step fails its own limits, so it is left out and the file is left with nothing to ride.
+    assert_eq!(
+        error.to_string(),
+        "The file has no blocks that Flywheel can read."
+    );
+}
+
+#[test]
+fn a_block_shorter_than_five_seconds_still_imports_as_it_always_did() {
+    // A plain steady block is not a custom step, so the five-second minimum does not apply to it.
+    let text = r#"<workout_file><name>Example</name><workout>
+        <SteadyState Duration="4" Power="0.55"/>
+    </workout></workout_file>"#;
+    let imported = import_workout(Format::Zwo, text, "Example", None)
+        .expect("a four second block was always importable");
+    assert_eq!(imported.workout.blocks.len(), 1);
+    assert_eq!(imported.workout.blocks[0].duration_secs(), 4);
+    assert!(imported.notes.is_empty(), "{:?}", imported.notes);
 }
 
 #[test]
@@ -192,5 +215,10 @@ fn a_zwo_step_text_event_is_refused_instead_of_dropping_the_message() {
 
     let error = import_workout(Format::Zwo, text, "Example", None)
         .expect_err("a text event cannot be represented faithfully");
-    assert!(!error.to_string().is_empty());
+    match error {
+        ImportError::Unrepresentable { reason } => {
+            assert_eq!(reason, "1 text event was left out.");
+        }
+        other => panic!("expected an unrepresentable file, got {other:?}"),
+    }
 }

@@ -384,6 +384,9 @@ impl SimpleComponent for RideScreen {
         let block = heading("");
         let part = detail("");
         let step_details = small("");
+        // A note can be longer than the page is wide, so it wraps, and a long word breaks too rather than running off the page.
+        step_details.set_wrap(true);
+        step_details.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         step_details.set_visible(false);
         let target = detail("");
         let grade = detail("");

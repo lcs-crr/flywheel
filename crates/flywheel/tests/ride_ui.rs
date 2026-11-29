@@ -1513,6 +1513,40 @@ fn the_rider_can_advance_an_open_ended_step_after_its_estimate() {
 }
 
 #[test]
+fn long_step_notes_wrap_on_the_ride_screen() {
+    run(|ui| {
+        let note = "Spin easy and keep the cadence steady while you settle in";
+        let settle = WorkoutStep {
+            notes: note.to_owned(),
+            ..WorkoutStep::new(
+                "Settle in",
+                StepTarget::Power {
+                    target: PowerTarget::Percent { percent: 60 },
+                },
+                60,
+            )
+            .expect("a valid step")
+        };
+        let mut workout = Workout::new("Settle ride").expect("a valid name");
+        workout
+            .add_block(Block::step(settle).expect("a valid step block"))
+            .expect("room for the step");
+        let folder = folder_with_workout(&workout);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Settle ride");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Block 1 of 1 · Settle in");
+        wait_for_label(ui, &window, note);
+        let notes = find_label(&window, note).expect("the step notes");
+        assert!(notes.wraps(), "the step notes do not wrap");
+    });
+}
+
+#[test]
 fn advancing_the_last_open_ended_step_completes_the_ride() {
     run(|ui| {
         let open = WorkoutStep {

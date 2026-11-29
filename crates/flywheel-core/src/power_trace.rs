@@ -16,7 +16,7 @@ pub struct TracePoint {
     pub watts: u32,
 }
 
-/// The rider's power over a ride, as runs of points. A run is drawn as one line, and two runs are never joined.
+/// The rider's power over a ride, as runs of points. A run is drawn as one line, and two runs are never joined. The points sit on the plan's own axis, which an open-ended step stops at its estimate, so while a rider rides past the estimate every sample lands on the same position and the run keeps the latest one there. Showing the overrun as a line would need a timeline of its own beside the plan's.
 #[derive(Debug, Default, Clone)]
 pub struct PowerTrace {
     runs: Vec<Vec<TracePoint>>,

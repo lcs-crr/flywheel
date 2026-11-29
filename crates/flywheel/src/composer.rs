@@ -32,6 +32,8 @@ const NEW_RECOVERY_SECS: u32 = 180;
 const NEW_WARM_UP_PERCENT: u32 = 45;
 /// The duration of the warm-up block that Add warm-up makes: five minutes.
 const NEW_WARM_UP_SECS: u32 = 300;
+/// The number of stages a ramp gets when the rider makes it stepped.
+const STAGES_FROM_RAMP: u32 = 4;
 /// The start target of the ramp up block that Add ramp up makes: 60 percent of the FTP.
 const NEW_RAMP_UP_START_PERCENT: u32 = 60;
 /// The end target of the ramp up block that Add ramp up makes: 90 percent of the FTP.
@@ -340,9 +342,10 @@ struct IntervalsRows {
     length: gtk::Label,
 }
 
-/// The widgets of one target field that change after it is built: the watts beside it, and the message under it.
+/// The widgets of one target field that change after it is built: the entry the rider types in, the watts beside it, and the message under it.
 #[derive(Clone)]
 struct TargetRow {
+    entry: adw::EntryRow,
     watts: gtk::Label,
     message: gtk::Label,
 }
@@ -484,6 +487,7 @@ fn target_field(
     watts.add_css_class("dim-label");
     row.add_suffix(&watts);
     TargetRow {
+        entry: row,
         watts,
         message: message_label(),
     }
@@ -654,64 +658,77 @@ fn power_target_fields(
             },
             sender,
         )],
-        PowerTarget::Range { .. } | PowerTarget::Zone { .. } => vec![
-            target_field(
-                group,
-                "Lower target",
-                lower,
-                move |text| ComposerInput::StepPowerEdited {
-                    index,
-                    part,
-                    field: 0,
-                    text,
-                },
-                sender,
-            ),
-            target_field(
-                group,
-                "Upper target",
-                upper,
-                move |text| ComposerInput::StepPowerEdited {
-                    index,
-                    part,
-                    field: 1,
-                    text,
-                },
-                sender,
-            ),
-        ],
+        PowerTarget::Range { .. } | PowerTarget::Zone { .. } => {
+            let rows = vec![
+                target_field(
+                    group,
+                    "Lower target",
+                    lower,
+                    move |text| ComposerInput::StepPowerEdited {
+                        index,
+                        part,
+                        field: 0,
+                        text,
+                    },
+                    sender,
+                ),
+                target_field(
+                    group,
+                    "Upper target",
+                    upper,
+                    move |text| ComposerInput::StepPowerEdited {
+                        index,
+                        part,
+                        field: 1,
+                        text,
+                    },
+                    sender,
+                ),
+            ];
+            // A zone is a snapshot of its configured bounds, so editing a bound would leave a zone name on a range that is not the zone's. The rider switches to Power range, which starts from the same bounds, to change them.
+            if matches!(target, PowerTarget::Zone { .. }) {
+                for row in &rows {
+                    row.entry.set_editable(false);
+                }
+            }
+            rows
+        }
     }
 }
 
-/// Adds a ramp-shape row for a custom step, preserving warm-up's existing Steady/Rising choices.
+/// Adds the shape rows of a custom step by what it targets, never by its name, so renaming a step changes no control. A step with a power target or a ramp has a Target shape row to make it Steady or Rising, and a ramp also has a Ramp shape row to make it Continuous or Stepped. A free ride has neither.
 fn custom_step_shape_row(
     group: &adw::PreferencesGroup,
     index: usize,
     part: usize,
     target: &StepTarget,
-    warm_up: bool,
     sender: &ComponentSender<Composer>,
 ) {
-    if warm_up {
-        let shapes = gtk::StringList::new(&WARM_UP_SHAPES);
-        let row = adw::ComboRow::builder()
-            .title("Target shape")
-            .model(&shapes)
-            .build();
-        row.set_selected(u32::from(matches!(
-            target,
-            StepTarget::Ramp { .. } | StepTarget::SteppedRamp { .. }
-        )));
-        let choices = sender.clone();
-        row.connect_selected_notify(move |row| {
-            choices.input(ComposerInput::StepWarmUpShapeChosen {
-                index,
-                part,
-                rising: row.selected() == RISING_SHAPE,
-            });
+    if matches!(target, StepTarget::FreeRide) {
+        return;
+    }
+    let shapes = gtk::StringList::new(&WARM_UP_SHAPES);
+    let row = adw::ComboRow::builder()
+        .title("Target shape")
+        .model(&shapes)
+        .build();
+    row.set_selected(u32::from(matches!(
+        target,
+        StepTarget::Ramp { .. } | StepTarget::SteppedRamp { .. }
+    )));
+    let choices = sender.clone();
+    row.connect_selected_notify(move |row| {
+        choices.input(ComposerInput::StepWarmUpShapeChosen {
+            index,
+            part,
+            rising: row.selected() == RISING_SHAPE,
         });
-        group.add(&row);
-    } else {
+    });
+    group.add(&row);
+    if matches!(
+        target,
+        StepTarget::Ramp { .. } | StepTarget::SteppedRamp { .. }
+    ) {
         let stepped = matches!(target, StepTarget::SteppedRamp { .. });
         ramp_shape_row_for_step(group, index, part, stepped, sender);
     }
@@ -918,28 +935,14 @@ fn block_widgets(
             (vec![target], Some(duration), None, None, None)
         }
         Block::Step { step } => {
-            group.set_description(Some(if step.name.trim().is_empty() {
+            // The description is read as markup, so the rider's name is escaped to show as typed.
+            let shown_name = if step.name.trim().is_empty() {
                 "Step"
             } else {
                 step.name.as_str()
-            }));
-            match &step.target {
-                StepTarget::Ramp { .. } | StepTarget::SteppedRamp { .. } => {
-                    custom_step_shape_row(
-                        &group,
-                        index,
-                        0,
-                        &step.target,
-                        step.name.eq_ignore_ascii_case("warm-up"),
-                        sender,
-                    );
-                }
-                StepTarget::Power { .. } if step.name.eq_ignore_ascii_case("warm-up") => {
-                    custom_step_shape_row(&group, index, 0, &step.target, true, sender);
-                }
-                StepTarget::Power { .. } => {}
-                StepTarget::FreeRide => {}
-            }
+            };
+            group.set_description(Some(&gtk::glib::markup_escape_text(shown_name)));
+            custom_step_shape_row(&group, index, 0, &step.target, sender);
             let step_rows = custom_step_rows(&group, index, 0, &step, zones, sender);
             let duration = step_rows.duration.clone();
             let target_rows = step_rows.targets.clone();
@@ -975,23 +978,7 @@ fn block_widgets(
                     sender,
                 ));
                 group.add(&header);
-                match &step.target {
-                    StepTarget::Ramp { .. } | StepTarget::SteppedRamp { .. } => {
-                        custom_step_shape_row(
-                            &group,
-                            index,
-                            part,
-                            &step.target,
-                            step.name.eq_ignore_ascii_case("warm-up"),
-                            sender,
-                        );
-                    }
-                    StepTarget::Power { .. } if step.name.eq_ignore_ascii_case("warm-up") => {
-                        custom_step_shape_row(&group, index, part, &step.target, true, sender);
-                    }
-                    StepTarget::Power { .. } => {}
-                    StepTarget::FreeRide => {}
-                }
+                custom_step_shape_row(&group, index, part, &step.target, sender);
                 let rows = custom_step_rows(&group, index, part, step, zones, sender);
                 target_rows.extend(rows.targets.clone());
                 step_rows.push(rows);
@@ -1285,7 +1272,10 @@ fn block_widgets(
             container.append(&step.name);
             container.append(&step.notes);
             container.append(&step.cadence);
-            container.append(&step.duration);
+            // A standalone step already put its duration message in the container as the block's duration message, and a widget has one parent.
+            if duration_message.is_none() {
+                container.append(&step.duration);
+            }
         }
         if let Some(length) = &custom.length {
             container.append(length);
@@ -1347,32 +1337,18 @@ impl Composer {
         }
     }
 
-    /// Shows the description of each stepped ramp block, which follows its start and end targets.
+    /// Shows the description of each legacy stepped ramp block, which follows its start and end targets.
     fn update_descriptions(&self) {
+        // A custom step is headed by its own name, whatever it targets, so only a legacy stepped ramp block follows its targets.
         for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
-            match block {
-                Block::SteppedRamp {
-                    start_percent,
-                    end_percent,
-                    ..
-                } => rows
-                    .group
-                    .set_description(Some(stepped_description(*start_percent, *end_percent))),
-                Block::Step {
-                    step:
-                        WorkoutStep {
-                            target:
-                                StepTarget::SteppedRamp {
-                                    start_percent,
-                                    end_percent,
-                                    ..
-                                },
-                            ..
-                        },
-                } => rows
-                    .group
-                    .set_description(Some(stepped_description(*start_percent, *end_percent))),
-                _ => {}
+            if let Block::SteppedRamp {
+                start_percent,
+                end_percent,
+                ..
+            } = block
+            {
+                rows.group
+                    .set_description(Some(stepped_description(*start_percent, *end_percent)));
             }
         }
     }
@@ -1477,7 +1453,8 @@ impl Composer {
 
     /// Adds `block` at the end of the workout, or shows the message of the limit that it breaks.
     fn add_block(&mut self, block: Block, sender: &ComponentSender<Self>) {
-        match self.workout.add_block(block) {
+        // The block is added as the custom step a reopened workout would hold, so its range, name, notes, cadence and open-ended setting are editable at once and it exports as it will after a reopen.
+        match self.workout.add_block(block.into_custom_steps()) {
             Ok(()) => self.blocks_changed(sender),
             Err(error) => show(&self.blocks_message, &error.to_string()),
         }
@@ -1734,42 +1711,71 @@ impl SimpleComponent for Composer {
                 field,
                 text,
             } => {
-                let result = parse_target_percent(&text).and_then(|percent| {
-                    self.workout.update_custom_step(index, part, |step| {
-                        let StepTarget::Power { target } = &mut step.target else {
-                            return;
-                        };
-                        match target {
-                            PowerTarget::Percent { percent: target } if field == 0 => {
+                let is_range = matches!(
+                    self.custom_step(index, part).map(|step| &step.target),
+                    Some(StepTarget::Power {
+                        target: PowerTarget::Range { .. }
+                    })
+                );
+                let result = if is_range {
+                    // The two bounds are one setting: the lower must not pass the upper. Both displayed values are read and checked together, so a refused edit never leaves the saved range apart from what the fields show.
+                    let drafts: Option<(String, String)> = self
+                        .custom_step_rows(index, part)
+                        .and_then(|rows| match rows.targets.as_slice() {
+                            [lower, upper] => Some((
+                                lower.entry.text().to_string(),
+                                upper.entry.text().to_string(),
+                            )),
+                            _ => None,
+                        });
+                    match drafts {
+                        Some((lower, upper)) => parse_target_percent(&lower)
+                            .and_then(|lower| {
+                                parse_target_percent(&upper).map(|upper| (lower, upper))
+                            })
+                            .and_then(|(lower, upper)| {
+                                self.workout.update_custom_step(index, part, |step| {
+                                    if let StepTarget::Power {
+                                        target:
+                                            PowerTarget::Range {
+                                                lower_percent,
+                                                upper_percent,
+                                            },
+                                    } = &mut step.target
+                                    {
+                                        *lower_percent = lower;
+                                        *upper_percent = upper;
+                                    }
+                                })
+                            }),
+                        None => Ok(()),
+                    }
+                } else {
+                    parse_target_percent(&text).and_then(|percent| {
+                        self.workout.update_custom_step(index, part, |step| {
+                            if let StepTarget::Power {
+                                target: PowerTarget::Percent { percent: target },
+                            } = &mut step.target
+                                && field == 0
+                            {
                                 *target = percent;
                             }
-                            PowerTarget::Range {
-                                lower_percent,
-                                upper_percent,
-                            } => match field {
-                                0 => *lower_percent = percent,
-                                1 => *upper_percent = percent,
-                                _ => {}
-                            },
-                            PowerTarget::Zone {
-                                lower_percent,
-                                upper_percent,
-                                ..
-                            } => match field {
-                                0 => *lower_percent = percent,
-                                1 => *upper_percent = percent,
-                                _ => {}
-                            },
-                            _ => {}
-                        }
+                        })
                     })
-                });
-                if let Some(message) = self
+                };
+                let messages: Vec<gtk::Label> = self
                     .custom_step_rows(index, part)
-                    .and_then(|rows| rows.targets.get(field))
-                    .map(|target| target.message.clone())
-                {
+                    .map(|rows| rows.targets.iter().map(|row| row.message.clone()).collect())
+                    .unwrap_or_default();
+                if let Some(message) = messages.get(field).cloned() {
+                    let accepted = result.is_ok();
                     self.apply_edit(result, &message);
+                    if accepted {
+                        // An accepted pair clears the refusal under the other field too.
+                        for other in &messages {
+                            hide(other);
+                        }
+                    }
                 }
             }
             ComposerInput::StepPowerChoiceChosen {
@@ -1968,11 +1974,16 @@ impl SimpleComponent for Composer {
                         StepTarget::Ramp {
                             start_percent,
                             end_percent,
-                        } if stepped => StepTarget::SteppedRamp {
-                            start_percent: *start_percent,
-                            end_percent: *end_percent,
-                            steps: 4,
-                        },
+                        } if stepped => {
+                            // Every stage lasts the same, so the length is rounded down to a whole number of seconds a stage, as a stepped ramp block was. A stage lasts two seconds at least, so the step still lasts the five seconds a step needs.
+                            step.duration_secs =
+                                (step.duration_secs / STAGES_FROM_RAMP).max(2) * STAGES_FROM_RAMP;
+                            StepTarget::SteppedRamp {
+                                start_percent: *start_percent,
+                                end_percent: *end_percent,
+                                steps: STAGES_FROM_RAMP,
+                            }
+                        }
                         StepTarget::SteppedRamp {
                             start_percent,
                             end_percent,
@@ -1993,10 +2004,13 @@ impl SimpleComponent for Composer {
                 }
             }
             ComposerInput::StepCountEdited { index, part, text } => {
+                // Like a stepped ramp block, the step keeps the duration of each stage, so the Step duration field stays true and the total moves with the count.
                 let result = parse_steps(&text).and_then(|steps| {
                     self.workout.update_custom_step(index, part, |step| {
                         if let StepTarget::SteppedRamp { steps: count, .. } = &mut step.target {
+                            let step_secs = step.duration_secs / *count;
                             *count = steps;
+                            step.duration_secs = step_secs.saturating_mul(steps);
                         }
                     })
                 });

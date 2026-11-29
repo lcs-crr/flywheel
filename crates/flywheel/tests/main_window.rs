@@ -190,3 +190,58 @@ fn configured_power_zones_are_saved_from_preferences() {
         assert!(find_entry_rows(&reopened, "Name").is_empty());
     });
 }
+
+#[test]
+fn removing_a_saved_zone_saves_at_once_while_a_new_zone_is_still_blank() {
+    run(|ui| {
+        let folder = TempDir::new().expect("a temporary folder");
+        let connector = launch_main_window(ui, &folder);
+        let window = connector.widget();
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()));
+        choose_preferences(window);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
+        let dialog = preferences_dialog(window).expect("Preferences is open");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_button(&dialog, "Add power zone").is_some()
+        }));
+        click(&find_button(&dialog, "Add power zone").expect("the add-zone button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_entry_rows(&dialog, "Name").len()
+                == 1)
+        );
+        find_entry_rows(&dialog, "Name")[0].set_text("Endurance");
+        find_entry_rows(&dialog, "Lower FTP target")[0].set_text("56");
+        find_entry_rows(&dialog, "Upper FTP target")[0].set_text("75");
+        let path = settings_path(&folder);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            saved_power_zones(&path)
+                == Some(vec![
+                    PowerZone::new("Endurance", 56, 75).expect("a valid power zone"),
+                ])
+        }));
+
+        // A second zone is added and left blank, which cannot be saved yet.
+        click(&find_button(&dialog, "Add power zone").expect("the add-zone button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_entry_rows(&dialog, "Name").len()
+                == 2)
+        );
+
+        // Removing the first zone leaves only the blank one, so nothing remains saved.
+        click(
+            find_buttons_by_tooltip(&dialog, "Remove power zone")
+                .first()
+                .expect("the first zone has a remove button"),
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_entry_rows(&dialog, "Name").len()
+                == 1)
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path)
+                == Some(Vec::new())),
+            "the removed zone is still saved while another zone is blank"
+        );
+    });
+}

@@ -68,6 +68,14 @@ fn shape_rows(window: &adw::ApplicationWindow) -> Vec<adw::ComboRow> {
     find_combo_rows(window, "Target shape")
 }
 
+/// The choice each Target shape row shows, in the order of the steps: 0 for Steady and 1 for Rising. Every step with a power target or a ramp has one.
+fn shapes_chosen(window: &adw::ApplicationWindow) -> Vec<u32> {
+    shape_rows(window)
+        .iter()
+        .map(adw::ComboRow::selected)
+        .collect()
+}
+
 /// The entries of a Target shape row, in the order the row lists them.
 fn shape_names(row: &adw::ComboRow) -> Vec<String> {
     let Some(model) = row.model() else {
@@ -95,24 +103,36 @@ fn first_row(rows: Vec<adw::EntryRow>, title: &str) -> adw::EntryRow {
         .unwrap_or_else(|| panic!("the composer shows no {title} row"))
 }
 
+// The helpers below build a block as the composer keeps it. Adding a block makes a custom step, and a saved legacy block becomes one when the workout opens, so both give the step the legacy block converts to.
+
 fn cool_down(percent: u32, secs: u32) -> Block {
-    Block::labelled_steady(Purpose::CoolDown, percent, secs).expect("a valid cool-down block")
+    Block::labelled_steady(Purpose::CoolDown, percent, secs)
+        .expect("a valid cool-down block")
+        .into_custom_steps()
 }
 
 fn labelled(purpose: Purpose, percent: u32, secs: u32) -> Block {
-    Block::labelled_steady(purpose, percent, secs).expect("a valid labelled steady block")
+    Block::labelled_steady(purpose, percent, secs)
+        .expect("a valid labelled steady block")
+        .into_custom_steps()
 }
 
 fn warm_up(percent: u32, secs: u32) -> Block {
-    Block::labelled_steady(Purpose::WarmUp, percent, secs).expect("a valid warm-up block")
+    Block::labelled_steady(Purpose::WarmUp, percent, secs)
+        .expect("a valid warm-up block")
+        .into_custom_steps()
 }
 
 fn warm_up_ramp(start: u32, end: u32, secs: u32) -> Block {
-    Block::labelled_ramp(Purpose::WarmUp, start, end, secs).expect("a valid warm-up ramp")
+    Block::labelled_ramp(Purpose::WarmUp, start, end, secs)
+        .expect("a valid warm-up ramp")
+        .into_custom_steps()
 }
 
 fn ramp(start: u32, end: u32, secs: u32) -> Block {
-    Block::ramp(start, end, secs).expect("a valid ramp block")
+    Block::ramp(start, end, secs)
+        .expect("a valid ramp block")
+        .into_custom_steps()
 }
 
 fn repeat(repetitions: u32, steps: &[(u32, u32)]) -> Block {
@@ -218,7 +238,9 @@ fn open_saved_workout(ui: &Ui, window: &adw::ApplicationWindow, name: &str) {
 }
 
 fn stepped(start: u32, end: u32, steps: u32, step_secs: u32) -> Block {
-    Block::stepped_ramp(start, end, steps, step_secs).expect("a valid stepped ramp block")
+    Block::stepped_ramp(start, end, steps, step_secs)
+        .expect("a valid stepped ramp block")
+        .into_custom_steps()
 }
 
 fn steps_rows(window: &adw::ApplicationWindow) -> Vec<adw::EntryRow> {
@@ -2643,11 +2665,8 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
             ],
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 1
-                && shape_rows(window)
-                    .first()
-                    .is_some_and(|row| row.selected() == 1)),
-            "the moved warm-up does not keep its Rising shape"
+            ui.wait_until(SHOWN_DEADLINE, || shapes_chosen(window) == [0, 1]),
+            "the moved warm-up does not keep its Rising shape beside the Steady active block"
         );
 
         click(&find_buttons_by_tooltip(window, "Duplicate block")[1]);
@@ -2662,8 +2681,7 @@ fn a_rising_warm_up_can_be_moved_duplicated_and_deleted_and_stays_a_rising_warm_
             ],
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || shape_rows(window).len() == 2
-                && shape_rows(window).iter().all(|row| row.selected() == 1)),
+            ui.wait_until(SHOWN_DEADLINE, || shapes_chosen(window) == [0, 1, 1]),
             "the duplicated warm-up is not a rising warm-up"
         );
         assert_eq!(
@@ -2849,14 +2867,8 @@ fn choosing_stepped_turns_a_ramp_into_four_steps_that_share_its_length() {
             "the stepped ramp does not show 4 steps of 01:00 from 60 to 90 and no Duration row"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
-                .is_some()),
-            "the stepped ramp is not described as Stepped ramp up"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Block length 4:00")
-                .is_some()),
-            "the stepped ramp does not show its length of 4:00"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Ramp").is_some()),
+            "the stepped ramp is not headed by its step name Ramp"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 4:00")
@@ -2912,7 +2924,40 @@ fn the_steps_and_step_duration_of_a_stepped_ramp_are_edited_and_bad_values_are_r
 }
 
 #[test]
-fn a_stepped_ramp_is_described_as_up_down_or_plain_as_its_targets_change() {
+fn choosing_stepped_on_a_ramp_that_four_stages_do_not_divide_rounds_each_stage_down() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        new_workout(ui, window);
+
+        click(&find_button(window, "Add ramp up").expect("the composer has an Add ramp up button"));
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 240)]);
+        duration_rows(window)[0].set_text("04:10");
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 250)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 62)]);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Total time 4:08")
+                .is_some()),
+            "four stages of 1:02 do not total 4:08"
+        );
+
+        // A ramp of five seconds gets stages of two, so the step still lasts five seconds at least.
+        choose_shape(window, 0, false);
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 248)]);
+        duration_rows(window)[0].set_text("00:05");
+        wait_for_block_list(ui, window, &workouts, &[ramp(60, 90, 5)]);
+        choose_shape(window, 0, true);
+        wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 2)]);
+    });
+}
+
+#[test]
+fn a_stepped_ramp_keeps_the_name_of_its_step_as_its_targets_change() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -2927,26 +2972,25 @@ fn a_stepped_ramp_is_described_as_up_down_or_plain_as_its_targets_change() {
         choose_shape(window, 0, true);
         wait_for_saved(ui, &workouts, &[stepped(60, 90, 4, 60)]);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp up")
-                .is_some()),
-            "a rising stepped ramp is not described as Stepped ramp up"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Ramp").is_some()),
+            "a rising stepped ramp is not headed by its step name"
         );
 
         first_row(end_rows(window), "End target").set_text("60");
         wait_for_saved(ui, &workouts, &[stepped(60, 60, 4, 60)]);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp")
-                .is_some()),
-            "a level stepped ramp is not described as Stepped ramp"
-        );
-
         first_row(start_rows(window), "Start target").set_text("80");
         wait_for_saved(ui, &workouts, &[stepped(80, 60, 4, 60)]);
+        // The heading is the step's name, which the targets do not change.
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Stepped ramp down")
-                .is_some()),
-            "a falling stepped ramp is not described as Stepped ramp down"
+            ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Ramp").is_some()),
+            "a falling stepped ramp is not headed by its step name"
         );
+        for described in ["Stepped ramp up", "Stepped ramp down", "Stepped ramp"] {
+            assert!(
+                find_label(window, described).is_none(),
+                "a stepped ramp step is headed {described:?}, not by its own name"
+            );
+        }
     });
 }
 
@@ -2976,8 +3020,8 @@ fn a_stepped_ramp_down_saves_its_steps_and_shows_its_watts_at_the_ftp() {
                 && step_duration_rows(window)
                     .first()
                     .is_some_and(|row| row.text().as_str() == "01:00")
-                && find_label(window, "Stepped ramp down").is_some()),
-            "the stepped ramp down does not show 4 steps of 01:00 described as Stepped ramp down"
+                && find_label(window, "Ramp").is_some()),
+            "the stepped ramp down does not show 4 steps of 01:00 headed by its step name Ramp"
         );
         assert!(
             shown_watts(window).contains(&"180 W".to_string())
@@ -3070,7 +3114,7 @@ fn a_stepped_ramp_among_steady_blocks_can_be_moved_duplicated_and_deleted() {
 }
 
 #[test]
-fn a_stepped_shape_that_would_pass_six_hours_is_refused_and_the_ramp_stays_continuous() {
+fn a_stepped_ramp_that_would_pass_six_hours_is_refused_and_the_file_keeps_its_bytes() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -3092,43 +3136,50 @@ fn a_stepped_shape_that_would_pass_six_hours_is_refused_and_the_ramp_stays_conti
             &workouts,
             &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 240)],
         );
-        duration_rows(window)[1].set_text("00:01");
+        duration_rows(window)[1].set_text("00:08");
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 1)],
+            &[labelled(Purpose::Active, 75, 300), ramp(60, 90, 8)],
         );
-        duration_rows(window)[0].set_text("359:59");
+        duration_rows(window)[0].set_text("359:52");
         wait_for_block_list(
             ui,
             window,
             &workouts,
-            &[labelled(Purpose::Active, 75, 21599), ramp(60, 90, 1)],
+            &[labelled(Purpose::Active, 75, 21592), ramp(60, 90, 8)],
         );
 
+        // Choosing Stepped keeps the ramp's length, so a workout that fills six hours exactly stays valid.
         choose_shape(window, 0, true);
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_label(window, SIX_HOURS_MESSAGE)
-                .is_some()),
-            "a stepped shape that passes six hours does not show the six-hour message"
+        wait_for_saved(
+            ui,
+            &workouts,
+            &[labelled(Purpose::Active, 75, 21592), stepped(60, 90, 4, 2)],
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || ramp_shape_rows(window)
-                .first()
-                .is_some_and(|row| row.selected() == 0)),
-            "the refused stepped shape does not snap back to Continuous"
+            find_label(window, SIX_HOURS_MESSAGE).is_none(),
+            "the stepped shape shows the six-hour message although it keeps the ramp's length"
         );
+
+        // A fifth stage of the same length takes the workout past six hours.
+        let file = only_workout_file(&workouts);
+        let steps = first_row(steps_rows(window), "Steps");
+        refused(ui, window, &steps, &file, "5", "4", SIX_HOURS_MESSAGE);
         assert_eq!(
             saved_block_list(&workouts),
-            Some(vec![labelled(Purpose::Active, 75, 21599), ramp(60, 90, 1)]),
-            "the refused stepped shape changed the saved workout"
+            Some(vec![
+                labelled(Purpose::Active, 75, 21592),
+                stepped(60, 90, 4, 2)
+            ]),
+            "the refused stage count changed the saved workout"
         );
     });
 }
 
 #[test]
-fn a_ramp_with_a_purpose_shows_no_ramp_shape_row() {
+fn a_warm_up_ramp_shows_the_ramp_shape_row_like_any_other_ramp() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     let workouts = workouts_path(&folder);
@@ -3154,11 +3205,17 @@ fn a_ramp_with_a_purpose_shows_no_ramp_shape_row() {
 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Warm-up").is_some()),
-            "the labelled ramp is not described by its purpose"
+            "the warm-up ramp is not headed by its name"
         );
+        // The rows follow what the step targets, not what it is called.
         assert!(
-            ramp_shape_rows(window).is_empty(),
-            "a ramp with a purpose shows a Ramp shape row"
+            ui.wait_until(SHOWN_DEADLINE, || shapes_chosen(window) == [1]
+                && ramp_shape_rows(window)
+                    .iter()
+                    .map(adw::ComboRow::selected)
+                    .collect::<Vec<_>>()
+                    == [0]),
+            "a warm-up ramp does not show a Rising target shape and a Continuous ramp shape"
         );
     });
 }

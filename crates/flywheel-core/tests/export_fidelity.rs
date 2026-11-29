@@ -325,15 +325,24 @@ fn a_ramp_up_and_a_ramp_down_as_the_composer_adds_them_export_in_every_format() 
         .unwrap();
     let ftp = Some(Ftp::new(200).unwrap());
 
+    let mut expected = workout.clone();
+    expected.convert_legacy_steps();
+
+    let mut mismatches = Vec::new();
     for format in [Format::Zwo, Format::Mrc, Format::Erg] {
         let text = export_workout(format, &workout, ftp)
             .unwrap_or_else(|error| panic!("{format:?} refused the export: {error}"));
-        let imported = import_workout(format, &text, "Example", ftp)
-            .unwrap_or_else(|error| panic!("{format:?} refused the import: {error}"));
-        assert_eq!(
-            imported.workout.total_secs(),
-            workout.total_secs(),
-            "{format:?}"
-        );
+        let mut imported = import_workout(format, &text, "Example", ftp)
+            .unwrap_or_else(|error| panic!("{format:?} refused the import: {error}"))
+            .workout;
+        assert_eq!(imported.total_secs(), workout.total_secs(), "{format:?}");
+        imported.convert_legacy_steps();
+        if imported.blocks != expected.blocks {
+            mismatches.push(format!(
+                "{format:?}:\nexpected {:#?}\n     got {:#?}",
+                expected.blocks, imported.blocks
+            ));
+        }
     }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
