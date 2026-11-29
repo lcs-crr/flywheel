@@ -1,0 +1,2 @@
+# Line coverage reference total of the library, the src folders of the three crates without the two files that only talk to the real system (bluez.rs and screen_keeper.rs), measured locally with dev/coverage.sh. It started at 95.73, the baseline measured at commit 273f1aa (4927 of 5147 lines). CI does not run coverage, so nothing fails when a local run is below the number on the last line of this file; raise it when a change raises the total.
+95.73
