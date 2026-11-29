@@ -537,3 +537,33 @@ impl TrainerStatus {
         self.restart_scan_if_open();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flywheel_trainer::Features;
+    use flywheel_trainer::fake::FakeTrainer;
+
+    fn trainer() -> Arc<dyn Trainer> {
+        Arc::new(FakeTrainer::new(Features::default()))
+    }
+
+    #[test]
+    fn a_link_shows_nothing_of_its_trainer_in_debug_output() {
+        let link = Link::new(trainer());
+
+        assert_eq!(format!("{link:?}"), "Link(<redacted>)");
+        assert_eq!(format!("{link:#?}"), "Link(<redacted>)");
+    }
+
+    #[test]
+    fn a_connected_trainer_shows_nothing_of_itself_in_debug_output_alone_or_inside_an_output() {
+        let connected = ConnectedTrainer(trainer());
+
+        assert_eq!(format!("{connected:?}"), "ConnectedTrainer(<redacted>)");
+        assert_eq!(
+            format!("{:?}", TrainerStatusOutput::Connected(connected)),
+            "Connected(ConnectedTrainer(<redacted>))"
+        );
+    }
+}

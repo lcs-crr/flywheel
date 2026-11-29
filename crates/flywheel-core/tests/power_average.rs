@@ -81,3 +81,12 @@ fn a_window_without_readings_has_no_average() {
 fn an_empty_log_has_no_average() {
     assert_eq!(PowerLog::new().average_between(s(0), s(60)), None);
 }
+
+#[test]
+fn a_window_that_starts_and_ends_within_one_whole_second_has_no_average() {
+    let log = log_of(&[(1, 200)]);
+    assert_eq!(
+        log.average_between(Duration::from_millis(1000), Duration::from_millis(1500)),
+        None
+    );
+}
