@@ -43,6 +43,27 @@ jobs:
       - name: Test
         run: cargo test --locked --no-fail-fast --jobs 2
 
+  # The version job is advisory until the `main` ruleset requires it, so a failing run does not block a merge yet; it runs the version script's tests and its check, and on a pull request it also checks the version against the base branch's.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the version script
+        run: python3 -m unittest discover -s dev -v
+
+      - name: Check that the version agrees in every place
+        run: python3 dev/version.py check
+
+      - name: Fetch the base branch
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+
+      - name: Check that the version is higher than the base branch's
+        if: github.event_name == 'pull_request'
+        run: python3 dev/version.py check --base "origin/${GITHUB_BASE_REF}"
+
   # The Flatpak build runs cargo offline on the crates listed in cargo-sources.json, so the list has to match Cargo.lock exactly. The offline build alone catches a crate that is missing from the list but not one that stays in it after Cargo.lock drops it, so this job regenerates the list and compares. It sets the generator up as the README's "Regenerating cargo-sources.json" section does, with the same upstream commit and package ranges, so change them there and here together.
   cargo-sources:
     runs-on: ubuntu-latest

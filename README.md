@@ -46,6 +46,26 @@ cargo test --locked
 
 `cargo test` runs each test binary through `dev/test-run.sh`, which gives it temporary XDG data, cache and config folders and a session bus that does not exist. Tests therefore never read or write your own data, settings or keyring. The UI tests then start their own session bus and a Broadway display (`gtk4-broadwayd`, from the gtk4 package), so they need no screen and never reach your desktop.
 
+## Versioning
+
+Every pull request raises the version, with no exceptions: a docs-only or CI-only change takes a PATCH bump like any other change. A push straight to `main` counts as a change too and bumps once. The version has the form `0.MINOR.PATCH`. Raise MINOR for a new feature, or for a change to what a user keeps, such as the workout file format or the settings file, and set PATCH back to 0. Raise PATCH for everything else, such as a bug fix, a documentation change, a test or a CI change. From `0.4.2`, a new feature gives `0.5.0` and a bug fix gives `0.4.3`.
+
+Make one bump per pull request, before you commit, with one of these three forms from the repository root:
+
+```sh
+python3 dev/version.py bump patch
+python3 dev/version.py bump minor
+python3 dev/version.py bump 0.4.2
+```
+
+Each form changes the workspace version in `Cargo.toml`, the entries of the workspace crates in `Cargo.lock`, and the release version and date in the metainfo file together, then prints the change, such as `0.4.2 -> 0.4.3`. The date is today's unless you pass `--date YYYY-MM-DD`. The third form sets exactly the version you give, which must be three numbers with no leading zeros. If a place cannot be read or does not have the expected shape, the command prints one `error:` line and changes no file.
+
+`python3 dev/version.py check` confirms that the workspace version, the workspace crates' entries in `Cargo.lock` and the metainfo release all agree, and prints the version when they do. Add `--base` with a git revision to also require that the version is higher than the one in that revision's `Cargo.toml`, for example `python3 dev/version.py check --base origin/main`. Versions compare part by part as numbers, so `0.10.0` is higher than `0.9.0`. The CI `version` job runs the same checks, and on a pull request it compares against the base branch, so it fails a pull request whose version is not higher than the base's or whose places disagree.
+
+The script has its own tests, run with `python3 -m unittest discover -s dev`. They need Python 3.9 or newer and git, and they build their trees in a temporary directory, so they never touch your checkout.
+
+Renovate pull requests need the same bump, and Renovate does not make it. The maintainer bumps a pull request that changes `Cargo.lock` in the same push that regenerates `cargo-sources.json`, as the [Regenerating `cargo-sources.json`](#regenerating-cargo-sourcesjson) section below describes. A pull request that only changes a pinned action in a workflow file leaves `Cargo.lock` alone, so it gets a push of its own that carries just the bump.
+
 ## Previewing a ride without a trainer
 
 To see the ride screen without sitting on the bike, run the replay example. It starts the real app with a replay trainer in place of a Bluetooth one, so you connect through the trainer dialog as usual and pick "Replay trainer":
@@ -98,7 +118,7 @@ CI builds the manifest on every push to `main` and every pull request, in a Flat
 
 The Flatpak build runs `cargo` offline, so `cargo-sources.json` lists every crate in `Cargo.lock` with its URL and checksum, and flatpak-builder downloads them before the build starts. The file is generated, not hand-written. Regenerate it whenever `Cargo.lock` changes, and commit the two together, because the build fails offline as soon as a locked crate is missing from the list.
 
-Renovate, configured in `renovate.json`, opens pull requests that update crates, and any of them that changes `Cargo.lock` needs the list regenerated on its branch, with the steps below, before it can merge: Renovate does not regenerate it. Renovate stops updating a branch once someone pushes to it, so after you push the regenerated list the pull request merges as pushed.
+Renovate, configured in `renovate.json`, opens pull requests that update crates, and any of them that changes `Cargo.lock` needs the list regenerated on its branch, with the steps below, before it can merge: Renovate does not regenerate it. Renovate stops updating a branch once someone pushes to it, so after you push the regenerated list the pull request merges as pushed. The same push also bumps the version, as the [Versioning](#versioning) section describes.
 
 The generator is `cargo/flatpak-cargo-generator.py` from [flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools). It needs Python 3.9 or newer and the packages `aiohttp` (3.9.5 or newer, below 4), `PyYAML` (6.0.2 or newer, below 7) and `tomlkit` (0.13.3 or newer, below 1). The committed file was generated with upstream commit `41c20aa10819cdb2a4f3ca171758a96d1955c018`. This block fetches that commit and the packages into a temporary directory, away from the repo, and runs the generator from the repo root:
 

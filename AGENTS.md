@@ -15,6 +15,13 @@ Every agent-written commit carries a `Co-Authored-By` trailer, so AI involvement
 - The Flatpak manifest and the Flathub submission (its pull request, commit messages, description, review comments and replies) are human-written. Agents research, explain and debug them, and the human writes them.
 - AI-generated code and docs are disclosed at submission. Every agent-written commit carries a `Co-Authored-By` trailer, so the disclosure can be traced from history.
 
+## Versioning
+
+- Before you commit, run `python3 dev/version.py bump minor` for a new feature or a change to what a user keeps, such as the workout file format or the settings file, or `python3 dev/version.py bump patch` for everything else, including docs, tests and CI.
+- Every pull request gets exactly one bump, docs-only and CI-only pull requests included, and so does every push straight to main. Bump once per change, not once per commit.
+- The CI `version` job fails a pull request whose version is not higher than main's, or whose places disagree. A push to main whose version already has a tag on another commit fails the release job.
+- Renovate pull requests are bumped by the maintainer: in the same push that regenerates `cargo-sources.json` when the pull request changes `Cargo.lock`, and in a push of its own when it only changes a workflow file.
+
 ## Agent skills
 
 ### Issue tracker
