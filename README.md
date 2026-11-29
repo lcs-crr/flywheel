@@ -17,7 +17,7 @@ Your settings are kept in a `flywheel` folder under your user config folder, and
 
 ## Requirements
 
-Flywheel drives the trainer through the standard Bluetooth Fitness Machine Service (FTMS) only, so it needs a trainer that supports FTMS, and BlueZ on Linux. See `docs/adr/0002-trainer-control-through-ftms-only.md`. It is not on Flathub yet: you build the Flatpak yourself, as described under "Building a Flatpak".
+Flywheel drives the trainer through the standard Bluetooth Fitness Machine Service (FTMS) only, so it needs a trainer that supports FTMS, and BlueZ on Linux. See `docs/adr/0002-trainer-control-through-ftms-only.md`. It is not on Flathub yet: install a release bundle, as described under "Installing a release", or build the Flatpak yourself, as described under "Building a Flatpak".
 
 ## Layout
 
@@ -88,7 +88,21 @@ The desktop entry, the metainfo file and the icons live in `data/`. The scalable
 
 The application ID is `io.github.lcs_crr.Flywheel`. It is set once in `APP_ID` in `crates/flywheel/src/lib.rs`, and it also appears in the file names under `data/`, in the paths of `data/flywheel.gresource.xml` and inside those files. To change it, edit `APP_ID`, rename the files, replace the ID in their contents and in the GResource paths, and run `cargo test`: `crates/flywheel/tests/app_data.rs` fails until they all agree.
 
-The metainfo's homepage, bug tracker and source-code URLs point at the GitHub project. Its developer name is a placeholder, marked in the file, and it needs a real public value before any public release.
+The metainfo's homepage, bug tracker and source-code URLs point at the GitHub project, and its developer name is the maintainer's public name.
+
+## Installing a release
+
+Every version that reaches `main` gets a git tag `v<version>` and a GitHub Release on the [Releases page](https://github.com/lcs-crr/flywheel/releases), with `flywheel.flatpak` attached. The bundle downloads without a GitHub login and stays there after the CI artifact expires, and GitHub generates the release notes from the pull request titles.
+
+To install a release, download `flywheel.flatpak`, then run the commands below. The app needs the GNOME 50 runtime from Flathub, so the first command makes sure that remote exists. Installing a newer bundle over an installed one replaces it.
+
+```sh
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flywheel.flatpak
+flatpak run io.github.lcs_crr.Flywheel
+```
+
+CI's `release` job runs after the checks, the `cargo-sources` check and the Flatpak build pass on a push to `main`. It tags the pushed commit, attaches the bundle that the same run's Flatpak build produced, and does nothing when the run is repeated on the same commit. If the version's tag already exists on a different commit, the job fails and names both commits, which means a change landed without raising the version.
 
 ## Building a Flatpak
 
@@ -112,7 +126,7 @@ flatpak run io.github.lcs_crr.Flywheel
 
 The first command downloads every crate listed in `cargo-sources.json`, which is the build's only network use, and then compiles the app in release mode with `cargo` running offline inside the SDK. That took about 30 seconds on a 16-core machine. Together with the bundle step it leaves `.flatpak-builder/` (the download and build cache), `build-dir/`, `repo/` and `flywheel.flatpak` in the repo root, and git ignores all four. The install step asks you to confirm, and the app needs the GNOME 50 runtime from the setup step. Installing a newer bundle over an installed one replaces it.
 
-CI builds the manifest on every push to `main` and every pull request, in a Flathub image with nothing cached, so each run compiles every crate from scratch with the build sandbox offline. Each run also bundles the result and keeps it as the `flywheel-flatpak` workflow artifact, a zip with `flywheel.flatpak` inside, which expires after the repository's artifact retention period (90 days by default). Download it from the run's page, unzip it, and install it with `flatpak install --user flywheel.flatpak` as above. Nothing is published beyond that.
+CI builds the manifest on every push to `main` and every pull request, in a Flathub image with nothing cached, so each run compiles every crate from scratch with the build sandbox offline. Each run also bundles the result and keeps it as the `flywheel-flatpak` workflow artifact, a zip with `flywheel.flatpak` inside, which expires after the repository's artifact retention period (90 days by default). Download it from the run's page, unzip it, and install it with `flatpak install --user flywheel.flatpak` as above. A push to `main` that brings a new version also publishes the bundle as a GitHub Release, as described under "Installing a release".
 
 ### Regenerating `cargo-sources.json`
 

@@ -8,7 +8,7 @@ on:
   # Manual run on demand, e.g. to re-check a flaky gate.
   workflow_dispatch: {}
 
-# Nothing in any job writes to the repository, so the token only reads.
+# The token only reads by default, and the `release` job alone asks for write access for itself.
 permissions:
   contents: read
 
@@ -87,7 +87,7 @@ jobs:
             exit 1
           fi
 
-  # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and keeps the result as a workflow artifact, a single-file bundle you can install, so a run can be tried on a machine before it merges. It is not a release: the artifact expires with the run's retention period and nothing is published anywhere else. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
+  # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and keeps the result as a workflow artifact, a single-file bundle you can install, so a run can be tried on a machine before it merges. It is also what the `release` job attaches to a GitHub Release when a push to main brings a new version, and the artifact itself still expires with the run's retention period. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
   flatpak:
     runs-on: ubuntu-latest
     # flatpak-builder builds inside a bubblewrap sandbox, which needs user namespaces, and a privileged container lets it start. Flathub's image has flatpak-builder, the Flathub remote and the GNOME 50 platform and SDK, but not the Rust SDK extension, which --install-deps-from installs.
@@ -111,3 +111,44 @@ jobs:
           name: flywheel-flatpak
           path: flywheel.flatpak
           if-no-files-found: error
+
+  # Runs only after the checks, the cargo-sources check and the Flatpak build all pass, and only on a push to main: it makes the tag v<version> on the pushed commit and a GitHub Release with the bundle the flatpak job built in the same run, so every version that reaches main gets a release without anyone making it by hand. The bundle is downloaded, never rebuilt, so the release carries the file that was built and checked. GitHub generates the notes from the pull request titles. A re-run on the same commit does nothing, because the tag already points at it. A tag on a different commit fails the job and names both commits, so a change that forgot to raise the version cannot silently go without a release.
+  release:
+    needs: [checks, cargo-sources, flatpak]
+    # Only a push to main releases: a pull request or a manual run must never tag a commit. The push trigger already lists only main, and the ref check keeps that true if another branch is ever added to it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The only job that writes to the repository: it creates the tag and the release.
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # `shell: bash` makes a failure anywhere in a pipeline fail the step. Without it a failed `git ls-remote` would look like a tag that does not exist, and the job would go on to create one.
+      - name: Decide whether this version needs a release
+        id: plan
+        shell: bash
+        run: |
+          VERSION=$(cargo metadata --no-deps --locked --format-version 1 | jq -r '.packages[] | select(.name == "flywheel") | .version')
+          test -n "$VERSION"
+          TAG="v$VERSION"
+          # A lightweight tag is listed once, an annotated one a second time with ^{} naming the commit it points at, which sorts after it in the C locale, so the last line is always a commit.
+          TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | LC_ALL=C sort -k2 | tail -n 1 | cut -f1)
+          ACTION=$(python3 dev/release_plan.py --tag "$TAG" --commit "$GITHUB_SHA" --tag-commit "$TAG_COMMIT")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+
+      - name: Download the bundle the flatpak job built
+        if: steps.plan.outputs.action == 'create'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flywheel-flatpak
+          path: bundle
+
+      - name: Create the tag and the release
+        if: steps.plan.outputs.action == 'create'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: gh release create "$TAG" bundle/flywheel.flatpak --target "$GITHUB_SHA" --title "$TAG" --generate-notes
