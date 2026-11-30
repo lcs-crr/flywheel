@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Manual run on demand, e.g. to re-check a flaky gate. The OpenWiki update workflow also dispatches it, on its own branch to test the pull request and then on main to release the merge.
+  # Manual run on demand, e.g. to re-check a flaky gate. The OpenWiki update workflow also dispatches it, on its own branch, to test its pull request.
   workflow_dispatch: {}
 
 # The token only reads by default, and the `release` job alone asks for write access for itself.
@@ -43,7 +43,7 @@ jobs:
       - name: Test
         run: cargo test --locked --no-fail-fast --jobs 2
 
-  # The version job is advisory until the `main` ruleset requires it, so a failing run does not block a merge yet; it runs the version script's tests and its check, and on a pull request it also checks the version against the base branch's.
+  # The version job is required by the `main` ruleset. It runs the version script's tests and its check, and on a pull request it also checks the version against the base branch's, except for a pull request from Renovate or the OpenWiki update workflow, which carry no version of their own and ship in the next version someone raises. The exemption skips steps and not the job, because a skipped job would leave the required check missing, and the `release` job below applies the same rule to a push, so change them together.
   version:
     runs-on: ubuntu-latest
     steps:
@@ -56,12 +56,24 @@ jobs:
       - name: Check that the version agrees in every place
         run: python3 dev/version.py check
 
+      - name: Find out whether this pull request is exempt from the version bump
+        id: exempt
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          exempt=false
+          case "$AUTHOR:$HEAD_REF" in
+            'renovate[bot]:renovate/'*|'github-actions[bot]:openwiki/update') exempt=true ;;
+          esac
+          echo "exempt=$exempt" >> "$GITHUB_OUTPUT"
+
       - name: Fetch the base branch
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.exempt.outputs.exempt != 'true'
         run: git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
 
       - name: Check that the version is higher than the base branch's
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.exempt.outputs.exempt != 'true'
         run: python3 dev/version.py check --base "origin/${GITHUB_BASE_REF}"
 
   # The Flatpak build runs cargo offline on the crates listed in cargo-sources.json, so the list has to match Cargo.lock exactly. The offline build alone catches a crate that is missing from the list but not one that stays in it after Cargo.lock drops it, so this job regenerates the list and compares. It sets the generator up as the README's "Regenerating cargo-sources.json" section does, with the same upstream commit and package ranges, so change them there and here together.
@@ -112,15 +124,16 @@ jobs:
           path: flywheel.flatpak
           if-no-files-found: error
 
-  # Runs only after the checks, the cargo-sources check and the Flatpak build all pass, and only on main, for a push or a manual run: it makes the tag v<version> on the pushed commit and a GitHub Release with the bundle the flatpak job built in the same run, so every version that reaches main gets a release without anyone making it by hand. The bundle is downloaded, never rebuilt, so the release carries the file that was built and checked. GitHub generates the notes from the pull request titles. A re-run on the same commit does nothing, because the tag already points at it. A tag on a different commit fails the job and names both commits, so a change that forgot to raise the version cannot silently go without a release.
+  # Runs only after the checks, the cargo-sources check and the Flatpak build all pass, and only on main, for a push or a manual run: it makes the tag v<version> on the pushed commit and a GitHub Release with the bundle the flatpak job built in the same run, so every version that reaches main gets a release without anyone making it by hand. The bundle is downloaded, never rebuilt, so the release carries the file that was built and checked. GitHub generates the notes from the pull request titles. A re-run on the same commit does nothing, because the tag already points at it. A tag on a different commit fails the job and names both commits, so a change that forgot to raise the version cannot silently go without a release. The one exception is a push that came in through a pull request from Renovate or the OpenWiki update workflow: it has no release of its own, so the job skips it and the next version that is raised ships it.
   release:
     needs: [checks, cargo-sources, flatpak]
-    # Only main releases: a pull request, or a manual run on any other branch, must never tag a commit. A manual run on main may, because a merge made with GITHUB_TOKEN, as the OpenWiki update workflow makes, starts no push run, so that workflow dispatches this one on main instead. A manual run on a commit that already has its tag does nothing, and the ref check keeps a branch from releasing even if the push trigger ever lists more than main.
+    # Only main releases: a pull request, or a manual run on any other branch, must never tag a commit. A manual run on main may, which re-runs a release whose push run failed. A manual run on a commit that already has its tag does nothing, and the ref check keeps a branch from releasing even if the push trigger ever lists more than main.
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The only job that writes to the repository: it creates the tag and the release.
+    # The only job that writes to the repository: it creates the tag and the release. It also reads the pull request a push came in through, and a job that lists its own permissions gets no others.
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,13 +142,20 @@ jobs:
       - name: Decide whether this version needs a release
         id: plan
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(cargo metadata --no-deps --locked --format-version 1 | jq -r '.packages[] | select(.name == "flywheel") | .version')
           test -n "$VERSION"
           TAG="v$VERSION"
           # A lightweight tag is listed once, an annotated one a second time with ^{} naming the commit it points at, which sorts after it in the C locale, so the last line is always a commit.
           TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | LC_ALL=C sort -k2 | tail -n 1 | cut -f1)
-          ACTION=$(python3 dev/release_plan.py --tag "$TAG" --commit "$GITHUB_SHA" --tag-commit "$TAG_COMMIT")
+          # Only a tag on another commit needs to know where the push came from. The lookup fails the step when GitHub cannot answer, so an unreachable API never reads as exempt. It applies the rule of the `version` job to the merged pull requests that carry the commit, which is also how it finds a Renovate pull request that the maintainer pushed a regenerated cargo-sources.json onto.
+          EXEMPT=false
+          if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+            EXEMPT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq 'any(.[]; .merged_at != null and ((.user.login == "renovate[bot]" and (.head.ref | startswith("renovate/"))) or (.user.login == "github-actions[bot]" and .head.ref == "openwiki/update")))')
+          fi
+          ACTION=$(python3 dev/release_plan.py --tag "$TAG" --commit "$GITHUB_SHA" --tag-commit "$TAG_COMMIT" --exempt "$EXEMPT")
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "action=$ACTION" >> "$GITHUB_OUTPUT"
 
