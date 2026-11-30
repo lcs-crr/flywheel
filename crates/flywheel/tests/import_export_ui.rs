@@ -11,7 +11,10 @@ use common::app::{
 use common::ui::run;
 use common::widgets::{find_action_row, find_label, find_menu_buttons_by_tooltip};
 use flywheel::MainInput;
-use flywheel_core::{Block, ExportError, Format, ImportError, MAX_FILE_BYTES};
+use flywheel_core::{
+    Block, ExportError, Format, ImportError, MAX_FILE_BYTES, PowerTarget, Purpose, StepTarget,
+    WorkoutStep,
+};
 use relm4::ComponentController;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -473,6 +476,159 @@ fn a_free_ride_workout_is_refused_by_mrc_and_erg_with_a_message_and_no_file() {
         assert!(!mrc.exists(), "the refused MRC export wrote a file");
         assert!(!erg.exists(), "the refused ERG export wrote a file");
         assert!(zwo.exists(), "the ZWO export wrote no file");
+    });
+}
+
+/// A workout of four steps that the composer labelled Warm-up, Active, Recovery and Cool-down. Each step's name is one that no format gives back.
+fn labelled_workout(number: u128, name: &str) -> flywheel_core::Workout {
+    let mut labelled = workout(number, name, &[]);
+    for (purpose, percent, secs) in [
+        (Purpose::WarmUp, 55, 300),
+        (Purpose::Active, 105, 300),
+        (Purpose::Recovery, 50, 180),
+        (Purpose::CoolDown, 45, 300),
+    ] {
+        let block = Block::labelled_steady(purpose, percent, secs)
+            .expect("the block is valid")
+            .into_custom_steps();
+        labelled
+            .add_block(block)
+            .expect("the block fits in the workout");
+    }
+    labelled
+}
+
+#[test]
+fn exporting_a_workout_with_step_names_writes_the_file_and_says_what_was_left_out() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    save(
+        &workouts_path(&folder),
+        &labelled_workout(1, "Test Workout L"),
+    );
+    let exports = folder.path().join("exports");
+    fs::create_dir_all(&exports).expect("the exports folder can be created");
+    let target = exports.join("labelled.mrc");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout L")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Mrc,
+            path: target.clone(),
+        });
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                "Exported \"Test Workout L\". 4 step names were left out."
+            )
+            .is_some()),
+            "the export does not say that the step names were left out"
+        );
+        let text = fs::read_to_string(&target).expect("the export is written");
+        assert!(
+            text.contains("0.00\t55.00"),
+            "the file lacks the steps: {text}"
+        );
+        assert!(
+            !text.contains("Warm-up"),
+            "the file holds a step name: {text}"
+        );
+    });
+}
+
+#[test]
+fn a_labelled_workout_that_a_format_cannot_hold_is_refused_for_its_real_reason_with_no_file() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let mut ranged = workout(1, "Test Workout R", &[]);
+    let target = StepTarget::Power {
+        target: PowerTarget::range(80, 90).expect("the range is valid"),
+    };
+    let mut step = WorkoutStep::new("Hill climb", target, 300).expect("the step is valid");
+    step.notes = "Stay seated".to_owned();
+    ranged
+        .add_block(Block::step(step).expect("the block is valid"))
+        .expect("the block fits in the workout");
+    save(&workouts_path(&folder), &ranged);
+    let exports = folder.path().join("exports");
+    fs::create_dir_all(&exports).expect("the exports folder can be created");
+    let mrc = exports.join("ranged.mrc");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout R")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Mrc,
+            path: mrc.clone(),
+        });
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                &ExportError::PowerRange.to_string()
+            )
+            .is_some()),
+            "the export does not say that the power range stops it"
+        );
+        assert!(!mrc.exists(), "the refused export wrote a file");
+    });
+}
+
+#[test]
+fn a_labelled_workout_that_cannot_be_written_does_not_say_its_step_names_were_left_out() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    save(
+        &workouts_path(&folder),
+        &labelled_workout(1, "Test Workout L"),
+    );
+    let missing = folder.path().join("missing");
+    let target = missing.join("labelled.mrc");
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.present();
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_action_row(window, "Test Workout L")
+                .is_some()),
+            "the library does not list the workout"
+        );
+        controller.emit(MainInput::ExportWorkout {
+            id: Uuid::from_u128(1),
+            format: Format::Mrc,
+            path: target.clone(),
+        });
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                window,
+                "Could not write the file."
+            )
+            .is_some()),
+            "the failed export shows no toast"
+        );
+        assert!(
+            find_label(
+                window,
+                "Exported \"Test Workout L\". 4 step names were left out."
+            )
+            .is_none(),
+            "the failed export claims it was written"
+        );
     });
 }
 

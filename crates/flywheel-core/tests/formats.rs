@@ -10,7 +10,9 @@ fn a_steady_block_is_written_as_a_steady_state_element_with_its_fraction_of_ftp(
     let mut workout = Workout::new("Test Workout A").unwrap();
     workout.add_block(Block::steady(55, 300).unwrap()).unwrap();
     assert_eq!(
-        export_workout(Format::Zwo, &workout, None).expect("ZWO export"),
+        export_workout(Format::Zwo, &workout, None)
+            .expect("ZWO export")
+            .text,
         concat!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
             "<workout_file>\n",
@@ -35,7 +37,9 @@ fn workout_with(blocks: &[Block]) -> Workout {
 
 /// The `<workout>` element lines of a file written for `blocks`, between its tags.
 fn written_blocks(blocks: &[Block]) -> String {
-    let text = export_workout(Format::Zwo, &workout_with(blocks), None).expect("ZWO export");
+    let text = export_workout(Format::Zwo, &workout_with(blocks), None)
+        .expect("ZWO export")
+        .text;
     let start = text.find("  <workout>\n").unwrap() + "  <workout>\n".len();
     let end = text.find("  </workout>\n").unwrap();
     text[start..end].to_string()
@@ -94,7 +98,8 @@ fn a_four_kind_workout_is_written_in_block_order() {
         ]),
         None,
     )
-    .expect("ZWO export");
+    .expect("ZWO export")
+    .text;
     assert_eq!(
         text,
         concat!(
@@ -138,7 +143,9 @@ fn a_percent_is_written_as_a_fraction_with_at_most_two_decimals() {
 fn a_name_and_a_description_are_written_with_their_markup_characters_escaped() {
     let mut workout = Workout::new("A & B <C>").unwrap();
     workout.set_description("Easy & \"fun\"");
-    let text = export_workout(Format::Zwo, &workout, None).expect("ZWO export");
+    let text = export_workout(Format::Zwo, &workout, None)
+        .expect("ZWO export")
+        .text;
     assert!(
         text.contains("  <name>A &amp; B &lt;C&gt;</name>\n"),
         "{text}"
@@ -168,7 +175,11 @@ fn a_four_kind_workout_survives_a_round_trip_with_no_notes() {
         Block::free_ride(300).unwrap(),
     ]);
     original.set_description("Four kinds");
-    let imported = read(&export_workout(Format::Zwo, &original, None).expect("ZWO export"));
+    let imported = read(
+        &export_workout(Format::Zwo, &original, None)
+            .expect("ZWO export")
+            .text,
+    );
     assert_eq!(imported.workout.name, original.name);
     assert_eq!(imported.workout.description, "Four kinds");
     assert_eq!(imported.workout.blocks, original.blocks);
@@ -463,7 +474,11 @@ fn a_missing_name_with_no_file_name_is_called_imported_workout() {
 fn names_with_markup_characters_survive_a_round_trip() {
     let mut original = Workout::new("A & B <C> \"D\" 'E'").unwrap();
     original.add_block(Block::free_ride(60).unwrap()).unwrap();
-    let imported = read(&export_workout(Format::Zwo, &original, None).expect("ZWO export"));
+    let imported = read(
+        &export_workout(Format::Zwo, &original, None)
+            .expect("ZWO export")
+            .text,
+    );
     assert_eq!(imported.workout.name, "A & B <C> \"D\" 'E'");
 }
 

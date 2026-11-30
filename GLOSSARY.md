@@ -102,7 +102,7 @@ A workout's blocks laid out as target power over time, with each free-ride block
 _Avoid_: Graph, chart, plot
 
 **Workout file**:
-A workout kept outside Flywheel's own store in one of three shared formats: MRC, ERG or ZWO. Flywheel imports from and exports to them, and an import becomes a new workout in the library with notes on anything that was changed or left out.
+A workout kept outside Flywheel's own store in one of three shared formats: MRC, ERG or ZWO. Flywheel imports from and exports to them, and an import becomes a new workout in the library with notes on anything that was changed or left out. An export writes the file even when the format has no place for step names or notes, and tells the rider what it left out; it refuses only what would change how the workout rides.
 _Avoid_: Course file, Zwift file
 
 ## Riding

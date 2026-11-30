@@ -75,7 +75,7 @@ fn converting_never_changes_whether_a_workout_exports_or_what_it_writes() {
         for format in FORMATS {
             let before = export_workout(format, &legacy, ftp);
             let after = export_workout(format, &converted, ftp);
-            // A refused workout may name another reason after converting, as a block with a purpose is refused for its purpose and its step for the step's name. Only the refusal itself and what an accepted workout writes must stay the same.
+            // A refused workout may name another reason after converting, so only the refusal itself must stay the same. An accepted workout must write the same text and leave out the same names.
             let same = match (&before, &after) {
                 (Ok(before), Ok(after)) => before == after,
                 (Err(_), Err(_)) => true,

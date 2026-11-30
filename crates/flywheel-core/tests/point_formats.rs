@@ -48,7 +48,9 @@ fn ftp(watts: i64) -> Ftp {
 fn a_steady_block_is_written_as_two_points_at_its_percent_of_ftp() {
     let workout = workout_with(&[Block::steady(55, 300).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        export_workout(Format::Mrc, &workout, None)
+            .expect("MRC export")
+            .text,
         concat!(
             "[COURSE HEADER]\n",
             "VERSION = 2\n",
@@ -69,7 +71,9 @@ fn a_steady_block_is_written_as_two_points_at_its_percent_of_ftp() {
 fn a_ramp_block_is_written_from_its_start_percent_to_its_end_percent() {
     let workout = workout_with(&[Block::ramp(50, 100, 300).unwrap()]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        export_workout(Format::Mrc, &workout, None)
+            .expect("MRC export")
+            .text,
         mrc_expected("Test Workout A", &["0.00\t50.00", "5.00\t100.00"])
     );
 }
@@ -82,7 +86,9 @@ fn a_workout_of_several_blocks_is_written_in_order_with_a_step_where_the_power_c
         Block::steady(120, 600).unwrap(),
     ]);
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        export_workout(Format::Mrc, &workout, None)
+            .expect("MRC export")
+            .text,
         mrc_expected(
             "Test Workout A",
             &[
@@ -148,7 +154,9 @@ fn a_free_ride_block_is_reported_before_a_missing_ftp_for_erg() {
 fn an_erg_file_gives_watts_at_the_current_ftp_and_names_that_ftp_in_its_header() {
     let workout = workout_with(&[Block::steady(55, 300).unwrap()]);
     assert_eq!(
-        export_workout(Format::Erg, &workout, Some(ftp(200))).expect("ERG export"),
+        export_workout(Format::Erg, &workout, Some(ftp(200)))
+            .expect("ERG export")
+            .text,
         erg_expected("Test Workout A", 200, &["0.00\t110", "5.00\t110"])
     );
 }
@@ -157,7 +165,9 @@ fn an_erg_file_gives_watts_at_the_current_ftp_and_names_that_ftp_in_its_header()
 fn an_erg_ramp_is_written_in_watts_from_its_start_to_its_end() {
     let workout = workout_with(&[Block::ramp(50, 100, 300).unwrap()]);
     assert_eq!(
-        export_workout(Format::Erg, &workout, Some(ftp(250))).expect("ERG export"),
+        export_workout(Format::Erg, &workout, Some(ftp(250)))
+            .expect("ERG export")
+            .text,
         erg_expected("Test Workout A", 250, &["0.00\t125", "5.00\t250"])
     );
 }
@@ -166,7 +176,9 @@ fn an_erg_ramp_is_written_in_watts_from_its_start_to_its_end() {
 fn erg_watts_preserve_fractional_targets() {
     let workout = workout_with(&[Block::steady(3, 60).unwrap()]);
     assert_eq!(
-        export_workout(Format::Erg, &workout, Some(ftp(150))).expect("ERG export"),
+        export_workout(Format::Erg, &workout, Some(ftp(150)))
+            .expect("ERG export")
+            .text,
         erg_expected("Test Workout A", 150, &["0.00\t4.50", "1.00\t4.50"])
     );
 }
@@ -197,7 +209,9 @@ fn tabs_and_line_breaks_in_a_name_are_written_as_spaces() {
     let mut workout = Workout::new("Test\tWorkout\nA").unwrap();
     workout.add_block(Block::steady(55, 300).unwrap()).unwrap();
     assert_eq!(
-        export_workout(Format::Mrc, &workout, None).expect("MRC export"),
+        export_workout(Format::Mrc, &workout, None)
+            .expect("MRC export")
+            .text,
         mrc_expected("Test Workout A", &["0.00\t55.00", "5.00\t55.00"])
     );
 }
@@ -537,7 +551,9 @@ fn steady_and_ramp_blocks_round_trip_through_mrc_unchanged() {
         Block::steady(120, 300).unwrap(),
         Block::ramp(120, 60, 300).unwrap(),
     ]);
-    let text = export_workout(Format::Mrc, &original, None).expect("MRC export");
+    let text = export_workout(Format::Mrc, &original, None)
+        .expect("MRC export")
+        .text;
     let imported = import_workout(Format::Mrc, &text, "File Name", None).unwrap();
     assert_eq!(imported.workout.name, original.name);
     assert_eq!(imported.workout.blocks, original.blocks);
@@ -550,7 +566,9 @@ fn an_erg_file_round_trips_at_an_ftp_of_250_for_percents_that_are_whole_watts() 
         Block::steady(40, 300).unwrap(),
         Block::ramp(40, 80, 300).unwrap(),
     ]);
-    let text = export_workout(Format::Erg, &original, Some(ftp(250))).expect("ERG export");
+    let text = export_workout(Format::Erg, &original, Some(ftp(250)))
+        .expect("ERG export")
+        .text;
     let imported = read_erg(Some(ftp(250)), &text).unwrap();
     assert_eq!(imported.workout.blocks, original.blocks);
     assert_eq!(imported.notes, vec![ImportNote::WattsConverted(250)]);
@@ -562,7 +580,9 @@ fn an_erg_file_round_trips_at_an_ftp_of_200_for_percents_that_are_whole_watts() 
         Block::steady(55, 300).unwrap(),
         Block::ramp(50, 100, 300).unwrap(),
     ]);
-    let text = export_workout(Format::Erg, &original, Some(ftp(200))).expect("ERG export");
+    let text = export_workout(Format::Erg, &original, Some(ftp(200)))
+        .expect("ERG export")
+        .text;
     let imported = read_erg(Some(ftp(200)), &text).unwrap();
     assert_eq!(imported.workout.blocks, original.blocks);
     assert_eq!(imported.notes, vec![ImportNote::WattsConverted(200)]);
