@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "flywheel"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "flywheel-core",
  "flywheel-trainer",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "flywheel-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "quick-xml",
  "serde",
@@ -305,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "flywheel-trainer"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "bluer",
