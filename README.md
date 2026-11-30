@@ -68,6 +68,20 @@ The script has its own tests, run with `python3 -m unittest discover -s dev`. Th
 
 Renovate pull requests need the same bump, and Renovate does not make it. The maintainer bumps a pull request that changes `Cargo.lock` in the same push that regenerates `cargo-sources.json`, as the [Regenerating `cargo-sources.json`](#regenerating-cargo-sourcesjson) section below describes. A pull request that only changes a pinned action in a workflow file leaves `Cargo.lock` alone, so it gets a push of its own that carries just the bump.
 
+## OpenWiki
+
+The `openwiki/` folder is a generated evidence index of the repository for coding agents, and `AGENTS.md` says how they use it. `.github/workflows/openwiki-update.yml` refreshes it every Monday at 08:00 UTC and on a manual run (Actions, OpenWiki Update, Run workflow). It runs `openwiki code --update --print` with an OpenAI key and discards every change outside `openwiki/`. Then it raises the patch version with `python3 dev/version.py bump patch`, checks it against `main`'s, and opens a pull request from the branch `openwiki/update`. The commit carries a `Co-Authored-By` trailer that names the model, so the generated content stays traceable from history.
+
+A pull request opened with `GITHUB_TOKEN` starts no CI, so the workflow dispatches CI for that branch and waits for it to pass on the pull request's head commit. It then rebase-merges the pull request, the only merge method the repository allows. That merge starts no push run either, so the workflow dispatches CI on `main` once more, and the `release` job, which accepts a manual run on `main`, tags the version and publishes its GitHub Release with the Flatpak bundle. It never commits `AGENTS.md`, `CLAUDE.md`, a workflow file or the Flatpak manifest, which stays human-written.
+
+- **Nothing to document:** the run ends green and opens no pull request.
+- **Failed or partial run:** the pull request keeps the pages finished before the failure, stays open and unmerged, and the job ends red. Rebase-merge it by hand to make that progress the baseline for the next run.
+- **CI fails or cannot be reached:** the pull request stays open and unmerged and the job ends red.
+- **`main` moved during the run:** the workflow refuses to merge and the job ends red, because a rebase merge would put the commit on top of a `main` that CI never tested. The next run starts from a fresh branch.
+- **`main` moved between the merge and the release run:** the workflow cancels the run on `main` instead of releasing a different commit and the job ends red. That version gets no tag, and the next version that reaches `main` does.
+
+Under Settings, Secrets and variables, Actions, add the repository secret `OPENAI_API_KEY` and the repository variable `OPENWIKI_MODEL_ID` with the OpenAI model ID to use. Under Settings, Actions, General, enable "Allow GitHub Actions to create and approve pull requests". The first manual run on a repository with pending changes is the only end-to-end test of the merge and the release run, so watch it.
+
 ## Previewing a ride without a trainer
 
 To see the ride screen without sitting on the bike, run the replay example. It starts the real app with a replay trainer in place of a Bluetooth one, so you connect through the trainer dialog as usual and pick "Replay trainer":

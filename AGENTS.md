@@ -21,6 +21,7 @@ Every agent-written commit carries a `Co-Authored-By` trailer, so AI involvement
 - Every pull request gets exactly one bump, docs-only and CI-only pull requests included, and so does every push straight to main. Bump once per change, not once per commit.
 - The CI `version` job fails a pull request whose version is not higher than main's, or whose places disagree. A push to main whose version already has a tag on another commit fails the release job.
 - Renovate pull requests are bumped by the maintainer: in the same push that regenerates `cargo-sources.json` when the pull request changes `Cargo.lock`, and in a push of its own when it only changes a workflow file.
+- The OpenWiki update workflow bumps its own pull requests (a patch) and puts a `Co-Authored-By` trailer in its commit, so nobody bumps those by hand. A pull request that changes the workflow itself is bumped like any other.
 
 ## CodeRabbit
 

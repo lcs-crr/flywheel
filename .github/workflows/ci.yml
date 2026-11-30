@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Manual run on demand, e.g. to re-check a flaky gate.
+  # Manual run on demand, e.g. to re-check a flaky gate. The OpenWiki update workflow also dispatches it, on its own branch to test the pull request and then on main to release the merge.
   workflow_dispatch: {}
 
 # The token only reads by default, and the `release` job alone asks for write access for itself.
@@ -112,11 +112,11 @@ jobs:
           path: flywheel.flatpak
           if-no-files-found: error
 
-  # Runs only after the checks, the cargo-sources check and the Flatpak build all pass, and only on a push to main: it makes the tag v<version> on the pushed commit and a GitHub Release with the bundle the flatpak job built in the same run, so every version that reaches main gets a release without anyone making it by hand. The bundle is downloaded, never rebuilt, so the release carries the file that was built and checked. GitHub generates the notes from the pull request titles. A re-run on the same commit does nothing, because the tag already points at it. A tag on a different commit fails the job and names both commits, so a change that forgot to raise the version cannot silently go without a release.
+  # Runs only after the checks, the cargo-sources check and the Flatpak build all pass, and only on main, for a push or a manual run: it makes the tag v<version> on the pushed commit and a GitHub Release with the bundle the flatpak job built in the same run, so every version that reaches main gets a release without anyone making it by hand. The bundle is downloaded, never rebuilt, so the release carries the file that was built and checked. GitHub generates the notes from the pull request titles. A re-run on the same commit does nothing, because the tag already points at it. A tag on a different commit fails the job and names both commits, so a change that forgot to raise the version cannot silently go without a release.
   release:
     needs: [checks, cargo-sources, flatpak]
-    # Only a push to main releases: a pull request or a manual run must never tag a commit. The push trigger already lists only main, and the ref check keeps that true if another branch is ever added to it.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Only main releases: a pull request, or a manual run on any other branch, must never tag a commit. A manual run on main may, because a merge made with GITHUB_TOKEN, as the OpenWiki update workflow makes, starts no push run, so that workflow dispatches this one on main instead. A manual run on a commit that already has its tag does nothing, and the ref check keeps a branch from releasing even if the push trigger ever lists more than main.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # The only job that writes to the repository: it creates the tag and the release.
     permissions:
