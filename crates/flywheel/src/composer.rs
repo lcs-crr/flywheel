@@ -239,18 +239,10 @@ pub enum ComposerInput {
         part: usize,
         stepped: bool,
     },
-    /// The rider changed the number of stages in a custom stepped ramp.
-    StepCountEdited {
-        index: usize,
-        part: usize,
-        text: String,
-    },
-    /// The rider changed one stage's duration in a custom stepped ramp.
-    CustomStepDurationEdited {
-        index: usize,
-        part: usize,
-        text: String,
-    },
+    /// The rider changed the number of stages in a custom stepped ramp. The handler reads both stage fields, which are saved as a pair.
+    StepCountEdited { index: usize, part: usize },
+    /// The rider changed one stage's duration in a custom stepped ramp. The handler reads both stage fields, which are saved as a pair.
+    CustomStepDurationEdited { index: usize, part: usize },
     /// The rider pressed Ride.
     Ride,
     /// A trainer was connected or lost, as the features of the connected trainer or None, so the Ride button is enabled or says why not.
@@ -318,6 +310,8 @@ struct CustomStepRows {
     cadence: gtk::Label,
     duration: gtk::Label,
     targets: Vec<TargetRow>,
+    /// The Steps and Step duration entries of a stepped ramp step, which are saved as a pair.
+    stage_fields: Option<(adw::EntryRow, adw::EntryRow)>,
 }
 
 /// The widgets of a pattern block that change after it is built: the message under its repetitions, the message under the duration of each part in order, and its length.
@@ -803,6 +797,7 @@ fn custom_step_rows(
     });
     group.add(&open_ended);
 
+    let mut stage_fields = None;
     let targets = match &step.target {
         StepTarget::Power { target } => {
             let fields = power_target_fields(group, index, part, target, zones, sender);
@@ -839,20 +834,21 @@ fn custom_step_rows(
                 sender,
             );
             if let StepTarget::SteppedRamp { steps, .. } = &step.target {
-                entry_row(
+                let count_row = entry_row(
                     group,
                     "Steps",
                     &steps.to_string(),
-                    move |text| ComposerInput::StepCountEdited { index, part, text },
+                    move |_| ComposerInput::StepCountEdited { index, part },
                     sender,
                 );
-                entry_row(
+                let duration_row = entry_row(
                     group,
                     "Step duration",
                     &format_mm_ss(step.duration_secs / *steps),
-                    move |text| ComposerInput::CustomStepDurationEdited { index, part, text },
+                    move |_| ComposerInput::CustomStepDurationEdited { index, part },
                     sender,
                 );
+                stage_fields = Some((count_row, duration_row));
             } else {
                 entry_row(
                     group,
@@ -885,7 +881,14 @@ fn custom_step_rows(
         cadence,
         duration,
         targets,
+        stage_fields,
     }
+}
+
+/// What heads a custom step: its name, escaped because a description is read as markup, or "Step" while the name is blank.
+fn step_heading(name: &str) -> gtk::glib::GString {
+    let shown = if name.trim().is_empty() { "Step" } else { name };
+    gtk::glib::markup_escape_text(shown)
 }
 
 /// The description of a stepped ramp block: its direction, or plain when its start and end targets are equal.
@@ -935,13 +938,7 @@ fn block_widgets(
             (vec![target], Some(duration), None, None, None)
         }
         Block::Step { step } => {
-            // The description is read as markup, so the rider's name is escaped to show as typed.
-            let shown_name = if step.name.trim().is_empty() {
-                "Step"
-            } else {
-                step.name.as_str()
-            };
-            group.set_description(Some(&gtk::glib::markup_escape_text(shown_name)));
+            group.set_description(Some(&step_heading(&step.name)));
             custom_step_shape_row(&group, index, 0, &step.target, sender);
             let step_rows = custom_step_rows(&group, index, 0, &step, zones, sender);
             let duration = step_rows.duration.clone();
@@ -1337,20 +1334,42 @@ impl Composer {
         }
     }
 
-    /// Shows the description of each legacy stepped ramp block, which follows its start and end targets.
+    /// Shows the description of each block that has one that can change: a custom step is headed by its current name, whatever it targets, and a legacy stepped ramp block follows its start and end targets.
     fn update_descriptions(&self) {
-        // A custom step is headed by its own name, whatever it targets, so only a legacy stepped ramp block follows its targets.
         for (block, rows) in self.workout.blocks.iter().zip(&self.rows) {
-            if let Block::SteppedRamp {
-                start_percent,
-                end_percent,
-                ..
-            } = block
-            {
-                rows.group
-                    .set_description(Some(stepped_description(*start_percent, *end_percent)));
+            match block {
+                Block::Step { step } => rows.group.set_description(Some(&step_heading(&step.name))),
+                Block::SteppedRamp {
+                    start_percent,
+                    end_percent,
+                    ..
+                } => rows
+                    .group
+                    .set_description(Some(stepped_description(*start_percent, *end_percent))),
+                _ => {}
             }
         }
+    }
+
+    /// Saves the stage count and the stage duration that the two fields of a stepped ramp step show, as one setting: the step lasts the count times the stage duration. Both displayed values are read and checked together, so a refused edit never leaves the saved step apart from what the fields show.
+    fn save_stage_fields(&mut self, index: usize, part: usize) -> Result<(), LimitError> {
+        let Some((count, step_duration)) = self
+            .custom_step_rows(index, part)
+            .and_then(|rows| rows.stage_fields.as_ref())
+            .map(|(count, duration)| (count.text().to_string(), duration.text().to_string()))
+        else {
+            return Ok(());
+        };
+        let count = parse_steps(&count)?;
+        let duration_secs = parse_block_duration(&step_duration)?
+            .checked_mul(count)
+            .ok_or(LimitError::InvalidStepDuration)?;
+        self.workout.update_custom_step(index, part, |step| {
+            if let StepTarget::SteppedRamp { steps, .. } = &mut step.target {
+                *steps = count;
+                step.duration_secs = duration_secs;
+            }
+        })
     }
 
     /// Shows each target in watts of the FTP, or hides the watts while the FTP is unknown.
@@ -2003,17 +2022,9 @@ impl SimpleComponent for Composer {
                     }
                 }
             }
-            ComposerInput::StepCountEdited { index, part, text } => {
-                // Like a stepped ramp block, the step keeps the duration of each stage, so the Step duration field stays true and the total moves with the count.
-                let result = parse_steps(&text).and_then(|steps| {
-                    self.workout.update_custom_step(index, part, |step| {
-                        if let StepTarget::SteppedRamp { steps: count, .. } = &mut step.target {
-                            let step_secs = step.duration_secs / *count;
-                            *count = steps;
-                            step.duration_secs = step_secs.saturating_mul(steps);
-                        }
-                    })
-                });
+            ComposerInput::StepCountEdited { index, part, .. } => {
+                // Like a stepped ramp block, the step keeps the duration of each stage that the Step duration field shows, so the total moves with the count.
+                let result = self.save_stage_fields(index, part);
                 if let Some(message) = self
                     .custom_step_rows(index, part)
                     .map(|rows| rows.duration.clone())
@@ -2021,23 +2032,8 @@ impl SimpleComponent for Composer {
                     self.apply_edit(result, &message);
                 }
             }
-            ComposerInput::CustomStepDurationEdited { index, part, text } => {
-                let parsed = parse_block_duration(&text);
-                let count = self
-                    .custom_step(index, part)
-                    .and_then(|step| match step.target {
-                        StepTarget::SteppedRamp { steps, .. } => Some(steps),
-                        _ => None,
-                    });
-                let result = parsed.and_then(|step_secs| {
-                    let Some(duration_secs) = count.and_then(|count| step_secs.checked_mul(count))
-                    else {
-                        return Err(LimitError::InvalidStepDuration);
-                    };
-                    self.workout.update_custom_step(index, part, |step| {
-                        step.duration_secs = duration_secs;
-                    })
-                });
+            ComposerInput::CustomStepDurationEdited { index, part, .. } => {
+                let result = self.save_stage_fields(index, part);
                 if let Some(message) = self
                     .custom_step_rows(index, part)
                     .map(|rows| rows.duration.clone())

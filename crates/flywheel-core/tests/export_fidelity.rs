@@ -1,8 +1,8 @@
 //! A workout export must preserve its behavior and settings.
 
 use flywheel_core::{
-    Block, Format, Ftp, PatternPart, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep,
-    export_workout, import_workout,
+    Block, ExportError, Format, Ftp, PatternPart, PowerTarget, Purpose, StepTarget, Workout,
+    WorkoutStep, export_workout, import_workout,
 };
 
 #[test]
@@ -126,6 +126,51 @@ fn zwo_round_trips_a_step_with_a_cadence_target() {
     let text = export_workout(Format::Zwo, &workout, None).unwrap();
     let reopened = import_workout(Format::Zwo, &text, "Example", None).unwrap();
     assert_eq!(reopened.workout.blocks, workout.blocks);
+}
+
+/// The blocks and steps are public, so a cadence target can be set to 0 after the step was checked. No format may write it, because the ZWO reader refuses it.
+#[test]
+fn a_cadence_target_of_zero_set_after_adding_a_step_is_refused_in_every_format() {
+    let target = StepTarget::Power {
+        target: PowerTarget::percent(55).unwrap(),
+    };
+    let step = WorkoutStep::new("Step", target, 60).unwrap();
+    let mut workout = Workout::new("Example").unwrap();
+    workout.add_block(Block::step(step).unwrap()).unwrap();
+    let Block::Step { step } = &mut workout.blocks[0] else {
+        panic!("a step block");
+    };
+    step.cadence_target = Some(0);
+    let ftp = Some(Ftp::new(200).unwrap());
+    for format in [Format::Zwo, Format::Mrc, Format::Erg] {
+        assert_eq!(
+            export_workout(format, &workout, ftp),
+            Err(ExportError::InvalidCadence),
+            "{format:?}"
+        );
+    }
+}
+
+#[test]
+fn a_cadence_target_of_zero_set_on_a_repeat_step_is_refused() {
+    let step = |name, percent| {
+        let target = StepTarget::Power {
+            target: PowerTarget::percent(percent).unwrap(),
+        };
+        WorkoutStep::new(name, target, 60).unwrap()
+    };
+    let mut workout = Workout::new("Example").unwrap();
+    workout
+        .add_block(Block::repeat(3, &[step("Work", 110), step("Recovery", 55)]).unwrap())
+        .unwrap();
+    let Block::Repeat { steps, .. } = &mut workout.blocks[0] else {
+        panic!("a repeat block");
+    };
+    steps[1].cadence_target = Some(0);
+    assert_eq!(
+        export_workout(Format::Zwo, &workout, None),
+        Err(ExportError::InvalidCadence)
+    );
 }
 
 #[test]

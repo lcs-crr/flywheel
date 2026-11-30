@@ -353,6 +353,7 @@ impl Workspace {
             | ExportError::OpenEnded
             | ExportError::PowerRange
             | ExportError::Cadence
+            | ExportError::InvalidCadence
             | ExportError::DurationPrecision
             | ExportError::BlockBoundary
             | ExportError::FlatRamp => {
