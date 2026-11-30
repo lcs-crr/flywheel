@@ -10,6 +10,7 @@ use thiserror::Error;
 
 use crate::{
     Block, CUSTOM_STEP_SECS_MIN, Ftp, LimitError, NAME_CHARS_MAX, PowerTarget, StepTarget, Workout,
+    WorkoutStep,
 };
 
 /// The most bytes a workout file may have. A larger file is refused before its text is read.
@@ -271,6 +272,8 @@ pub enum ExportError {
     PowerRange,
     #[error("This format cannot preserve a cadence target.")]
     Cadence,
+    #[error("A cadence target must be above zero, so no format can preserve it.")]
+    InvalidCadence,
     #[error("This format cannot preserve a duration with its minute precision.")]
     DurationPrecision,
     #[error("This format cannot preserve the boundary between equal-power blocks.")]
@@ -357,6 +360,15 @@ pub fn export_workout(
             || (format != Format::Zwo && matches!(block, Block::Intervals { .. }))
     }) {
         return Err(ExportError::Repeat);
+    }
+    // The blocks and steps are public, so a workout can hold a cadence target of 0 that `WorkoutStep::check` would have refused. The ZWO reader refuses it, so the file could not be reopened.
+    let zero_cadence = |step: &WorkoutStep| step.cadence_target == Some(0);
+    if workout.blocks.iter().any(|block| match block {
+        Block::Step { step } => zero_cadence(step),
+        Block::Repeat { steps, .. } => steps.iter().any(zero_cadence),
+        _ => false,
+    }) {
+        return Err(ExportError::InvalidCadence);
     }
     for block in &workout.blocks {
         if let Block::Repeat { steps, .. } = block {

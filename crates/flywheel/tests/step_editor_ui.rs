@@ -17,7 +17,7 @@ use common::widgets::{
     click, descendants, find_action_row, find_button, find_combo_rows, find_entry_rows, find_label,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
-use flywheel_core::{Block, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep};
+use flywheel_core::{Block, LimitError, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep};
 use flywheel_trainer::fake::FakeBackend;
 use flywheel_trainer::{Features, Reading};
 use relm4::{ComponentController, Controller};
@@ -394,6 +394,33 @@ fn wait_for_targets(ui: &Ui, backend: &FakeBackend, expected: &[u16]) {
     );
 }
 
+/// The cadence target of a custom step, or of the first step of a repeat.
+fn first_cadence(block: &Block) -> Option<u32> {
+    match block {
+        Block::Step { step } => step.cadence_target,
+        Block::Repeat { steps, .. } => steps.first().and_then(|step| step.cadence_target),
+        _ => None,
+    }
+}
+
+/// `block` with `cadence` as the cadence target of its step, or of the first step of a repeat.
+fn with_first_cadence(block: Block, cadence: u32) -> Block {
+    match block {
+        Block::Step { mut step } => {
+            step.cadence_target = Some(cadence);
+            Block::step(step).expect("a valid step")
+        }
+        Block::Repeat {
+            repetitions,
+            mut steps,
+        } => {
+            steps[0].cadence_target = Some(cadence);
+            Block::repeat(repetitions, &steps).expect("a valid repeat")
+        }
+        other => other,
+    }
+}
+
 #[test]
 fn each_of_the_eight_add_choices_appends_its_block_to_the_saved_workout() {
     run(|ui| {
@@ -449,6 +476,7 @@ fn each_of_the_eight_add_choices_appends_its_block_to_the_saved_workout() {
         ];
 
         for (number, (label, _)) in choices.iter().enumerate() {
+            let cadence_rows = find_entry_rows(&window, "Cadence target (rpm)").len();
             click(
                 &find_button(&window, label)
                     .unwrap_or_else(|| panic!("the composer has {label:?}")),
@@ -458,11 +486,25 @@ fn each_of_the_eight_add_choices_appends_its_block_to_the_saved_workout() {
                     .is_some_and(|blocks| blocks.len() == number + 1)),
                 "{label:?} does not add its block"
             );
+            // The block is editable at once, without leaving the workout: a field that only a custom step has takes an edit and saves it.
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || {
+                    find_entry_rows(&window, "Cadence target (rpm)").len() > cadence_rows
+                }),
+                "{label:?} does not show the custom step fields"
+            );
+            entry(&window, "Cadence target (rpm)", cadence_rows).set_text("90");
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || saved_block_list(&dir).is_some_and(
+                    |blocks| blocks.get(number).and_then(first_cadence) == Some(90)
+                )),
+                "an edit to a just-added {label:?} is not saved"
+            );
         }
         // Each block is added as the custom step or repeat that reopening it would give, so nothing waits on a reopen to be editable.
         let expected: Vec<Block> = choices
             .into_iter()
-            .map(|(_, block)| block.into_custom_steps())
+            .map(|(_, block)| with_first_cadence(block.into_custom_steps(), 90))
             .collect();
         assert!(
             expected
@@ -1187,6 +1229,74 @@ fn changing_the_stage_count_keeps_the_stage_duration_the_field_shows() {
             Some("01:00"),
             "the stage duration field disagrees with the saved step"
         );
+    });
+}
+
+#[test]
+fn a_refused_stage_count_never_lets_a_later_stage_duration_save_what_the_fields_do_not_show() {
+    run(|ui| {
+        let stairs = |steps: u32, secs: u32| {
+            WorkoutStep::new(
+                "Stairs",
+                StepTarget::SteppedRamp {
+                    start_percent: 60,
+                    end_percent: 90,
+                    steps,
+                },
+                secs,
+            )
+            .expect("a valid step")
+        };
+        let (folder, _controller, window) = open_standalone_step(ui, stairs(3, 180));
+        let dir = workouts_path(&folder);
+        let message = LimitError::InvalidSteps.to_string();
+
+        // A refused count stays in its field, and the file keeps the step.
+        entry(&window, "Steps", 0).set_text("0");
+        wait_for_label(ui, &window, &message);
+        let before = fs::read(only_workout_file(&dir)).expect("the workout file is readable");
+
+        // The stage duration is read together with the count the field shows, so it is refused too. Before, it was multiplied by the saved count and saved a step that the fields did not show.
+        entry(&window, "Step duration", 0).set_text("00:50");
+        ui.pump_for(secs(1));
+        assert_eq!(
+            fs::read(only_workout_file(&dir)).expect("the workout file is readable"),
+            before,
+            "a stage duration saved a step beside a refused count"
+        );
+        assert!(shows(&window, &message), "the refusal went away");
+
+        // A count that is accepted is saved with the stage duration the field shows.
+        entry(&window, "Steps", 0).set_text("5");
+        wait_for_blocks(
+            ui,
+            &dir,
+            &[Block::step(stairs(5, 250)).expect("a valid step")],
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, &message)),
+            "the accepted pair leaves the refusal on screen"
+        );
+    });
+}
+
+#[test]
+fn a_step_heading_follows_its_name_as_the_rider_types() {
+    run(|ui| {
+        let step = percent_step("Active", 75, 300);
+        let (_folder, _controller, window) = open_standalone_step(ui, step);
+        wait_for_label(ui, &window, "Active");
+
+        entry(&window, "Step name", 0).set_text("Tempo");
+        wait_for_label(ui, &window, "Tempo");
+        assert!(
+            !shows(&window, "Active"),
+            "the heading kept the old name after a rename"
+        );
+
+        // Markup characters show as typed, as they do when the workout opens.
+        entry(&window, "Step name", 0).set_text("Fast & <b>hard</b>");
+        wait_for_label(ui, &window, "Fast & <b>hard</b>");
     });
 }
 
