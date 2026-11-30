@@ -1,0 +1,139 @@
+name: OpenWiki Update
+
+# Runs `openwiki code --update`, keeps only the wiki's own changes, bumps the version, dispatches CI and rebase-merges its docs pull request, then dispatches CI on main so the new version is released. See "OpenWiki" in README.md for the setup and for what each failure leaves behind.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: openwiki-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # A manual run from another branch would branch the pull request off that branch, so only main updates the wiki. A scheduled run always uses the default branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Leave room for the update and for the CI run it waits on, whose Flatpak build takes about 20 minutes.
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history and tags, so `openwiki code --update` can diff HEAD against the commit it last documented, and `dev/version.py check --base` can read origin/main.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install OpenWiki
+        # The wiki has no Mermaid diagrams, so the optional mermaid and jsdom packages that validate them are left out.
+        run: npm install --global openwiki@0.9.0
+
+      - name: Run OpenWiki
+        id: openwiki
+        continue-on-error: true
+        run: openwiki code --update --print
+        env:
+          OPENWIKI_PROVIDER: openai
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENWIKI_MODEL_ID: ${{ vars.OPENWIKI_MODEL_ID }}
+
+      - name: Keep only the wiki's own changes
+        id: scope
+        if: ${{ !cancelled() }}
+        # Drops the transient run state, then discards every other change (tracked and untracked), including AGENTS.md, CLAUDE.md, the Flatpak manifest and this workflow file, so nothing outside openwiki/ is bumped, committed or merged.
+        run: |
+          rm -f -- openwiki/.run.json
+          git restore --source=HEAD --staged --worktree -- . ':!openwiki'
+          git clean -fd -- . ':!openwiki'
+          if [ -n "$(git status --porcelain -- openwiki)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump the version
+        id: version
+        if: ${{ !cancelled() && steps.scope.outputs.changed == 'true' }}
+        # Every change needs a new version, a failed or partial run included, so a human can merge its pull request without failing the `version` job. A pull request opened with GITHUB_TOKEN gets no `pull_request` run and CI's version job only compares against main on one, so the comparison is made here.
+        run: |
+          python3 dev/version.py bump patch
+          python3 dev/version.py check --base origin/main
+
+      - name: Create OpenWiki update pull request
+        id: create-pr
+        if: ${{ !cancelled() }}
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          # Never the workflow file, AGENTS.md, CLAUDE.md or the Flatpak manifest. A GITHUB_TOKEN push may not touch a workflow file.
+          add-paths: |
+            openwiki
+            Cargo.toml
+            Cargo.lock
+            data/io.github.lcs_crr.Flywheel.metainfo.xml
+          branch: openwiki/update
+          # The repository only rebase-merges, which keeps this message as it is, so the trailer that discloses the generated content survives a merge by hand as well as the automatic one.
+          commit-message: |
+            docs: update OpenWiki
+
+            Co-Authored-By: OpenWiki (${{ vars.OPENWIKI_MODEL_ID }}) <noreply@openwiki.invalid>
+          title: "docs: update OpenWiki"
+          body: |
+            Automated OpenWiki documentation update.
+
+            OpenWiki result: ${{ steps.openwiki.outcome }}
+
+            When the result is `failure`, this PR intentionally preserves only the pages completed before the failure and is left open. Merge it to make that progress the baseline for the next scheduled run.
+
+      - name: Run CI, merge the pull request and release it
+        if: ${{ steps.openwiki.outcome == 'success' && steps.version.outcome == 'success' && steps.create-pr.outputs.pull-request-number != '' }}
+        # A merge made with GITHUB_TOKEN triggers no push workflow, so the push run that makes the release has to be dispatched by hand, on main, after the merge.
+        run: |
+          # The number comes from an action output; reject anything but digits before it reaches gh.
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          head_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
+          # Ask GitHub for the ID of this dispatch, rather than guessing from a list of runs.
+          run_id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=openwiki/update -F return_run_details=true --jq .workflow_run_id)
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          run_sha=$(gh run view "$run_id" --json headSha --jq .headSha)
+          [[ "$run_sha" == "$head_sha" ]]
+          gh run watch "$run_id" --exit-status --interval 20
+          # A rebase merge replays the pull request's commit on whatever main is by then, so refuse if main moved since this run started: what merges is then exactly what CI tested.
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          # Refuse to merge if the PR changed while CI was running.
+          gh pr merge --rebase "$PR_NUMBER" --match-head-commit "$head_sha"
+          # The rebase gives the commit a new hash, so compare trees: the run on main has to be on the content CI tested. If main moved again after the merge, cancel that run instead of releasing a different commit.
+          tested_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha" --jq .commit.tree.sha)
+          release_id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=main -F return_run_details=true --jq .workflow_run_id)
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          release_sha=$(gh run view "$release_id" --json headSha --jq .headSha)
+          [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
+          release_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$release_sha" --jq .commit.tree.sha)
+          if [[ "$release_tree" != "$tested_tree" ]]; then
+            gh run cancel "$release_id"
+            echo "::error::main moved after the merge, so the run on main was cancelled and this version has no release."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+
+      - name: Annotate OpenWiki update pull request
+        if: ${{ !cancelled() && steps.create-pr.outputs.pull-request-url != '' }}
+        run: echo "::notice title=OpenWiki update pull request::$PR_URL"
+        env:
+          PR_URL: ${{ steps.create-pr.outputs.pull-request-url }}
+
+      - name: Propagate OpenWiki failure
+        # A failed bump step has already turned the job red, and later steps without a status function are skipped, so only the continue-on-error OpenWiki step needs this.
+        if: ${{ steps.openwiki.outcome == 'failure' }}
+        run: exit 1
