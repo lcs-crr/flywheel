@@ -1,91 +1,118 @@
 ---
 type: quickstart
 title: Flywheel Quickstart and Task Map
-description: Entry point to the Flywheel wiki. What the app is, how its three crates fit, and a task-to-page routing table that sends a question (change a block kind, add a file format, touch the trainer, fix a ride bug, run the checks, cut a release) to the right page and source files.
+description: Orient coding agents to Flywheel's workspace, local checks, workout and format fidelity, and task-routed wiki pages.
 tags: [quickstart, overview, task-map, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-11-30T18:57:33.148Z
 sources:
+  - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
+    resource: repo://.cargo/config.toml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
   - id: openwiki-source-651d1fb6c9e49916a916ab51
     resource: repo://Cargo.toml
+  - id: openwiki-source-67748ca4004ed7957fb9ec6e
+    resource: repo://crates/flywheel-core/src/block.rs
+  - id: openwiki-source-b5bfd731858f7aecfbadfd04
+    resource: repo://crates/flywheel-core/src/builtin.rs
+  - id: openwiki-source-29a58202efe8ffeb3eec398b
+    resource: repo://crates/flywheel-core/src/formats/mod.rs
   - id: openwiki-source-47c14eac5d13fa6e2ac5c498
     resource: repo://crates/flywheel-core/src/lib.rs
+  - id: openwiki-source-a73b5d326c57ca7a9d7360c0
+    resource: repo://crates/flywheel-core/src/workout.rs
+  - id: openwiki-source-da5c773b8b2df6f0749bb4d6
+    resource: repo://crates/flywheel-core/tests/import_fidelity.rs
+  - id: openwiki-source-b6c85e8c18c457665d170ce0
+    resource: repo://crates/flywheel-core/tests/legacy_conversion.rs
+  - id: openwiki-source-d42c9620f4e0f98c98d25aa6
+    resource: repo://crates/flywheel/examples/replay/main.rs
   - id: openwiki-source-233ea4fc10c4f95b1920f2df
     resource: repo://crates/flywheel/src/lib.rs
   - id: openwiki-source-358649a0eed544a7310c7414
     resource: repo://crates/flywheel/src/main.rs
+  - id: openwiki-source-cbbb6d48b4e64b0c7095d3a6
+    resource: repo://dev/test-run.sh
   - id: openwiki-source-c72dd1fbbcff209c49a4ad08
     resource: repo://docs/adr/0001-targets-are-percent-of-ftp-only.md
   - id: openwiki-source-43a1a1baf69160c35416a4f1
     resource: repo://docs/adr/0002-trainer-control-through-ftms-only.md
   - id: openwiki-source-7330a82482bc0b0728fca8ab
     resource: repo://docs/adr/0003-test-the-interface-by-driving-real-components.md
+  - id: openwiki-source-0c529840ea5fcce732b32279
+    resource: repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md
   - id: openwiki-source-d2dbaede6a26ece897033297
     resource: repo://GLOSSARY.md
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-11-30T18:57:33.148Z" }
 ---
 
 # Flywheel Quickstart and Task Map
 
-Flywheel is a GTK 4 and libadwaita app for GNOME, written in Rust, that composes bike workouts whose power targets are all a percent of the rider's FTP and rides them on a Bluetooth trainer. The project's vocabulary is in `GLOSSARY.md` and its three design decisions are in `docs/adr/`. Source and tests are authoritative, and this wiki is an index into them.
+Flywheel is a Rust GTK 4/libadwaita app for GNOME that composes FTP-relative cycling workouts and rides them on a Bluetooth trainer. It maintains a library, runs ramp, 20-minute and 8-minute FTP tests, and imports and exports MRC, ERG and ZWO files. Source and tests are authoritative; this wiki is a task-oriented index. The project's vocabulary is in `GLOSSARY.md` and its four design decisions are in `docs/adr/`.
 
 ## Three crates
 
 | Crate | Holds | Start at |
 | --- | --- | --- |
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| `crates/flywheel-core` | The workout and ride model, FTP and its tests, the file formats and the two stores, with no GTK and no Bluetooth | [Workout and Block Model](/openwiki/domain/workout-model.md) |
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| `crates/flywheel-trainer` | The `Trainer` and `TrainerBackend` traits, the FTMS client over BlueZ, the fake and the replay backends | [Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md) |
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| `crates/flywheel` | The GTK 4 app: window, composer, library, ride screen, trainer button. Its `main` only calls `flywheel::run()` | [Application Shell](/openwiki/app/application-shell.md) |
+| `crates/flywheel-core` | Workout and ride model, FTP tests, formats and stores; no GTK or Bluetooth dependency | [Workout and Block Model](domain/workout-model.md) |
+| `crates/flywheel-trainer` | Trainer interfaces, FTMS client over BlueZ, fake and replay backends | [Trainer Abstraction](trainer/trainer-abstraction.md) |
+| `crates/flywheel` | GTK app: window, composer, library, ride screen and trainer UI; `main` calls `flywheel::run()` | [Application Shell](app/application-shell.md) |
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Workspace Architecture](/openwiki/architecture/workspace-overview.md) says how they depend on each other and records the three ADRs.
+[Workspace Architecture](architecture/workspace-overview.md) explains the dependencies and boundaries. Production trainer control requires Linux BlueZ and a trainer supporting Bluetooth FTMS; see [FTMS Protocol and BlueZ Backend](trainer/ftms-bluez-backend.md).
+
+## Workout and format orientation
+
+The composer offers eight block choices. A workout is an ordered list of blocks, including editable custom steps and repeats. Steps can carry names, notes, cadence targets and an open-ended duration; power targets can be an FTP percentage, range or zone, while free ride has no power target. Legacy blocks are converted to editable steps when possible on entering the composer; blocks that cannot be converted stay in their original form. Changes to this model may also affect planning, persistence, the editor and file conversion.
+
+Format support is not a promise that every workout can round-trip through every format. Imports reject files when workout settings would be changed or lost. Exports refuse unsupported ride settings, but may omit step names or notes and report the omissions. For example, MRC and ERG cannot represent free ride; ERG needs the rider's FTP for watts conversion. MRC and ERG layouts have not been checked against their format documentation, so other software may differ. Start with [Workout File Import and Export](persistence/workout-file-formats.md), including its fidelity tests, before changing conversion behavior.
 
 ## Where to go for a task
 
-| If you are... | Read | Source |
+Paths below are relative to the repository root.
+
+| If you are... | Read | Source starting points |
 | --- | --- | --- |
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Adding or changing a block kind, a limit or the workout JSON | [Workout and Block Model](/openwiki/domain/workout-model.md) | `flywheel-core/src/{block,workout,limits,duration,profile}.rs` |
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Changing FTP, an FTP test protocol or a built-in workout | [FTP Value and FTP Test Protocols](/openwiki/domain/ftp-and-tests.md) | `flywheel-core/src/{ftp,ftp_test,builtin}.rs` |
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Fixing a ride bug: state, countdown, readings, power trace, viewport, reconnect policy | [Ride Engine](/openwiki/domain/ride-engine.md) | `flywheel-core/src/{ride,readings,power_trace,power_log,viewport,reconnect}.rs` |
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Changing the ride page, the trainer button or what happens when a trainer drops | [Ride Screen, Trainer Status and Screen Keeper](/openwiki/app/ride-screen.md) | `flywheel/src/{ride_screen,ride,trainer_status,trainer_dialog,screen_keeper}.rs` |
-<!-- openwiki: broken internal link [/openwiki/app/composer-and-library.md] link "/openwiki/app/composer-and-library.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Changing the composer, the library or the profile chart | [Workout Library and Composer](/openwiki/app/composer-and-library.md) | `flywheel/src/{composer,library,chart,transfer}.rs` |
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Changing startup, the main window, preferences or the first-launch prompt | [Application Shell](/openwiki/app/application-shell.md) | `flywheel/src/{lib,workspace,preferences,prompt,diagnostics}.rs` |
-<!-- openwiki: broken internal link [/openwiki/persistence/workout-file-formats.md] link "/openwiki/persistence/workout-file-formats.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Adding or fixing an import or export format (MRC, ERG, ZWO) | [Workout File Import and Export](/openwiki/persistence/workout-file-formats.md) | `flywheel-core/src/formats/` |
-<!-- openwiki: broken internal link [/openwiki/persistence/settings-and-workout-store.md] link "/openwiki/persistence/settings-and-workout-store.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Changing what is saved on disk, or a settings or workout file field | [Settings and Workout Persistence](/openwiki/persistence/settings-and-workout-store.md) | `flywheel-core/src/{settings,store,workout_store}.rs` |
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Touching what the app asks of a trainer, or adding a backend | [Trainer Abstraction, Fake and Replay Backends](/openwiki/trainer/trainer-abstraction.md) | `flywheel-trainer/src/{lib,backend}.rs` |
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Previewing a ride with no hardware, or scripting a trainer in a test | [Trainer Abstraction, Fake and Replay Backends](/openwiki/trainer/trainer-abstraction.md) | `flywheel-trainer/src/{fake,replay}.rs`, `flywheel/examples/replay/` |
-<!-- openwiki: broken internal link [/openwiki/trainer/ftms-bluez-backend.md] link "/openwiki/trainer/ftms-bluez-backend.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Working on FTMS bytes, BlueZ scanning or connecting, or Bluetooth log hygiene | [FTMS Protocol and BlueZ Backend](/openwiki/trainer/ftms-bluez-backend.md) | `flywheel-trainer/src/{ftms,bluez}.rs` |
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Writing or running tests, using Broadway, or reading coverage | [Test Strategy, Isolation and Coverage](/openwiki/testing/test-strategy.md) | `dev/{test-run,coverage}.sh`, `flywheel/tests/` |
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Bumping the version, changing CI, cutting a release or the Flatpak build | [CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md) | `dev/{version,release_plan}.py`, `.github/workflows/ci.yml` |
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Committing, opening a pull request, or deciding what an agent may do | [Repository Conventions and Agent Rules](/openwiki/operations/repository-conventions.md) | `AGENTS.md`, `docs/` |
+| Changing a block, custom step, repeat, target, limit or profile | [Workout and Block Model](domain/workout-model.md) | `crates/flywheel-core/src/{block,workout,limits,duration,profile}.rs` |
+| Changing the composer, library, step editor or chart | [Workout Library and Composer](app/composer-and-library.md) | `crates/flywheel/src/{composer,library,chart,transfer}.rs`; `crates/flywheel/tests/step_editor_ui.rs` |
+| Changing FTP, an FTP test protocol or a built-in workout | [FTP and FTP Tests](domain/ftp-and-tests.md) | `crates/flywheel-core/src/{ftp,ftp_test,builtin}.rs` |
+| Fixing ride state, planning, readings, power trace, viewport or reconnect policy | [Ride Engine](domain/ride-engine.md) | `crates/flywheel-core/src/{ride,readings,power_trace,power_log,viewport,reconnect}.rs` |
+| Changing ride UI, trainer status or shutdown | [Ride Screen, Trainer Status and Screen Keeper](app/ride-screen.md) | `crates/flywheel/src/{ride_screen,ride,trainer_status,trainer_dialog,screen_keeper}.rs` |
+| Changing startup, window, preferences or first-launch prompt | [Application Shell](app/application-shell.md) | `crates/flywheel/src/{lib,workspace,preferences,prompt,diagnostics}.rs` |
+| Adding or fixing an import/export format or fidelity rule | [Workout File Import and Export](persistence/workout-file-formats.md) | `crates/flywheel-core/src/formats/`; `crates/flywheel-core/tests/{import_fidelity,export_fidelity}.rs`; `crates/flywheel/tests/import_export_ui.rs` |
+| Changing settings, workout JSON or on-disk storage | [Settings and Workout Persistence](persistence/settings-and-workout-store.md) | `crates/flywheel-core/src/{settings,store,workout,workout_store}.rs` |
+| Changing trainer contracts, adding a backend, or previewing without hardware | [Trainer Abstraction, Fake and Replay Backends](trainer/trainer-abstraction.md) | `crates/flywheel-trainer/src/{lib,backend,fake,replay}.rs`; `crates/flywheel/examples/replay/` |
+| Working on FTMS bytes, BlueZ scanning, connection or log hygiene | [FTMS Protocol and BlueZ Backend](trainer/ftms-bluez-backend.md) | `crates/flywheel-trainer/src/{ftms,bluez}.rs` |
+| Writing tests, using Broadway or reading coverage | [Test Strategy, Isolation and Coverage](testing/test-strategy.md) | `dev/{test-run,coverage}.sh`; `crates/flywheel/tests/` |
+| Bumping a version, changing CI, release or Flatpak packaging | [CI, Versioning, Release and Flatpak Packaging](operations/ci-and-release.md) | `dev/{version,release_plan}.py`; `.github/workflows/ci.yml` |
+| Committing, opening a PR or checking agent constraints | [Repository Conventions and Agent Rules](operations/repository-conventions.md) | `AGENTS.md`; `docs/` |
+
+## Build, preview and checks
+
+From the repository root, the README's Fedora setup installs Rust tooling, GTK 4, libadwaita and D-Bus, then starts the app:
+
+```sh
+sudo dnf install cargo rust clippy rustfmt gtk4-devel libadwaita-devel dbus-daemon
+cargo run
+```
+
+To preview the real app without a trainer, run `cargo run --example replay` and choose **Replay trainer** in the trainer dialog. Optional `--replay RECORDING.csv` and `--speed FACTOR` arguments follow `--`; the default recording is synthetic. The preview uses a separate application ID and `flywheel-replay` settings and workout folders, not the rider's normal data. See the [trainer page](trainer/trainer-abstraction.md) and README for the CSV contract.
+
+For the full checks:
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+On Unix, Cargo runs test binaries through `dev/test-run.sh` with temporary XDG data, cache and config directories and a nonexistent session bus. UI tests start their own bus and Broadway display, requiring `gtk4-broadwayd` and `dbus-daemon` but not a desktop display. Prefer a focused test when it proves the change; for example, `cargo test --locked -p flywheel-core --test import_fidelity` exercises import fidelity. See [Test Strategy](testing/test-strategy.md) for isolation, fakes, coverage and system-bound limitations.
 
 ## Before you change anything
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- Everything committed here is public, so use placeholders and synthetic fixtures ([Repository Conventions and Agent Rules](/openwiki/operations/repository-conventions.md)).
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- Every pull request carries exactly one version bump, minor for a change to what a user keeps and patch for the rest ([CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md)).
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- The checks are `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` ([Test Strategy, Isolation and Coverage](/openwiki/testing/test-strategy.md)).
+- Everything committed here is public: use placeholders and synthetic or anonymised fixtures. Agent-written commits require a `Co-Authored-By` trailer. See [Repository Conventions](operations/repository-conventions.md).
+- Normally each PR or direct push to main gets exactly one version bump before committing: minor for a new feature or a change to what a user keeps, patch for other changes. Renovate and the OpenWiki update workflow are exceptions. See [CI and Release](operations/ci-and-release.md) for the version tool, release and packaging rules.
+- OpenWiki is optional just-in-time context; use the relevant page when needed and verify decisions against source and tests. `AGENTS.md` describes retrieval and generated-page maintenance.

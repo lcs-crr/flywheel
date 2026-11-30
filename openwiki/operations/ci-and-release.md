@@ -1,14 +1,18 @@
 ---
 type: operations
 title: CI, Versioning, Release and Flatpak Packaging
-description: The five CI jobs (checks, version, cargo-sources, flatpak, release), how dev/version.py keeps one version in three files and what the version job enforces, how dev/release_plan.py decides whether a push to main makes a tag and GitHub Release carrying the Flatpak bundle, how the Flatpak manifest, cargo-sources.json, metainfo and desktop file fit together, and how Renovate is configured.
-tags: [ci, github-actions, versioning, release, flatpak, cargo-sources, renovate, metainfo]
+description: CI checks, version consistency, release decisions, Flatpak artifacts, dependency updates and automated OpenWiki maintenance.
+tags: [ci, github-actions, versioning, release, flatpak, cargo-sources, renovate, metainfo, openwiki]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-11-30T18:57:33.148Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
+  - id: openwiki-source-6d4b4e707b8d60b6ccfa3425
+    resource: repo://.github/workflows/openwiki-update.yml
+  - id: openwiki-source-8037e2358a2c4f9b2c722a11
+    resource: repo://AGENTS.md
   - id: openwiki-source-13bbb2f8440674f4794be2f7
     resource: repo://cargo-sources.json
   - id: openwiki-source-651d1fb6c9e49916a916ab51
@@ -33,86 +37,100 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-cc2828785988d51226a4241e
     resource: repo://renovate.json
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-11-30T18:57:33.148Z" }
 ---
 
 # CI, Versioning, Release and Flatpak Packaging
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Everything that builds, checks, versions and ships Flywheel lives at the repository root and in `dev/`: one workflow (`.github/workflows/ci.yml`), two small Python scripts with their own tests, the Flatpak manifest with its generated crate list, the AppStream and desktop data under `data/`, and `renovate.json`. The conventions a contributor follows before pushing (when to bump, what to commit) are in [Repository Conventions](/openwiki/operations/repository-conventions.md), and what the test commands actually run is in [Test Strategy](/openwiki/testing/test-strategy.md).
+Flywheel's CI, version scripts, Flatpak manifest and generated crate list work together to check and ship the application. See [Repository Conventions](repository-conventions.md) for contributor rules, [Test Strategy](../testing/test-strategy.md) for test execution, and [Quickstart](../quickstart.md) for navigating the wiki.
 
 ## The CI workflow
 
-`ci.yml` runs on a push to `main`, on every pull request, and on demand (`workflow_dispatch`). Pushes are limited to `main` so a pull request's branch is not tested twice. The token is read-only for the whole workflow, and only the `release` job asks for write access. Every third-party action is pinned to a full commit SHA with its version in a comment.
+`.github/workflows/ci.yml` runs on pushes to `main`, every pull request and manual dispatch. Pushes are limited to `main` so a PR branch is not tested twice. The workflow token defaults to read-only contents; only `release` requests contents write, plus pull-request read for its exemption lookup. Third-party actions are pinned to full commit SHAs.
 
 | Job | What it does | Gate |
 | --- | --- | --- |
-| `checks` | Installs GTK 4 and libadwaita development packages, `gtk4-broadwayd` (the display the UI tests draw on) and `dbus-daemon` from apt, then runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked --no-fail-fast --jobs 2` | Formatting, lints and all tests |
-| `version` | Runs the version script's own tests (`python3 -m unittest discover -s dev -v`), then `dev/version.py check`, and on a pull request also `check --base origin/<base branch>` | Version agrees in every place and is higher than the base branch's |
-| `cargo-sources` | Regenerates `cargo-sources.json` from `Cargo.lock` with a pinned upstream generator and fails if `git diff` shows any change | The Flatpak crate list matches `Cargo.lock` exactly |
-| `flatpak` | Builds the manifest with `flatpak-builder` in Flathub's `flatpak-github-actions:gnome-50` container (privileged, so the bubblewrap sandbox can start), bundles it as `flywheel.flatpak` and uploads it as the `flywheel-flatpak` artifact | The app builds offline from the listed crates |
-| `release` | Runs only on a push to `main`, after `checks`, `cargo-sources` and `flatpak`; makes the tag and the GitHub Release | See below |
+| `checks` | Installs GTK 4 and libadwaita development packages, `gtk4-broadwayd` and `dbus-daemon`; runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked --no-fail-fast --jobs 2` | Formatting, lints and tests |
+| `version` | Runs `python3 -m unittest discover -s dev -v` and `dev/version.py check`; on non-exempt PRs also checks against the fetched base branch | Consistent versions and, except for exempt PRs, a version higher than the base |
+| `cargo-sources` | Regenerates `cargo-sources.json` from `Cargo.lock` with a pinned generator and fails on a diff | Flatpak crate list matches the lockfile |
+| `flatpak` | Builds the manifest in Flathub's privileged `gnome-50` container, bundles `flywheel.flatpak` and uploads `flywheel-flatpak` | Offline build succeeds; bundle is available as a run artifact |
+| `release` | Runs after `checks`, `cargo-sources` and `flatpak` on a push or manual dispatch on `main` | Creates, skips or fails the release as described below |
 
-Choices in the `checks` job that look odd but are deliberate, each explained in a comment in the workflow:
+The `version` job is required by the `main` ruleset according to the workflow. It skips only the base fetch and comparison, not the job, for PRs authored by `renovate[bot]` with a head branch starting `renovate/`, or by `github-actions[bot]` with head branch exactly `openwiki/update`. Both author and branch must match; script tests and consistency checks still run. The release job uses the same identity rules for merged PRs, so change the two rules together. Manual dispatch on a branch is not a PR event and does not perform the PR base comparison.
 
-- The build runs on the runner itself because the runner's Ubuntu image has GTK 4.14 and libadwaita 1.8 or newer in apt. If `ubuntu-latest` ever moves to an image with older libraries, the build fails on missing symbols.
-- Rust comes from the runner image, not apt, because apt's `rustc` is older than the workspace's `rust-version`; the clippy and rustfmt components are added with `rustup` so the job does not depend on the image having them.
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `CARGO_INCREMENTAL` is `0` and the dev profile keeps line tables only (`[profile.dev] debug = "line-tables-only"` in `Cargo.toml`), because disk filled up while the many UI test binaries linked. `--jobs 2` stops the linker from being killed for memory. Each UI test links the whole app library into its own binary, so the saving adds up (see [Workspace Architecture](/openwiki/architecture/workspace-overview.md)).
-- The cargo steps never use `sudo`, so file-permission-dependent tests run as a non-root user, the way they do on a developer's account.
+Choices in `checks` are deliberate:
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The `version` job is advisory until the `main` branch ruleset requires it: a failing run does not yet block a merge. Coverage is not measured in CI, because the test job already runs close to the runner's disk limit; `dev/coverage.sh` is a local tool (see [Test Strategy](/openwiki/testing/test-strategy.md)).
+- The build runs on the runner because its Ubuntu image supplies GTK 4.14 and libadwaita 1.8 or newer. An image with older libraries can fail on missing symbols. Rust comes from the image rather than apt, whose `rustc` is older than the workspace's `rust-version`; `rustup` adds clippy and rustfmt.
+- `CARGO_INCREMENTAL=0` and `[profile.dev] debug = "line-tables-only"` save disk while linking UI tests; `--jobs 2` limits linker memory use. Each UI test links the app library into its own binary (see [Workspace Architecture](../architecture/workspace-overview.md)).
+- Cargo steps do not use `sudo`, so file-permission tests run as a non-root user. CI does not measure coverage because disk is tight; `dev/coverage.sh` is a local tool (see [Test Strategy](../testing/test-strategy.md)).
 
 ## One version in three places: `dev/version.py`
 
-The version appears in the workspace `Cargo.toml`, in the entries of the workspace crates in `Cargo.lock`, and in the single `<release>` element of the metainfo file. `dev/version.py` bumps and checks all three together, using only the standard library.
+The version appears in the workspace `Cargo.toml`, workspace crate entries in `Cargo.lock`, and the single metainfo `<release>`. The standard-library script bumps and checks them together.
 
-- **`bump patch | minor | X.Y.Z [--date YYYY-MM-DD]`** computes the next version (`patch` raises the last part; `minor` raises the middle part and zeroes the patch; an exact `X.Y.Z` must be three numbers with no leading zeros), then rewrites the workspace version, every workspace member's `Cargo.lock` entry and the metainfo release's `version` and `date` attributes, and prints `old -> new`. The date defaults to today and must be a real calendar date.
-- **The edits are text edits, not parse-and-write.** The script replaces the value at the exact offset it found, because re-serialising TOML or XML would reorder keys, drop comments and change quoting and hide the one changed line in the diff. All new texts are computed before any file is written, so a validation error (a missing table, two `<release>` elements, a `Cargo.lock` with zero or several entries for a member) prints one `error:` line and leaves every file untouched. A lock entry counts as a workspace member's only when it has no `source` line, so a registry crate with the same name is skipped.
-- **`check`** exits non-zero and names each place that differs from `Cargo.toml`: a `Cargo.lock` entry, or the metainfo release. With `--base <git revision>` it also reads that revision's `Cargo.toml` through `git show` and requires the workspace version to be strictly higher, comparing the three parts as numbers (so `0.10.0` is higher than `0.9.0`).
+- **`bump patch | minor | X.Y.Z [--date YYYY-MM-DD]`** raises the patch, raises the minor and zeroes the patch, or sets an exact three-part version without leading zeros. It rewrites the workspace version, each workspace lock entry and the metainfo release version and date, and prints `old -> new`. The date defaults to today and must be a real calendar date.
+- **Edits preserve surrounding text.** The script replaces exact spans rather than reserialising TOML or XML. It computes all new texts before writing, so validation errors such as a missing table, multiple release elements or zero or multiple lock entries for a member leave files untouched. A workspace lock entry has no `source` line; a same-named registry crate is skipped.
+- **`check`** reports places that disagree with `Cargo.toml`. With `--base <git revision>`, it also reads that revision's `Cargo.toml` using `git show` and requires a strictly higher numeric version, so `0.10.0` exceeds `0.9.0`.
 
-The rule that feeds this tool, stated in the README and the repository's `AGENTS.md`, is one bump per pull request and per direct push to `main`, docs-only and CI-only changes included: `minor` for a new feature or for a change to what a user keeps (the workout file format, the settings file), `patch` for everything else. Renovate does not bump, so the maintainer bumps its pull requests (see below).
+The README and `AGENTS.md` require one bump per PR and per direct push to `main`, including docs-only and CI-only changes, except the two bot PR types above. Use `minor` for a new feature or a change to what a user keeps, such as workout or settings formats, and `patch` for everything else. Exempt changes ship in the next version someone raises.
 
-`dev/test_version.py` builds fixture trees in a temporary directory and drives the script through its command line. It covers every place a bump rewrites and that nothing else changes, `minor` and exact versions, today's date, bad arguments and malformed inputs leaving files untouched, a consistent tree, a mismatch naming each place, and `--base` using a real temporary git repository. It needs Python 3.9 or newer and `git`.
+`dev/test_version.py` drives the CLI against temporary fixture trees. It covers edits and unchanged surrounding text, minor and exact versions, dates, malformed input leaving files untouched, consistency failures and `--base` comparisons using a temporary git repository. The tests need Python 3.9 or newer and `git`.
 
-## From push to release: `release_plan.py` and the `release` job
+## From main to release
 
-Every version that reaches `main` gets a tag `v<version>` and a GitHub Release with `flywheel.flatpak` attached, so no one makes a release by hand. The `release` job (write permission to contents, only on a push to `main`) does this in three steps:
+The `release` job requires `checks`, `cargo-sources` and `flatpak`, but not `version`. It runs for a push or manual dispatch only when the ref is `refs/heads/main`; a manual run on `main` can retry a failed push release, while a dispatch on another branch cannot tag it.
 
-1. **Read the version** from `cargo metadata --no-deps --locked` for the `flywheel` package, form the tag `v<version>`, and look up which commit the tag already points at with `git ls-remote`. Both the lightweight tag line and an annotated tag's `^{}` line are requested and sorted so the last line is always a commit. The step runs under `shell: bash` so a failed `ls-remote` fails the step instead of looking like a tag that does not exist.
-2. **Decide** with `dev/release_plan.py --tag --commit --tag-commit`, a pure function of its arguments with no network and no git: it prints `create` when there is no tag commit, `skip` (with a notice) when the tag already points at this same commit (a re-run), and exits 1 with an error naming both commits when the tag points elsewhere. That last case means two changes landed with the same version, so the later one is stopped from shipping without a release, and the fix is to raise the version with `dev/version.py` and push again. Comparison ignores case and surrounding whitespace.
-3. **Publish** when the action is `create`: download the `flywheel-flatpak` artifact that the `flatpak` job of the same run built, then `gh release create "$TAG" bundle/flywheel.flatpak --target "$GITHUB_SHA" --title "$TAG" --generate-notes`. The bundle is downloaded, never rebuilt, so the release carries exactly the file that was built and checked, and GitHub generates the notes from pull request titles.
+1. The job reads the `flywheel` package version using locked `cargo metadata`, forms `v<version>`, and looks up the remote tag with `git ls-remote`. It requests both the lightweight and annotated `^{}` lines and sorts them so the peeled commit wins. Bash pipeline failure handling prevents a failed lookup from appearing to be a missing tag.
+2. Only if the tag is on a different commit, the job asks GitHub for PRs associated with the commit and checks for a merged PR with either matching bot author and branch pair. An API failure fails the step rather than granting an exemption. This also recognises a Renovate PR after a maintainer pushes a regenerated crate list to its branch.
+3. `dev/release_plan.py` decides from its arguments alone, without git or network. No tag means `create`, including for an exempt PR. A tag on the same commit means `skip`; comparison ignores case and surrounding whitespace. A tag on a different commit means `skip` only for an exempt merged PR; otherwise it exits 1 naming both commits and asks for a version bump. The exemption defers shipping to the next raised version, rather than replacing the existing tag.
+4. On `create`, the job downloads the same run's `flywheel-flatpak` artifact and runs `gh release create "$TAG" bundle/flywheel.flatpak --target "$GITHUB_SHA" --title "$TAG" --generate-notes`. It never rebuilds the bundle; GitHub generates notes from PR titles. A tag on the same commit causes a skip, not a repair of a missing release or asset.
 
-`release` does not list `version` in its `needs`, which is fine: an unbumped push fails in step 2 anyway. `dev/test_release_plan.py` drives the script through its command line for the create, skip, case-insensitive skip and mismatch-fails cases.
+```mermaid
+flowchart TD
+    A["Main push or manual dispatch"] --> B{"Checks, cargo sources and Flatpak pass?"}
+    B -- No --> C["No release job"]
+    B -- Yes --> D["Read version and look up tag"]
+    D --> E{"Tag exists?"}
+    E -- No --> F["Create release with run artifact"]
+    E -- Yes --> G{"Tag points to this commit?"}
+    G -- Yes --> H["Skip"]
+    G -- No --> I["Look up merged PR exemption"]
+    I --> J{"Matching bot author and branch?"}
+    J -- Yes --> K["Skip and ship in next version"]
+    J -- No --> L["Fail and raise version"]
+```
+*Release decision after a push or manual dispatch on main; lookup failures also fail the job.*
 
-A release is installed with `flatpak install --user flywheel.flatpak` after adding the Flathub remote, because the app needs the GNOME 50 runtime. The bundle downloads without a GitHub login and outlives the CI artifact's retention period.
+`dev/test_release_plan.py` exercises the CLI's absent and empty tags, same-commit and case-insensitive skips, conflict failure, exempt conflict skip, creation despite exemption, and invalid exemption argument. The release bundle can be installed with `flatpak install --user flywheel.flatpak` after adding the Flathub remote for the GNOME 50 runtime. It remains on the GitHub Release after the CI artifact expires.
 
 ## Flatpak packaging
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The manifest at the repository root is **human-written by project policy** (see [Repository Conventions](/openwiki/operations/repository-conventions.md)): this page describes it so agents can reason about it, and any change to it is the maintainer's. What it contains:
+The root manifest is **human-written by project policy** (see [Repository Conventions](repository-conventions.md)); agents may research and explain it, but the maintainer writes changes.
 
-- Runtime `org.gnome.Platform` and SDK `org.gnome.Sdk`, both version 50, with the `rust-stable` SDK extension; the command is `flywheel`.
-<!-- openwiki: broken internal link [/openwiki/trainer/ftms-bluez-backend.md] link "/openwiki/trainer/ftms-bluez-backend.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `finish-args` that grant IPC, Wayland with an X11 fallback, GPU access (`--device=dri`) and talk access to the system bus name `org.bluez`. Nothing else is granted, in line with the BlueZ-only trainer link ([FTMS over BlueZ](/openwiki/trainer/ftms-bluez-backend.md)); the build itself requests no network.
-- One module of build system `simple`, with `CARGO_NET_OFFLINE` set. Its commands fetch crates offline, run `cargo build --offline --release --locked`, and install the binary, the desktop file, the metainfo and the scalable and symbolic icons under the app id.
-- Sources are the repository directory (skipping `target`, `.git`, `.flatpak-builder`, `build-dir` and `repo`) plus `cargo-sources.json`.
+- It targets `org.gnome.Platform` and `org.gnome.Sdk` version 50 with the `rust-stable` SDK extension; the command is `flywheel`.
+- `finish-args` grant IPC, Wayland with an X11 fallback, GPU access (`--device=dri`) and system bus talk access to `org.bluez`, in line with the [FTMS over BlueZ](../trainer/ftms-bluez-backend.md) link. The build requests no network.
+- A single `simple` module sets `CARGO_NET_OFFLINE`, fetches crates offline, runs `cargo build --offline --release --locked`, and installs the binary, desktop file, metainfo and scalable and symbolic icons. Sources are the repository directory (excluding build and git directories) plus `cargo-sources.json`.
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Flywheel is not on Flathub: the README states that the manifest is not a Flathub submission and the build is local and for the user to install. Flathub's rules on generative AI that would apply to a submission are summarised in [Repository Conventions](/openwiki/operations/repository-conventions.md).
+Flywheel is not on Flathub: the README describes the manifest as a local build, not a Flathub submission. Flathub's generative AI rules are summarised in [Repository Conventions](repository-conventions.md).
 
 ### `cargo-sources.json`
 
-The sandboxed build has no network, so `cargo-sources.json` lists every crate in `Cargo.lock` with its URL, SHA-256 and vendor destination, and `flatpak-builder` downloads them before the build starts. The file is generated and must be committed together with any `Cargo.lock` change. The generator is `flatpak-cargo-generator.py` from `flatpak-builder-tools`, pinned to one upstream commit with version ranges for `aiohttp`, `PyYAML` and `tomlkit`; the README section "Regenerating `cargo-sources.json`" and the `cargo-sources` CI job contain the same commands and the same pins, so a change to either must be made in both places. The offline build alone catches a crate that is missing from the list, but not one that stays after `Cargo.lock` drops it, which is why the CI job regenerates and compares: on an unchanged lock the output is byte-identical.
+The sandboxed build has no network, so `cargo-sources.json` lists crates in `Cargo.lock` with URLs, SHA-256 checksums and vendor destinations; `flatpak-builder` downloads them before the build. Regenerate and commit it with any `Cargo.lock` change. The `flatpak-cargo-generator.py` from `flatpak-builder-tools` is pinned to an upstream commit with package ranges for `aiohttp`, `PyYAML` and `tomlkit`. The README's regeneration commands and the CI job use the same pins; change both together. The offline build catches a missing crate, but not one left after the lockfile drops it, so CI regenerates and compares the byte-identical output.
 
 ### Metainfo, desktop file and icons
 
-`data/` holds the AppStream metainfo (a desktop application with a CC0 metadata licence, a GPL-3.0-or-later project licence, a summary, the Sports category, an OARS 1.1 content rating, a launchable desktop id, the project's homepage, bug tracker and source URLs, and the developer's public name), the desktop entry (`Exec=flywheel`, categories GNOME, GTK and Sports) and two icons (scalable and symbolic) that are also listed in `flywheel.gresource.xml` so the app can load them from its own resources. The metainfo's `<releases>` holds exactly one `<release>` element, which `version.py` rewrites in place on every bump rather than appending, and it refuses to run if it finds any other count.
+`data/` holds AppStream metainfo for a desktop application with a CC0 metadata licence, GPL-3.0-or-later project licence, Sports category, OARS 1.1 content rating, desktop launchable, project URLs and developer name. The desktop entry runs `flywheel` in the GNOME, GTK and Sports categories. The scalable and symbolic icons are also in `flywheel.gresource.xml` so the app can load them from its resources. The metainfo has exactly one `<release>`; `version.py` rewrites it on a bump and refuses another count.
 
 ## Dependency updates: Renovate
 
-`renovate.json` extends the recommended preset for the `cargo` and `github-actions` managers only, opens a dependency dashboard, enables OSV vulnerability alerts, waits 7 days after a release before proposing it, never automerges and prunes stale branches. Minor and patch crate updates are grouped into one pull request that arrives before 6 am UTC on Mondays, while major updates each get their own pull request. The Flathub CI image `ghcr.io/flathub-infra/flatpak-github-actions` is excluded, because its `gnome-50` tag has to move together with the runtime version in the manifest, which is done by hand.
+`renovate.json` extends the recommended preset with only the `cargo` and `github-actions` managers, a dependency dashboard, OSV vulnerability alerts, a seven-day minimum release age, no automerge and stale-branch pruning. Minor and patch crate updates are grouped into one PR created or updated before 6 am UTC each day; major updates have separate PRs. The Flathub CI image `ghcr.io/flathub-infra/flatpak-github-actions` is excluded because its `gnome-50` tag must move with the manifest runtime by hand.
 
-Renovate does not regenerate `cargo-sources.json` and does not bump the version. A pull request that changes `Cargo.lock` is fixed up by the maintainer in one push that regenerates the list and bumps the version (Renovate stops updating a branch once someone pushes to it, so the pull request then merges as pushed); a pull request that only changes a pinned action gets a push of its own that carries just the bump.
+Renovate does not regenerate `cargo-sources.json` or bump the version. For a PR changing `Cargo.lock`, the maintainer regenerates and pushes the list without a version bump; Renovate stops updating a branch once someone pushes to it, so the PR merges as pushed. A PR changing only a pinned action also needs no version bump.
+
+## Automated OpenWiki maintenance
+
+`.github/workflows/openwiki-update.yml` runs Mondays at 08:00 UTC and on manual dispatch, but its job runs only on `main`. It serializes runs without cancelling one in progress, checks out full history, installs OpenWiki 0.9.0 with Node 26, and runs `openwiki code --update --print`. Configure the `OPENAI_API_KEY` Actions secret, `OPENWIKI_MODEL_ID` variable, and repository permission for Actions to create and approve PRs. The workflow needs contents, pull-request and actions write permissions.
+
+After the update, even if OpenWiki fails, the workflow removes `openwiki/.run.json`, restores tracked changes and cleans untracked files outside `openwiki/`, and creates or updates the `openwiki/update` PR with only wiki paths. Its commit has a model-naming `Co-Authored-By` trailer. No changes means no PR. A failed or partial update can preserve completed pages in an open PR, but is not auto-merged and the job ends red; a maintainer may rebase-merge that progress as the next baseline.
+
+A PR created with `GITHUB_TOKEN` does not start CI automatically. On a successful update with a PR, the workflow validates the PR number and head SHA, dispatches CI on `openwiki/update`, takes the returned run ID, verifies the run tested the PR head and waits for success. Before rebase-merging it checks that `main` still equals the workflow's starting commit, then uses `--match-head-commit` to reject a changed PR head. CI failure, an unreachable service, a moved `main` or changed head leaves the PR unmerged and the job red. The manual CI run tests the branch without releasing it; the eventual exempt merge has no release when its existing version tag points elsewhere.

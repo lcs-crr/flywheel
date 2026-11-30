@@ -1,108 +1,129 @@
 ---
 type: domain
 title: Workout and Block Model
-description: How a Workout is a named, ordered list of Blocks of exactly six kinds, how targets are whole percent of FTP resolved to watts, the validation limits and the typed-text readers behind them, the edit API that keeps every workout valid, the JSON file shape, the library sort order, and the Profile derived from blocks for drawing.
+description: Workout blocks, custom steps and FTP-relative power targets, including validation, legacy conversion, JSON versions and chart profiles.
 tags: [workout, block, limits, validation, profile, target-percent, flywheel-core]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-11-30T18:57:33.148Z
 sources:
   - id: openwiki-source-67748ca4004ed7957fb9ec6e
     resource: repo://crates/flywheel-core/src/block.rs
   - id: openwiki-source-a469455b4906ebdd64be11c0
     resource: repo://crates/flywheel-core/src/duration.rs
+  - id: openwiki-source-29a58202efe8ffeb3eec398b
+    resource: repo://crates/flywheel-core/src/formats/mod.rs
   - id: openwiki-source-ecec217f0bcddfec5e508d03
     resource: repo://crates/flywheel-core/src/limits.rs
   - id: openwiki-source-1cc311f56c8ffab993c1b070
     resource: repo://crates/flywheel-core/src/profile.rs
+  - id: openwiki-source-d650ee1a9f9bee02af98146b
+    resource: repo://crates/flywheel-core/src/ride.rs
   - id: openwiki-source-a73b5d326c57ca7a9d7360c0
     resource: repo://crates/flywheel-core/src/workout.rs
-  - id: openwiki-source-8992f42ef8c64f0e7a5969e4
-    resource: repo://crates/flywheel-core/tests/block_shapes.rs
+  - id: openwiki-source-9deef22a95c94660f95966a6
+    resource: repo://crates/flywheel-core/tests/export_fidelity.rs
+  - id: openwiki-source-b6c85e8c18c457665d170ce0
+    resource: repo://crates/flywheel-core/tests/legacy_conversion.rs
+  - id: openwiki-source-73ec30728355e87e80d01946
+    resource: repo://crates/flywheel-core/tests/ride.rs
   - id: openwiki-source-c33c80c5664360d615d2339e
     resource: repo://crates/flywheel-core/tests/workout_edit_misses.rs
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+  - id: openwiki-source-c2688ad299a10d5ef511a644
+    resource: repo://crates/flywheel-core/tests/workout.rs
+  - id: openwiki-source-d3f3a719942d74b60964d4c4
+    resource: repo://crates/flywheel/src/composer.rs
+generated: { by: "openwiki/0.9.0", at: "2026-11-30T18:57:33.148Z" }
 ---
 
 # Workout and Block Model
 
-<!-- openwiki: broken internal link [/openwiki/app/composer-and-library.md] link "/openwiki/app/composer-and-library.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/persistence/settings-and-workout-store.md] link "/openwiki/persistence/settings-and-workout-store.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/persistence/workout-file-formats.md] link "/openwiki/persistence/workout-file-formats.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The workout model is the vocabulary the rest of the app shares, and it lives entirely in `flywheel-core` (`workout.rs`, `block.rs`, `limits.rs`, `duration.rs`, `profile.rs`) with no GTK dependency. The composer edits it ([Workout Library and Composer](/openwiki/app/composer-and-library.md)), the ride engine plans it ([Ride Engine](/openwiki/domain/ride-engine.md)), the stores save it ([Settings and Workout Persistence](/openwiki/persistence/settings-and-workout-store.md)) and the importers and exporters convert it ([Workout File Import and Export](/openwiki/persistence/workout-file-formats.md)). The built-in FTP tests are ordinary `Workout`s built from the same blocks; see [FTP and FTP Tests](/openwiki/domain/ftp-and-tests.md).
+The workout model lives in `flywheel-core`, without a GTK dependency. The [composer](../app/composer-and-library.md) edits it, the [ride engine](ride-engine.md) plans it, the [workout store](../persistence/settings-and-workout-store.md) saves it, and [importers and exporters](../persistence/workout-file-formats.md) convert it. The built-in [FTP tests](ftp-and-tests.md) use the same workout vocabulary.
 
-## A workout is a name and an ordered list of blocks
+## Workout, blocks and targets
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`Workout` is `{ id: Uuid, name, description, blocks: Vec<Block> }`. The id is also the stem of the workout's file name. A name is trimmed and must be 1 to 100 characters (`NAME_CHARS_MAX`), the description accepts any text, and the total length is the sum of the blocks' durations. A workout has no FTP of its own: FTP enters only when something is shown in watts or ridden (ADR 0001, see [Workspace Architecture](/openwiki/architecture/workspace-overview.md)).
+`Workout` is `{ id: Uuid, name, description, blocks: Vec<Block> }`. The id is also the stem of its file name. Constructors and the name setter trim the name and require 1 to 100 characters; the description accepts any text. Total planned length is the sum of block durations. A workout has no FTP of its own: FTP is supplied when values are shown or ridden; see [Workspace Architecture](../architecture/workspace-overview.md).
 
-### Six block kinds
+```mermaid
+erDiagram
+    Workout ||--o{ Block : contains
+    Block ||--o{ WorkoutStep : holds
+    WorkoutStep ||--|| StepTarget : has
+    StepTarget o|--o| PowerTarget : may_contain
+    Workout ||--|| Profile : projects_to
+    Profile ||--o{ Segment : contains
+```
 
-`Block` is a `Copy` enum tagged `kind` in JSON (snake_case), so a later release can add kinds that this one reads as unknown:
+*The workout contains ordered blocks; custom step targets and the derived chart profile are separate representations.*
 
-| Kind | Fields | Length |
+`Block` is a cloneable, `kind`-tagged JSON enum. It is no longer `Copy`: custom repeats own a vector of steps. The six legacy kinds remain readable alongside `Step` and `Repeat`:
+
+| Kind | Content | Planned length |
 | --- | --- | --- |
-| `Steady` | target percent, duration, optional purpose | its duration |
-| `Ramp` | start percent, end percent, duration, optional purpose (ends may rise, fall or be equal) | its duration |
-| `SteppedRamp` | start percent, end percent, steps, step duration | steps × step duration |
-| `Intervals` | repetitions, work percent and duration, rest percent and duration (rest may be 0) | repetitions × (work + rest), the last repetition's rest included |
-| `Pattern` | repetitions, two to eight parts of (target percent, duration) | repetitions × the sum of the parts |
-| `FreeRide` | duration only: no target, the rider chooses the effort | its duration |
+| `Step` | One `WorkoutStep` | Step duration |
+| `Repeat` | 2–8 ordered custom steps and repetitions | Repetitions × sum of step durations |
+| `Steady` | Percent, duration, optional purpose | Duration |
+| `Ramp` | Start and end percent, duration, optional purpose | Duration |
+| `SteppedRamp` | Start and end percent, step count and step duration | Steps × step duration |
+| `Intervals` | Repetitions, work and rest targets and durations | Repetitions × (work + rest), including the final rest |
+| `Pattern` | Repetitions and 2–8 percent-and-duration parts | Repetitions × sum of part durations |
+| `FreeRide` | Duration, no target | Duration |
 
-All targets are whole percent of FTP, never watts. `target_watts(ftp, percent)` is the one conversion, rounded half up to a whole watt, and is worked out only when a value is shown or ridden. `stepped_level(start, end, steps, index)` gives the level of one step: even stages from the start at step 0 to the end at the last step, rounded half up, the end for an index past the last, and just the start for fewer than two steps.
+Legacy `Purpose` (`WarmUp`, `Active`, `Recovery`, `CoolDown`) is an optional label only on steady and ramp blocks; it does not change how they are ridden. Absent purposes are omitted in JSON. Legacy pattern parts are stored inline in a fixed array and serialize as an array; unused slots have a common filler, and equality and debug output use the actual parts.
 
-`Purpose` (`WarmUp`, `Active`, `Recovery`, `CoolDown`) is only a label the rider reads ("Warm-up", "Cool-down"). It is carried by steady and ramp blocks alone, is optional (files written before purposes existed have none, and a none is not written), and changes nothing about how a block is ridden. A pattern is stored inline in a fixed array so `Block` can stay `Copy`; the unused slots always hold the same filler, so two patterns with the same parts compare equal and debug output shows only the real parts.
+### Custom steps
 
-## Limits live in the core
+A `WorkoutStep` has a name, notes, `StepTarget`, optional cadence target, planned duration and `open_ended` flag. Notes, cadence and the flag default to empty, none and false when absent from JSON. The planned duration remains in totals and profiles even when an open-ended step continues past its estimate until the rider advances it. For a stepped ramp, only its final stage is open-ended in the ride plan.
 
-`limits.rs` is the single home of the numbers and of the messages the composer shows next to a field:
+`StepTarget` is power, continuous ramp, stepped ramp or free ride. A power target is either a whole FTP percent, an inclusive `Range` of percent bounds, or a `Zone` snapshot containing a name and bounds. Choosing a configured zone in the composer copies these values into the workout rather than retaining a live reference to settings. The bounds must each be 1–300 and lower must not exceed upper; a zone name must not be blank. The ride plan retains range bounds, while the chart uses the midpoint rounded half up to a whole percent. `PowerTarget::midpoint_watts` instead uses the exact midpoint before rounding watts half up; rounding the midpoint percent first can give a different result. `target_watts` converts a single FTP percent to watts half up. `stepped_level` evenly interpolates stages from start to end, rounded half up; indices past the end clamp to the last stage and fewer than two steps return the start.
+
+## Limits and validation
+
+`limits.rs` owns the limits and the messages shown beside composer fields:
 
 | Limit | Value |
 | --- | --- |
-| Target percent | 1 to 300 |
-| Block and workout length | 1 s to 6 hours (21,600 s), for a block and for the whole workout |
+| Target percent, including range endpoints | 1 to 300 |
+| Legacy block length | 1 s to 6 hours (21,600 s) |
+| Custom step planned length | 5 s to 6 hours |
+| Workout length | At most 6 hours; an empty workout is valid |
 | Repetitions | 1 to 99 |
-| Stepped-ramp steps | 2 to 99 |
-| Pattern parts | 2 to 8 |
-| Name length | at most 100 characters |
+| Stepped-ramp stages | 2 to 99 |
+| Pattern parts or custom repeat steps | 2 to 8 |
+| Workout name | 1 to 100 characters after trimming |
 
-`LimitError` names which field broke which limit (`InvalidTarget`, `InvalidStartTarget`, `InvalidEndTarget`, `InvalidWorkTarget`, `InvalidRestTarget`, `InvalidRepetitions`, `InvalidSteps`, `TooFewParts`, `TooManyParts`, `InvalidWorkDuration`, `InvalidRestDuration`, `InvalidDuration`, `BlockTooLong`, `WorkoutTooLong`, `NameEmpty`, `NameTooLong`), and its message says what is allowed. A target refused for a ramp's start or a rest part is re-labelled so the message names the field. Work duration must be at least 0:01 but a rest duration may be 0:00.
+An intervals work duration must be at least 1 s; rest may be zero. A custom stepped ramp's planned duration must divide evenly by its number of stages, and a cadence target, if present, must be positive. `LimitError` identifies the failed constraint, including range ordering, blank zone names, unequal stages and invalid cadence; messages describe the allowed values. Start, end, work and rest target errors are relabelled for their fields.
 
-Blocks are validated in one place whether they are built in code or read from a file: the public constructors (`Block::steady`, `ramp`, `intervals`, `pattern`, `stepped_ramp`, `free_ride`, and the `labelled_*` variants) and the internal `Block::check` used by `Workout::validate` share the same checkers. Field ranges are checked first and the length of the whole block last. Block lengths are computed in `u64` with saturating multiplication, and `duration_secs()` saturates at `u32::MAX`, so a malicious or corrupt file cannot overflow.
+Constructors and `Block::check`, used by `Workout::validate`, share the same checks for values built in code and loaded from files. Composite blocks check their fields and parts before the whole block duration; `validate` checks the name, every block, then the total. Composite durations use `u64` calculations and saturating multiplication where needed; `duration_secs()` caps oversized results at `u32::MAX`. These APIs validate edits, but the model's fields are public, so direct field mutation must be followed by validation before relying on its invariants.
 
 ### Typed text in, typed text out
 
-The composer turns what the rider typed into values with readers that return a `LimitError` naming the field: `parse_target_percent` (digits only after trimming: no sign, no decimal point), `parse_repetitions`, `parse_steps`, `parse_block_duration`, `parse_work_duration` and `parse_rest_duration`. Durations go through `parse_mm_ss`: exactly one colon, digits only, minutes may pass 59, seconds 0 to 59, and zero is refused (with a distinct `Zero` error that the rest reader maps to 0). `format_mm_ss` writes two-digit minutes and seconds, and `format_total` writes `m:ss` below an hour and `h:mm:ss` from an hour on.
+The composer uses core readers returning field-specific `LimitError`s: `parse_target_percent`, `parse_repetitions`, `parse_steps`, `parse_block_duration`, `parse_work_duration` and `parse_rest_duration`. Numeric targets and counts require digits after trimming. Durations go through `parse_mm_ss`: exactly one colon, digits only, minutes may exceed 59, seconds are 0–59, and zero is refused with a distinct `Zero` error that the rest reader maps to 0. `format_mm_ss` writes two-digit minutes and seconds; `format_total` writes `m:ss` below an hour and `h:mm:ss` from an hour on.
 
-## Editing keeps the workout valid
+## Editing and legacy conversion
 
-All mutation goes through `Workout` methods that validate before writing, so a refused edit changes nothing and the composer never holds an invalid workout.
+`Workout` edit methods check the proposed changes before writing: a refused edit leaves the workout unchanged. `add_block` checks the block and total, while `duplicate_block` checks the total; move and delete ignore missing indices. Legacy intervals, stepped-ramp and pattern edits rebuild a block and recheck the total before replacement. `update_custom_step` clones the block, applies the change to a single step, checks the resulting block and total, then replaces it. Repeat operations similarly rebuild and validate; adding a step copies the last, and removal cannot leave fewer than two.
 
-- **Add, duplicate, move, delete**: `add_block` checks the block and the new total (over six hours is refused); `duplicate_block` inserts a copy after the original and checks the total; `move_block_up/down` and `delete_block` ignore a missing index.
-- **Field setters**: `set_steady_target`, `set_start`, `set_end`, `set_steps`, `set_step_duration`, `set_repetitions`, `set_work_target`, `set_work_duration`, `set_rest_target`, `set_rest_duration`, `set_part_target`, `set_part_duration`, `set_duration`. Intervals, stepped-ramp and pattern edits rebuild the block through its constructor (`replace_intervals`, `replace_stepped`, `replace_pattern`), so the new block is validated as a whole and the workout total re-checked before the slot is written.
-- **A block that is missing or of another kind is not an error**: the call changes nothing and returns `Ok`. The composer relies on this when a row is removed while its field still has focus. But a value outside its range is refused whatever the block at the index is.
-- **Kind switches that keep length**: `make_rising` turns a steady warm-up into a warm-up ramp ending 30 points higher (capped at 300%) and `make_steady` turns it back; `make_stepped` turns a purposeless ramp into four equal steps (losing up to 3 s when the length is not a multiple of four, never lengthening it), and `make_continuous` turns a stepped ramp into a ramp lasting as long as its steps.
-- **Pattern parts**: `add_part` copies the last part and is refused at 8 parts; `remove_part` is refused at 2 parts.
+For the legacy field setters and `set_repetitions`, an invalid scalar is rejected even at a missing or wrong-kind index; a valid edit there is an `Ok` no-op. Custom step update instead finds the step before applying and validating its closure, so a missing step or wrong block is a no-op. This behavior helps the composer when a row disappears while a field retains focus.
+
+Legacy kind switches have specific duration behavior. `make_rising` converts a steady warm-up to a warm-up ramp ending 30 points higher, capped at 300%; `make_steady` uses its starting target. `make_stepped` turns an unlabelled ramp into four stages of at least one second each: it drops up to three remainder seconds for durations of at least four seconds, but can lengthen a shorter ramp to four seconds, subject to the workout limit. `make_continuous` makes a ramp lasting the total stage duration. Legacy pattern `add_part` copies the last part and the part count remains 2–8.
+
+When a workout enters the composer, `convert_legacy_steps` attempts `Block::into_custom_steps` on each block. Steady, ramp, stepped ramp and free ride become single custom steps; intervals with work and rest and patterns become repeats. Purpose labels become step names. Already-custom blocks stay unchanged, as do legacy blocks that cannot pass custom validation—for example a part shorter than five seconds, or an intervals block with zero rest, since a repeat requires two steps. Conversion returns whether anything changed and is idempotent. The legacy conversion tests compare ZWO, MRC and ERG export results before and after: successful exports must match, while refusals must remain refusals. These formats can refuse features such as ranges, open-ended steps or unsupported repeats rather than silently flattening them.
 
 ## File shape and ordering
 
-<!-- openwiki: broken internal link [/openwiki/persistence/settings-and-workout-store.md] link "/openwiki/persistence/settings-and-workout-store.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`to_json` writes pretty-printed JSON with a final newline: `{ version, id, name, description, blocks }`, with version 1 (`FORMAT_VERSION`). `from_json` reads the version **first**, so a newer file is reported as newer (`NewerVersion { found, supported }`) even when its blocks have changed shape, a different older version is `UnsupportedVersion`, and a file that parses is then checked with `validate`, so a stored workout is held to the same limits as an edited one. `WorkoutError` also names `Unreadable`, `Malformed`, `Invalid` and `IdMismatch` (file name and inner id disagree), which the stores use to build the line that tells the rider about a skipped file; see [Settings and Workout Persistence](/openwiki/persistence/settings-and-workout-store.md).
+`to_json` writes pretty-printed JSON with a final newline: `{ version, id, name, description, blocks }`, currently version 2. `from_json` checks the version **first**: versions 1 and 2 are read, newer files yield `NewerVersion { found, supported }` even if their blocks changed shape, and versions below 1 yield `UnsupportedVersion`. It then parses the full structure and validates it against the model limits. Missing description defaults to empty. `WorkoutError` also distinguishes `Unreadable`, `Malformed`, `Invalid` and `IdMismatch` (file name and inner id disagree); the store uses these when reporting skipped files. See [Settings and Workout Persistence](../persistence/settings-and-workout-store.md).
 
-`sort_workouts` orders a list by lowercased name and then by id, so two workouts with the same name always keep the same order. The workspace calls it on every reload.
+`sort_workouts` sorts by lowercased name and then id, keeping equal names in a deterministic order; the workspace uses this order on reload.
 
 ## Profile: what the chart draws
 
-`profile(&Workout)` walks the blocks in time order and produces a `Profile` of `Segment`s with whole-second times, a total and a peak percent. A segment's `Shape` is either `Level { start_percent, end_percent }` (equal ends make a flat level) or `Free` (a free-ride band with no level). Steady and ramp blocks are one level; intervals expand to a work and a rest level per repetition (a 0 s rest is left out); a stepped ramp becomes one flat level per step via `stepped_level`; a pattern repeats its parts; a free-ride block is a free band. Everything is whole seconds and whole percents, and only the app turns these into pixels.
+`profile(&Workout)` walks blocks in time order and produces whole-second `Segment`s, a total and a peak percent. A `Shape` is either `Level { start_percent, end_percent }` or `Free`. Steady and continuous ramps produce one level; intervals expand work and nonzero rest per repetition; stepped ramps expand into flat stages; patterns and custom repeats expand in order. Custom power ranges and zones draw at their rounded midpoint, custom ramps follow their shapes and free rides draw as free bands. Only the app turns these values into pixels.
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`Profile::as_sent(history)` re-draws the profile as the trainer was actually sent its targets. Each `IntensityChange` applies from its position, floored to whole seconds, until the next change, and the last applies to the end. A segment that a change cuts is split at that second, each piece is scaled by the percent of its own stretch, a ramp keeps its slope (the level at the cut is the base ramp's value at that second), a cut free band stays free, scaled levels round half up, and the length is unchanged. An empty history leaves the profile as it is. The ride page uses this so that already-ridden parts keep what was sent ([Ride Screen](/openwiki/app/ride-screen.md)).
+`Profile::as_sent(history)` redraws the profile as the trainer was sent its targets. Each `IntensityChange` applies from its position, floored to whole seconds, until the next change, and the last applies to the end. A segment cut by a change is split at that second and each piece is scaled by its stretch's percent; a ramp keeps its slope, a free band stays free, scaled levels round half up, and the length is unchanged. Empty history leaves the profile unchanged. The [ride screen](../app/ride-screen.md) uses this to show already-ridden targets.
 
-The same file holds the axis and accessibility helpers that the chart shares with the tests: `axis_max_percent` (the peak rounded up to a multiple of 25, never below 100), `level_ticks` (every 25 up to 200 and every 50 above), `time_ticks` and `time_ticks_between` (the finest step from a fixed ladder, from 1 s to 6 h, that keeps at most eight marks), `format_axis_time`, and `summary`, one sentence per block (with watts when the FTP is known, and "Empty workout. Add a block to see its profile." when there are no blocks) that screen readers receive.
+Core also provides `axis_max_percent` (peak rounded up to a multiple of 25, at least 100), `level_ticks` (every 25 up to 200, then every 50), `time_ticks` and `time_ticks_between` (the finest step from a fixed ladder keeping at most eight marks), `format_axis_time`, and `summary`. The summary gives a sentence per block, includes watts when FTP is known and describes range bounds and zone names; for no blocks it says “Empty workout. Add a block to see its profile.” The chart exposes this text to screen readers.
 
-## Tests
+## Focused tests
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`crates/flywheel-core/tests/workout.rs` (about 2,100 lines) pins the edit API: refused edits leave the workout unchanged, totals past six hours, duplicate, move and delete for every kind, and the file round trip and version rules. `workout_edit_misses.rs` pins the "wrong index or kind changes nothing" rule, `block_shapes.rs` the small block rules, `duration.rs` the mm:ss reader and writers, and `profile.rs` the segments, `as_sent`, ticks and summary. All run without GTK; see [Test Strategy](/openwiki/testing/test-strategy.md).
+`crates/flywheel-core/tests/workout.rs` covers edit refusal and totals, JSON version and round-trip rules, range midpoint watts, step duration and cadence checks, and repeat duration. `legacy_conversion.rs` covers conversion, idempotence and export fidelity; `workout_edit_misses.rs` covers no-op edits; `block_shapes.rs` and `duration.rs` cover block and time helpers; `profile.rs` covers segments, intensity history, ticks and summaries. Ride tests cover open-ended execution, and export fidelity tests cover unsupported custom features. These core tests run without GTK; see [Test Strategy](../testing/test-strategy.md).

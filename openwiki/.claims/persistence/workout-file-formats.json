@@ -1,18 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f10af01f025f482ab7a2e1d53bf9be93c6c10a9e26c421164b05317fd60bb165",
+  "pageVersion": "sha256:fbe69049e71fdae66c922b68efcf65471d0bbc35cfe0020a5cdb731a9840609f",
   "claims": [
     {
       "id": "claim_873269ef6ce9496f8ce3ba5bb79523f3",
-      "statement": "flywheel-core exposes workout file conversion as two pure functions, import_workout and export_workout, over a Format of Zwo, Mrc or Erg: Zwo goes to the XML reader and writer, Mrc to the point-file code with percent power, and Erg to the point-file code with watts at the rider's FTP.",
+      "statement": "flywheel-core exposes pure import_workout and export_workout conversions over Zwo, Mrc and Erg: ZWO uses XML, MRC uses percent-power points, and ERG uses watt points with the rider's FTP.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L181-L193",
-          "version": "repo-lines-v1:sha256:4e1f68bce0090b247306c48b5ae51c20927e6de3596a8d831c8cd58b8da6fd00:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3YzAyZTQ4NjBlYWNlZTVlODMyNzI3YmM2NGM2NWI5NTI1NmNkZjUxMGU2N2U3MWU2M2UzOTc1YzEwNjU0NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyZTJiODRlM2YwYTU5NGMxOTQ5ZjJhMzc5YjBlYTZjYTYxZGQ4MjZlYzM3ODdjNzQyNzUzYjVlYTlmMDNhZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmMDczYzZlYzVmNTAzNzQ0Mzg1YzMxZTY3ZTI2MWUwZTg1NGE4NzZiY2JlZGE3Mjk0OWYyZGEwZjQzNzI0YjQifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L266-L277",
-          "version": "repo-lines-v1:sha256:d3672db23d56243e8028816fabc20261e96e44ef36153ec894aae8d881369ecf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyNDI5NzZjMDEyNDczMzgzMTQyMDVlYjAzZjE3ODU1ZGUxMTA2YThkMjQ5ODBhMzA2YWQxYTFkY2I5YjYyY2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         }
       ]
     },
@@ -21,15 +17,15 @@
       "statement": "A workout file larger than 2 MiB (MAX_FILE_BYTES) is refused with ImportError::TooLarge before its text is parsed.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L13-L14",
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L16-L17",
           "version": "repo-lines-v1:sha256:9b1553ff50aa309edac10df6be6ae1d90af2597ae8ff710101912d2d476b993a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU3MDIzMTQxODM2YTQ2NzE5NzExNTVmMTY1MmJkZWQxZDBjMTNjZTk3ZTdmYjEzNmM5ZTQ2OTIyYWFjYzFmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y5ZTk2NjlmYzJjZjQxYmQ2NDU3ZGE3MTg1YmMzZWJmMzRkY2YzMTEzNDAzODUxZTM0N2ZiZTkxNzIyNWFiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTYxYTY4ZGI0M2ExYTliZjk1MWE0YTgyNTViYzg1Y2JkODIyMzA1YWVmZTBjOGY2MjhmY2RkMWI3NjYwMjBjOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjRkYzkxNDI0NmY1NWIyZDE5Nzc5ZDFhNDU2MTA4MjYwNThhYjhkMDJmYmU2OTUzM2M1ZDc4M2RiMDdhOWVjOCJ9"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L210",
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L257-L265",
           "version": "repo-lines-v1:sha256:d4f3233474fa894317a9608bebc223673624e420b1e86479b3cc91638ca35ce2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgyYjI4NGQ0NWYwNjczYzYzODJkNGJlNDYxNzY5YjE0MGEyNDhlM2U4ZTcwNDc3YTlmNTc3MTFhZDVkMzc2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDg4NTkyMTBlYmNiMTJjZjY4YzYxNjIyMmZjNTYwYzFmNjhlMmZhMzFmNjMwNDkzZGY4MDk1ODg4N2Q1N2FmOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ2OGZkZjM0MjA4MDhlMzc1NTllZTkzZThjZDdjMjFiZGRkMTlhYmJiMmQ1MjFjNTg1ZTBkZWYxNmI4ZTI2NCJ9"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L228-L231",
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L307-L310",
           "version": "repo-lines-v1:sha256:d57dfcb59c90c9d4c5ebd01c14199acb101aabf415f00230eb5672dc4e414765:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ4YjFlNTc0ZWNhODhmMDc3YWVkOWNiNzM5MDg1NGNjNmUyY2IxODkwZmNlNDI5NDExZGQwMTdhZjI2MzkyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWI0NjBjNjUzNzNhMmM3YmY5ODMyZjlkZGU3MTliOGE3MzUyNjcxYzk4NmI4MjJlMDFkZjlkYmI1NWY1YTgxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTYwZmMxNjQ5NzFlY2MwN2U2MmU5OGI0N2Y4YTM2ZTQwZTEwMzEwMzA4NDQ2NDc2ZDI3YWM1ZTcxYzIzY2ViNyJ9"
         }
       ]
@@ -39,26 +35,26 @@
       "statement": "Format::from_extension compares extensions without case, and each Format has an extension and a rider-facing label such as 'Zwift workout (.zwo)'.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L228-L264",
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L287-L323",
           "version": "repo-lines-v1:sha256:422bbad9677799c40d53f4dadb9c0f3bcd74ef89cc797bdb0ab33d0736886055:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmZWE2OGM4M2IxOWQ5NGY0ZTgxNzBjODg5OGQzMGMxZDUwNzJhMmJhYmY4YTE4ZjNmMGFjZWVhNDE5OTkzNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwOGZjMzlmYjFmOWU4MWQ4OWNiNzcxYjM1MTA2OGVjZDkxN2ZmOTJmZWMxMzgzZGIwZTFiOTI5YzdhMzU3NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiMjQxYWJjYzY5YzhkNDk0OWYzNWEwYmI2YTZhM2VkYzhlNTNjNjgyMDQ3YjliNmI0MjliYjJjMmYxNmM4OGMifQ"
         }
       ]
     },
     {
       "id": "claim_beef20ee80e74f86a7e0feb44aefc0d6",
-      "statement": "An imported workout is held to the same limits as an edited one: out-of-range values are held at the nearest limit and counted as an ImportNote, elements or blocks that cannot be read are left out and counted, and a file left with no blocks is refused.",
+      "statement": "The format readers tally clamped and dropped data, but import_workout rejects the first behavioral-loss note as Unrepresentable; a file with no readable blocks may fail earlier with NoBlocks, while name and ERG conversion notes remain allowed.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L25-L58",
-          "version": "repo-lines-v1:sha256:9067031a1689ebe0cd2969b4675cda2ecc2ebc272879a33b13392229de913bb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MjA0Njc1YjRkNmYxNjBlNTExM2ViZmNhZDNjMWNhZWE3MGEwMDgxYjhlYmY0NGI4MjI2YTQxYzE1OTkzZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxYzFiM2M2NjNmZDg3OGZjMjZhZTk1MzZkYjA3MzI0N2YyOTlkZmYyODE4NTNlZGQ3ODhiZDI3NDRhMGQ4MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1OGVmMzgyODU5M2RjOWFhZmQ0ZWI5NGIyNjE3ZGEyNzA2YWYzOWVlMDY4YTVjNjgwY2E5NTNmN2JmMjgxYjIifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L303",
-          "version": "repo-lines-v1:sha256:b3130121c61a8e5303bdc4604ddc1033a5ab577d3680f6b63044e910cb39eb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ODJiMjg0ZDQ1ZjA2NzNjNjM4MmQ0YmU0NjE3NjliMTQwYTI0OGUzZThlNzA0NzdhOWY1NzcxMWFkNWQzNzYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkODg1OTIxMGViY2IxMmNmNjhjNjE2MjIyZmM1NjBjMWY2OGUyZmEzMWY2MzA0OTNkZjgwOTU4ODg3ZDU3YWY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NjZjY2M2ZjRmYjhiMDkwMWZjNWE1Zjk0YTFhODQ4MzU0YTI5YTU0YTgzZTVlOWYzYWUwN2YyZmVlYmEwZGUxIn0"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L227-L266",
-          "version": "repo-lines-v1:sha256:734f1f450bab79f9ccbd0a19e1928c28c386a1e587d99c5dfde52003fae4265b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhOWUyZjllMDk3M2ZiMzNkNjZjYWRhYTljNjdmNzIzNzFmNzMxYTBkYjc1MmU3ZmM4ZjVhYzFhMTU2MTc5NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMmMxODQ4MjMxOGFhZDkxYTM1Yzg0MGEyOWU2YzI3MTJjMTc3Nzg1MmQzOTgxZTgxNWI2Y2EzYTI2ZDY5MjIifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
         }
       ]
     },
@@ -67,32 +63,28 @@
       "statement": "The imported workout's name is the one the file gives, trimmed; a missing name adds a NameMissing note and uses the fallback file name, then 'Imported workout' if that is empty, and a name over 100 characters is cut with a NameCut note.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L195-L215",
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L234-L254",
           "version": "repo-lines-v1:sha256:4a8f8117d6bc92ee1cd1f1a9d43aa51b1f13279728381c26a2ec394dd9aa07a7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNGZkYTYwNjY0Yzk3YzYzYjRlNjUyODgwMDBmNWY2MzVjZmM5NDdjY2IwOTdmOTdiM2NmOGRiYzVhYmNhNzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk1NDFiNjg5MWY5YTdhN2UwZDkyNjYxMzNjNWMwN2M3YjhjY2RkMmI0NTczMDQ3ZWJiYjI5MTQ4MzYxMzM0NzgifQ"
         }
       ]
     },
     {
       "id": "claim_f5c3c89c461444f4adc31a87e4de637f",
-      "statement": "ImportNote is a closed set of kinds (name missing or cut, power, duration and repetitions clamped, cadence, text, elements, too-long, sections, lines, points and short segments dropped, watts converted, and FTP differs), and each Display text is the sentence shown to the rider, with the count in singular or plural form.",
+      "statement": "ImportNote records name adjustments, clamped values, dropped data and ERG conversion details as rider-facing sentences with counts where applicable; behavioral-loss notes cause refusal rather than a successful import.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L25-L58",
-          "version": "repo-lines-v1:sha256:9067031a1689ebe0cd2969b4675cda2ecc2ebc272879a33b13392229de913bb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MjA0Njc1YjRkNmYxNjBlNTExM2ViZmNhZDNjMWNhZWE3MGEwMDgxYjhlYmY0NGI4MjI2YTQxYzE1OTkzZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxYzFiM2M2NjNmZDg3OGZjMjZhZTk1MzZkYjA3MzI0N2YyOTlkZmYyODE4NTNlZGQ3ODhiZDI3NDRhMGQ4MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1OGVmMzgyODU5M2RjOWFhZmQ0ZWI5NGIyNjE3ZGEyNzA2YWYzOWVlMDY4YTVjNjgwY2E5NTNmN2JmMjgxYjIifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L60-L133",
-          "version": "repo-lines-v1:sha256:a767f427b2161231cbfab0fbeb6485a743db5e68f806132b6d3601cb8f4f1781:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZWY3ZjVlODBhMmE1NzMyZTA0OTgxYTFkNDU0M2E1OTFhNWM2OTU2ZDY3N2NiZmRmNWQ1YmM2ZTJlOWU4MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3MWJiNzBjYTIxYjY0N2E2MjNmMTQ4ODFlNmRkYjBjZTA4OTFkNmQ5ZTY4OGNlNGMyZDA3ZmZkMTAyZmY4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExMWIyNzNkMDk0OGM1NTlkNTViNDRhNzU5ZjMxZjczMGRlYmUwNzEzZmFmZjBkYzFjNzdhNmQxNzdmZGM1NTcifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         }
       ]
     },
     {
       "id": "claim_ec014fc69c234a35a4cc629af962f847",
-      "statement": "ImportError carries a rider-facing message for each reason a file is refused, including too large, not well-formed XML, not UTF-8 text, nested too deeply, a DOCTYPE, a root that is not workout_file, no readable blocks, fewer than two points, a decimal comma with its line number, and an ERG import without an FTP; a LimitError also passes through.",
+      "statement": "ImportError provides rider-facing refusal messages for unrepresentable workouts, size and text errors, invalid XML, DOCTYPE, nesting, wrong root, no blocks, too few points, decimal commas, missing ERG FTP and model limit errors.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L154-L179",
-          "version": "repo-lines-v1:sha256:3f45dfab48504be33630f16b2aba696726e6f037ae5d8fbc7a5efa17879ac7e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiZTE3ODY5ZTkxZTZlYmU0NThjYWQwOGZjNjVkNWQ2ZDQxODQ4M2I3OTUxZWM1NWUzZWVhOGQxYTlkNGM4MGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMTMyYjBkZWRiYmVjMGM1YjY5MjFjZjg4OGIwN2Q0ODFlMmVlMWE0YTdhMTE2OTA0NmQ1NDE2MzJlMDE3NWYifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         }
       ]
     },
@@ -101,50 +93,32 @@
       "statement": "unique_name compares names without case and gives a clashing name the first free number in brackets, such as ' (2)', cutting the base so the result stays within 100 characters.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L135-L152",
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L138-L155",
           "version": "repo-lines-v1:sha256:ed1b7d5523249d18a73fbd6b5a297b8b140b4cc147b2ff9aacf7ab9a1330bbbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4Y2U1ZGQ4NGNiNGFlNmE4NGY2MzUzZjc4ZTJkY2UxYzQ2NDdhNjgzYzAyNjdmNTQ1YjM3MTVjZTNlOWVkMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMDcwYjkzNGRkZDMyZDIyZGQ5Njg3NTlmYjM3NGI3Yzg0MWQ3NmFhOGU4MDNiYzNmZWNiNDc1NTE3Mjk2NDcifQ"
         }
       ]
     },
     {
       "id": "claim_b846420f94e545f4902898dcab6d5181",
-      "statement": "Exporting a workout with a free-ride block to MRC or ERG is refused with ExportError::FreeRideBlock, whose message tells the rider to use ZWO, and an ERG export without an FTP is refused with ExportError::FtpNeeded; the free-ride refusal is checked first.",
+      "statement": "MRC and ERG refuse free rides and ERG requires FTP; for an otherwise representable point workout the free-ride check precedes the missing-FTP check, though other export validations can fail first.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L217-L226",
-          "version": "repo-lines-v1:sha256:7b8d804862dc9dd99d78d34c84af5204ea4d39b6d65971ce72224af8dcd65d44:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0ZmI1Mzg4MjI1MjhlM2ZmY2JlMGEwOTQ2YWUwZGE5MWM1MTIzZDM3ZWE0MmE2ZjRkY2NjOWY2NmMxYWZhZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkOTYxNWUyNzZjOTIwNDA1YWFhYjhhZDgwZDJmYWZhYjI2MzE5NGQ5OWNmZTQ0MDI3MGY1YWJlNWY2MzUwMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZGU5MzI4ZTE4YzI2ZjM3NDQ5ZmE0OGQzZGMzMTFkMDNlYzM5NWFmYWJjYWJlZjRmNGUwMDlmMGIzYmNlNDMifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L33-L64",
-          "version": "repo-lines-v1:sha256:0c1a8750be330985e2034ef972169c19865b86e8cb8436f4ae7833abd61e20f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NzM4OWIyYWQ1ZmQyMGRjNzU0OGYxYWFkY2MzMjZiYTE1ODY1NGQ2ZjJlOWE2NGYzOTBmMzRmMjM1ZDMyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1YjgxMjJiYzJlYmYzZWQ2NjEwN2I3MWZmODNkMDkxZjE0NDc5MzdiMTIwNDhhY2I2M2YzNTM1YjI4Yzg0YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjMTFmNWFkNzhhMTA0YzdmMjdiM2EwN2RkOGJhZGY4ZTU5ZDI2Y2YzZTFhZWJiMjY3ODUyZjEzOGJhZDYxZDIifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
     {
       "id": "claim_a708324e4ef844b9a7e8b7a44842ce06",
-      "statement": "The ZWO writer emits a workout_file document with name, an optional description, a sportType of bike and a workout element holding one child per block: SteadyState for steady, Warmup for a rising or flat ramp and Cooldown for a falling one (PowerLow is the start power and PowerHigh the end power), IntervalsT for intervals, and FreeRide for a free ride.",
+      "statement": "The ZWO writer emits a workout_file with name, optional description, bike sportType and workout children for steady, ramp, intervals and free ride; ramp elements are selected by name or purpose rather than direction, and PowerLow and PowerHigh hold the start and end respectively.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L113-L121",
-          "version": "repo-lines-v1:sha256:29d9f6b0f786010715b1b7c8d14ebb502265e4768d6fbca12cbc0a45ed2be116:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU0MTFlODM3ZDhlNjQwZDk1NzUzMWVjYmRlNTE1YzQwMDA5OTA5YWFjZDBjYWY4NjI5OTE1ZDc4OWU4YjVhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmNlOGQxMzdmYTQ0YWM2NjQ4YjNhNGE2ZjU2ZjUwYmFiYTY3NzM0MTQ1ZDA0NzRhNGU1NTU2OTdmZDI2YmVjOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L15-L70",
-          "version": "repo-lines-v1:sha256:7f78ce90e37152867e8649eaef53c1ef58154d438851b0662e54410dff9b2bc4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYmI1M2Q2ODAzMzc3YmJhNTI3NmFkMmE4MjFlOTFiYjY4Zjk2MTQzMmVkMDUxMWVkMmNiMTVmZTQ2ZjFhOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxYjM4ZGI3ZTc0NmVmNTcyMWQ1OTY1MGFiMjU5ZGJhNzFmOWU3MjZmNWVkZTJjNDFmZGMxOWQyMzA4Y2IwMjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiODQyZTFjMTE5OGMzNzc4MjdhZWZjMjkxMTZkZWU2ZWRhMDgzNjY0MDAzOGQzMmRlNjMzY2MxMDI2ZmY0YzEifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L71-L93",
-          "version": "repo-lines-v1:sha256:676e1ec169597266831a8cab4b67f613ce70ab55bc3b57a855a608762ad041e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YjQ4Zjg4MzFhZTk0OTYxNzUyMjVlYWJjODQyM2VmNjY4MGQ2ZTA3ZWI3ZDkyYmRhODY4NWUzOTRmODE5ZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxNTdmNWQ1OWJjZWVhZGM3NTQ3OTE5NzBhYmE5MzI5NDkxNWJlMjllYzc0NTBlYjNlODM1OWExNTU1YjEzNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1NDJhMzAyY2ZkZDA0YWFhNTZiZTFhNTBiMmU0MjA3NzFmYWU1NmQwNjBhYzZmZmFkNmEzMTA1YWYyZTk4NTgifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_738610305fb5479a95502bc615efed97",
-      "statement": "Because Zwift has no element for them, the ZWO writer expands a stepped ramp into one SteadyState per step level and a pattern into one SteadyState per part for every repetition in ridden order.",
-      "evidence": [
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L94-L112",
-          "version": "repo-lines-v1:sha256:511434a3eafdef606bfeb7c77eebcb90fd42c822e1b6e3bf3b587afe1888bc1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlY2RlODEwNGI5NjE2NTJhODJhMGI5MzI3ZGY4N2Y0YWZkNGIzZjZiMzdmZjNiM2MxZmZmMWI1Mzg0NzhjNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxNTdmNWQ1OWJjZWVhZGM3NTQ3OTE5NzBhYmE5MzI5NDkxNWJlMjllYzc0NTBlYjNlODM1OWExNTU1YjEzNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxMzcwYWRhMzc3ZDRkYzIzMmViYTM3ODU1ZjVhYTFhZjZjNjEzNmJhOTc0YmMxOGMxOTM3NWNiZDY2Y2M0NzIifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
         }
       ]
     },
@@ -153,11 +127,11 @@
       "statement": "ZWO power is written as a fraction of FTP with at most two decimals (55 is 0.55, 50 is 0.5, 100 is 1, 105 is 1.05), and names and descriptions are written as escaped text elements.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L125-L136",
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L204-L215",
           "version": "repo-lines-v1:sha256:ea97b0bd8aa9d1f00496ee53cc3de4e219c890a2cee812b986cad8a41d29eeba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwN2NhODQxZWJjMjc1YjY3ODIyZDI3ZWIzZDAwYTczNzFiYjM0MzNmZTkxNjQzOGNlMGMxODNlYTVjMmQ2ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMWYyNmQ1YWMzYWQ2NzQ1NWYwZmFiMGQyNGZiOTgwYjgxYjhiYTE1YmIyYTkwZTI3MTNhMmNhZjI5NmFiZDgifQ"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L151-L156",
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L230-L235",
           "version": "repo-lines-v1:sha256:a2e8736cb78d0780881a8686d7aa5758bda6146b9f603eef0ea15a634307fda0:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM5MGVmMzM3NzFjODZjZjJjZWUzNTUwYmU1MmQ5NzBkOGY5OWFkZDcwODgyMmZjNmIxNWMzYWY3NzUxNTMzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTU5Mzc2NzkxZTY5NDc2ZjdhMDcxODk2ZGMyNWI5MTM3ZWY4NDIzZTNlOTYzNDBjY2ZhYzMzMjNkNDJjYTUxZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDQyN2EyODVmOTlkNDE5ODM4MzBmZjg2MGNiYzE2NWYzOTk1MGQzMWNjZTQ5MGYzZTM4NmRhMjZiNGM4NDRkOCJ9"
         }
       ]
@@ -171,7 +145,7 @@
           "version": "repo-lines-v1:sha256:d93ee6b5c8e52a978b63f2ca0031316c8d8084029099b02dd443509ca65454f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYwZmFkODRmN2Y4MjA1OGZmMWQ3Y2JhMjFhYTFlMDYwNmMyMjY0ZmNlY2U1YTE5NTE2MTNlNDcxYTgyNGYwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FjNmFhNjU1OGYyMzhkOWJmMjVmNWJhNzcyMzZlMzkyNTA0OTcwZWMyZTY4YmYyNWM1MjgwNDU3ZDIwNWQ0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzllOWVhZmVkOGFhNGQ1MDA3ZDY1OTM2ZTQzNmE1ZjJmMDU2M2E3ZDJkMDUwNDJiYWYyOTk0ODcxMjk4Yzg5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzFiNDQ2MTBiYjZjNWVjMjVmYmJmODU1YmM4ZWZlNzNkOTk4MmU4MGQ5ZmQ2Njc0ZjIwODY4NzMwM2IyM2RmYSJ9"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L434-L505",
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L640-L711",
           "version": "repo-lines-v1:sha256:f0588ea0de0ad3b78d66ef865e58b3d658961f5de81c17e30c316c898ea518a3:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNzFlNzc1ZmQwNWNiZDk2YjIwMDhjMzYwYjMxMzljMDc1Zjc0OTE5ODRlYjI0YWJjM2M0YWZiOWEyNzBjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NmY4Y2IwODNmYTgwMGE0ZGNkMjk2OTcyMmQ3YjkyNjg2YWRkOWViZTM2NTU0OTJmYTY3MmIxYTdjZWQyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhZGM5OWRmMWZkZDgyNTVmMWIyMjNjYzRlYmQwODE1MTI2YWFkZjM0ZDFmMDQwZTJkZDUwOTU4MWVhOTNkZDEifQ"
         }
       ]
@@ -181,8 +155,8 @@
       "statement": "The ZWO reader strips a byte-order mark, requires the root element to be workout_file, and takes the name and description from the root's name and description children.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L227-L266",
-          "version": "repo-lines-v1:sha256:734f1f450bab79f9ccbd0a19e1928c28c386a1e587d99c5dfde52003fae4265b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhOWUyZjllMDk3M2ZiMzNkNjZjYWRhYTljNjdmNzIzNzFmNzMxYTBkYjc1MmU3ZmM4ZjVhYzFhMTU2MTc5NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMmMxODQ4MjMxOGFhZDkxYTM1Yzg0MGEyOWU2YzI3MTJjMTc3Nzg1MmQzOTgxZTgxNWI2Y2EzYTI2ZDY5MjIifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
         }
       ]
     },
@@ -191,80 +165,68 @@
       "statement": "The ZWO reader maps SteadyState and SolidState to steady blocks, Warmup, Cooldown and Ramp to ramps from PowerLow to PowerHigh (a missing PowerHigh makes a flat ramp), IntervalsT to intervals with a missing Repeat meaning one repetition, and FreeRide to a free ride.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L268-L356",
-          "version": "repo-lines-v1:sha256:00b54381bc14e2059e0693320e64655fea71f56ac0294f14c9f5298e5d00f2ba:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlOWUzODAzMmMwZjhmMmJhNTQ3MGJhNWVlMTBiYjRkNjYzNDg5NGQ1NjAxZmYwMWQyOTA3OGU4ZTg3ZDllNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzNjRlMTFhMGFlOTEyYzUxNjViODVkN2NmNzIyNmE1ZTE3YWRhM2FjYjI2MTI3NjY4M2NmMGU4ZThlNmVmN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4NmI1ZjUwOWMwNzU5NTJjZTJkOWVlNjdkOGE2OWIyYmYwOGEzYmFkMWJiNjVjNDA4YTllYjZhOTc4ZDZhMTQifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
         }
       ]
     },
     {
       "id": "claim_0f4b758b7cfe4e21b94f9b6e1f39bb7a",
-      "statement": "The ZWO reader keeps a block and counts what it drops: textevent elements, including those nested in a block, are dropped as text events, other children of a block and elements of unknown kind are dropped as elements, and a Cadence attribute is dropped with a cadence count while the block is kept.",
+      "statement": "ZWO preserves a single positive whole Cadence on a steady, ramp or free-ride element by creating a custom step; unsupported cadence, text events and unknown children or elements cause a public import fidelity refusal instead of silently dropping them.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L180-L225",
-          "version": "repo-lines-v1:sha256:06841cd11246a838df9d2613736dc087d228fb70f314d69a237c0dbb3e7e2139:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMDE3OTQ1ODg2YTU3MjNlZmZkMTg5NWViNWFiZDVmOWJmNjNmYjlmN2RkMzFkYWI1ODkzODEzM2E4NWUzMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNGJmYTE3YjI5ZTJjOGQ5MmQwOGZmYjFiYWRiNzM1MjM0OGIyNjczZmExZGJlMTBhYmJlNTJjODI1YThjMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0ZWFmNGRkYjBlOTI0MzU4ZDI0NTI4ZTZkNDA3ZWI4MzM5NzAyYTg3MmEyMzQxNWQ5MWMxOTkyOGVjYmE3NmUifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L268-L298",
-          "version": "repo-lines-v1:sha256:c8b228465d5102d203da97f27b64065b08580153f7eeeb997bae7f7104e931b8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlOWUzODAzMmMwZjhmMmJhNTQ3MGJhNWVlMTBiYjRkNjYzNDg5NGQ1NjAxZmYwMWQyOTA3OGU4ZTg3ZDllNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzNjRlMTFhMGFlOTEyYzUxNjViODVkN2NmNzIyNmE1ZTE3YWRhM2FjYjI2MTI3NjY4M2NmMGU4ZThlNmVmN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2NGRmODU3MGM3YTVmZmFlMDk5NDkwNjM5NWM0NjU3ZDA3Zjk4ZDA4NzkzMjUzYzNkZGFmODA2YTZmOTgyZTMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_fd3c1faa5b494f5c9d0d19660434d8b9",
-      "statement": "The ZWO reader holds power to 1 to 300 percent and durations to the block limits (at least 1 second for work, 0 for a rest, at most six hours), counting each held value, and reads numbers digit by digit with round-half-up so that 0.755 becomes 76 and 1.005 becomes 101; an attribute that is missing, not a plain number or negative drops its element.",
-      "evidence": [
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
+        },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L358-L432",
-          "version": "repo-lines-v1:sha256:10f940a3753a32bfd6dc993d040b9b15ad0f3f7987a7821c380041c27969e526:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0OTIwNmRiZTQxMGIxMDdkNmFjNjEwMzRhMWEwN2E5N2JiMDU3NTg5MGRhZjFiYjUxNDI2OTU0YmM3Mzk2OTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmMmY0ODNlYTczMzYxYTJlNzMxNjIwMmM3YWZiNTA2ZGE2OTZjZDMwYzIzNTdmNTQ5YjA1NzVhMDdlMDJjYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmZWUzODFkNTlmMDVjYjZlYzc4NjAzYTg1YWEyZTQ5Y2M5MzE5YjE3MWY4MjAzNTk0OGQyYjU1ZTQ2NTAzYmYifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_aaa208c8b8c34f4b8d0f56fb5ef2ad53",
-      "statement": "ZWO intervals have their repetitions held to 1 to 99 and shortened to what fits in six hours, and a single repetition that alone is longer than six hours drops the element as too long.",
-      "evidence": [
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L319-L350",
-          "version": "repo-lines-v1:sha256:3c51c6f48f2b897068564de00ab30fd7211fa9d65cdcd62b6d07c24e92595b26:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNDY5YmZhOGFjMzI0MjRkODlhNDljZjNiNTliMjE1ZTllM2IyM2I0NmY1OWM0YmIzZDAyMzhiODBkMzFmMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5OWVhMGJmYWFmNWE5NmUzNWM3ZjkxMzhmZWIwNmU1NDVmYmIyYzUyMmU3ZjJjZDJlMGVhMTI4N2YwMmYzMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5ZjlkZTE5OWNlNzM1Y2ZmZTJiNzJmNmE2ZDY4ZmFhNzkwMjI3ODFmNGYxZGE3OWVhNzhjMTJiZDM2OTg2MGEifQ"
+          "resource": "repo://crates/flywheel-core/tests/import_fidelity.rs",
+          "version": "repo-file-v1:sha256:294f216c0cb6afed350873ea2864d35ecc7524d5e33a4facfb48a24d718a4c82"
         }
       ]
     },
     {
       "id": "claim_c5809a6263a049499e81dfe3aa6a30f3",
-      "statement": "Blocks that would take an imported ZWO workout past six hours are left out of it and counted with one TooLongDropped note for the rest.",
+      "statement": "When ZWO blocks would exceed the six-hour workout limit, the reader tallies that block and the rest as too long and the public import rejects the resulting loss.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs#L256-L265",
-          "version": "repo-lines-v1:sha256:e9f7a22764ba04956d27faf02cb3a94a496afb2bb65526ee51674e7a88b71533:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyNGRiNDlkMTRiOGVhNTA0MWM0Y2UxMzQ4YjBiMDRlODI2NjRhNzFkZWM1MDMxMWZmNTY1ZTkwYTIyY2M0OWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZjFlMTliMWVjMmY3MmQwNzMyMDBkYTkxNjc0ZjRlMDc1MjM0OWVhNGY3ODQzNTFiYjA2NmNkYTQ5YTMyMDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4ZDA4NTdmMjdiYWNmN2JmMDAzYzNiOTA2MDM5ZjgxNGM0Y2Y4NDM5NWQ3NzhlYmM0OGE5MGY2MjNjNDZlNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwOTQ4MDIyYWM0YjZlZGIwMGVhMzc4OWFmYjMzZDg5MzA2YzViODM3ZmI4YmM3ZDhlY2Y3YTEwM2IzZTlkODcifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
         }
       ]
     },
     {
       "id": "claim_17c56a057ca0480c8b134b6b20173085",
-      "statement": "MRC and ERG files are written as a course header (VERSION 2, UNITS ENGLISH, DESCRIPTION, FILE NAME and a column line, with an FTP line for ERG) followed by course data rows of minutes and power; MRC power is percent with two decimals and ERG power is whole watts at the rider's FTP, which the header names. The layout comes from community documentation and was not checked against the documentation itself.",
+      "statement": "MRC and ERG exports use a course header with name, filename and columns, plus FTP for ERG, followed by minute and power rows; MRC uses two-decimal percent and ERG retains fractional watts where needed. The source says its community-derived layout was not checked directly against the documentation.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L1-L5",
-          "version": "repo-lines-v1:sha256:e9baf7fb5a88edd3368c574c08ef8b76e909f09cc10fa74ebbd76b4cfec346d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWU2MTQ4NGJkZTg4MThiZWExNGFmZDk2NzAwZTQyNWYxY2FjNzI5YWE2ZDc0MjAyY2RiYTJkYjdkZTUyYzkwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA2M2RjMDA3NDhiM2NmODcxOWRjNmRkNDllY2JjZTMwNWEyNjY4N2I2ZWEwMjc1NzBlZjQzZGI3NjNjNGJiZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM1ZDI3YmFjNjZiMjhhNjYyZmMyNjg5YjQ0Y2Q3ODg0OGU5ZDg3NTJiMjZkMzE3NzM2MjcyZTI0YmU0Mzg5YiJ9"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L33-L64",
-          "version": "repo-lines-v1:sha256:0c1a8750be330985e2034ef972169c19865b86e8cb8436f4ae7833abd61e20f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NzM4OWIyYWQ1ZmQyMGRjNzU0OGYxYWFkY2MzMjZiYTE1ODY1NGQ2ZjJlOWE2NGYzOTBmMzRmMjM1ZDMyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1YjgxMjJiYzJlYmYzZWQ2NjEwN2I3MWZmODNkMDkxZjE0NDc5MzdiMTIwNDhhY2I2M2YzNTM1YjI4Yzg0YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjMTFmNWFkNzhhMTA0YzdmMjdiM2EwN2RkOGJhZGY4ZTU5ZDI2Y2YzZTFhZWJiMjY3ODUyZjEzOGJhZDYxZDIifQ"
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs",
+          "version": "repo-file-v1:sha256:103abb2d4af505685855445d58808a7fc19457ae1f670a4604d03a3919afbe39"
         }
       ]
     },
     {
       "id": "claim_267ce5b32812459097b1ce0d00e99090",
-      "statement": "The point-file writer expands a workout into stretches (intervals into work and rest with a 0 second rest left out, a stepped ramp into one flat stretch per step, a pattern into every part of every repetition) and writes a stretch's start only when it differs from the previous end, so a power change at one time keeps both points as a step.",
+      "statement": "The point writer converts accepted blocks into stretches and emits a shared endpoint once, while keeping two points at the same time when power changes; the public export gate refuses repeats, patterns and stepped ramps rather than relying on the low-level expansion code.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L170-L181",
-          "version": "repo-lines-v1:sha256:1f2beb668a701c517fd4a281ff4ebb0d992d4c0c2c512a23f5b95f8f5a2fc2fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNDUyY2Y5ZjU5NzQyNzlhNzE4MDZkZTM2NjFhMzg1MjkxZmNmNzNlZGQyYWI5MjVmN2ZkODZlNWRkY2Q0ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmYWI3MTBkZGY3ODU5ZTU3NTc2NGE5MTNhMDAyYzc0NTg1ZmZhNzAwMTUxMGNiODgxMWRhODNkMmNmNzRiMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlYjIxZjdmMjczOTIxNTUzOWVkYjAxNmFmMjQzODdhNmRiN2E4NmY4OWIwMjU0ZmZlNWRiYzNlNzQzMTU3ZTcifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L66-L150",
-          "version": "repo-lines-v1:sha256:42ff040f943019e5ecdc6a88ed8298698db42db40ae907683097694171fe0f99:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNjc0OGQ5MzFkZWRkMWViZDQwYjk2MTdhNjQ5YzYwNjgwMzdmZDc2MTIwYWE0ODhkMzA4YzBmODUxYTBlM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyZjBjZDNmOTk3MjJhZjlmZWU4N2UyZmQ2ZTFmNmM0Yjk1MmZlZmFmMjVjZTljOTMyNmI4MWQ4OTExODQ4OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkNTlhZDAzYmMzNjU3OWFkMjQzODIwY2JlMzBjMzI0MTEwYTMwOWY0YzUzNWM5MzViNGU2ZWZhYzZhMjkyNDkifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
@@ -273,84 +235,74 @@
       "statement": "Minutes are written with two decimals, rounded half up from whole seconds with integer arithmetic, and tabs and line breaks in the workout name are written as spaces in the header.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L183-L200",
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L238-L255",
           "version": "repo-lines-v1:sha256:9b5b21847eba69796dabd1387894299d8f0ef7602739851780def07283adf3f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNDhkMDI4ODEzZmI5MGZmYjJjMDk4YjQ4NTIxNjM5YmYwNjJmMjFjNDI4NjhkYzhhMGRlMmZmZTE4Y2E4MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiNmM4NjBlMDgwZmFkYThkZmQ2YzEyYmFkNzllNWU5MjNjZjhjMmM4OWY1MTFhODU1NWI0ODI3ZTA5MDllM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMjg1ZWVlZjAwM2ExM2QyMmExNmRkMWY2YzYyMGY2MDA0MWZlOWQ4MGY5MDcxNDI3NzY4MGMzYzJkMTE2ZTkifQ"
         }
       ]
     },
     {
       "id": "claim_06b98aebe0da49daa039e5c8aaa14e89",
-      "statement": "The MRC and ERG reader reads KEY = value header lines (DESCRIPTION, FILE NAME and FTP, first occurrence winning), lines of two numbers as points, skips blank and semicolon comment lines and the column line, skips unknown sections up to their END line with a count, and counts any other unreadable line as dropped.",
+      "statement": "The point parser reads case-insensitive header keys and numeric point rows, skips comments, blanks and valid column lines, records unknown sections and unreadable lines, and rejects a mismatched power column; public import rejects the recorded omissions.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L445-L511",
-          "version": "repo-lines-v1:sha256:742865bf17180500574f6df69416d06b7906b9fb785460a86e26394dd0cb6bc1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhNmI4MmJkZDM1M2JhM2MxYjkwN2E4MzhkYTE5NmNkNDQ4ZGUxYmNkYjc0OGYzOTU3MzM4ZWExOGU0MWQxZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTBlODQzZDgwODUzMWUzZDNkYzdmNjI4MmQxM2NjNzkwZWUzZGEyMjQxOThlOGM4MzJkY2Q2ZWFlOTM1MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMThmNzQ5MWViZjEwMTRiOWMxYTFmMTVlMzlkM2UxMjk0ZWYxZDU4MWE0ZWQ0NWM0NDJkZWJhYmVmOWM4OGUifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
     {
       "id": "claim_d998a8b1b59547eb88a67bc4a5b5e422",
-      "statement": "A decimal comma in an MRC or ERG number is refused with the line number, and numbers are read as fixed-point values with at most 18 digits so rounding and comparison are exact integer arithmetic.",
+      "statement": "A decimal comma in a point-file number is refused with its line number, and numbers use fixed-point integer arithmetic with at most 18 digits after leading whole zeroes.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L377-L424",
-          "version": "repo-lines-v1:sha256:871ff9328af7441a328f4d3be684fbe523b331292d6fd586bda887fa3b09d5fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1Zjg2ODAzMGIwZThkZDQwOTZiNTkxZjI0MGY4ODI4YTk1ZGVlOTQ5MWI3ZDkzYzBmYTdkNDYyOTBkNWNkMmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhZTIzMWIxNjRmM2Q1NGQyNjBhYTNiZDdmOTVlOGE3MDFiMDk4YTk3MDIzZWMyYjQzZmZhOWM1MWJhMGQ0NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmNmJiZTNjODJiYzBmMzA0MzljMDI1NWE4NzMyNmNkZTM4NjdlZmZjNGU2NTNlNzM1NzE3YTNmY2EzZGY5NWQifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L445-L511",
-          "version": "repo-lines-v1:sha256:742865bf17180500574f6df69416d06b7906b9fb785460a86e26394dd0cb6bc1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhNmI4MmJkZDM1M2JhM2MxYjkwN2E4MzhkYTE5NmNkNDQ4ZGUxYmNkYjc0OGYzOTU3MzM4ZWExOGU0MWQxZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTBlODQzZDgwODUzMWUzZDNkYzdmNjI4MmQxM2NjNzkwZWUzZGEyMjQxOThlOGM4MzJkY2Q2ZWFlOTM1MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMThmNzQ5MWViZjEwMTRiOWMxYTFmMTVlMzlkM2UxMjk0ZWYxZDU4MWE0ZWQ0NWM0NDJkZWJhYmVmOWM4OGUifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
     {
       "id": "claim_df46d82c538e490f921e91c29fc11654",
-      "statement": "The MRC and ERG reader names the workout from DESCRIPTION, else the FILE NAME stem, else the fallback, requires at least two points, drops a point that goes back in time with a count, and converts power to whole percent: MRC power is rounded, and ERG watts become percent of the rider's current FTP rounded half up, with 1 to 300 percent enforced and each held value counted.",
+      "statement": "The point reader uses DESCRIPTION, then the FILE NAME stem, then the fallback for the workout name; it requires two points, a zero start, exact whole-second timestamps and power expressible as whole percent at the current FTP, refusing clamped targets or backwards points through the public fidelity check.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L303",
-          "version": "repo-lines-v1:sha256:b3130121c61a8e5303bdc4604ddc1033a5ab577d3680f6b63044e910cb39eb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ODJiMjg0ZDQ1ZjA2NzNjNjM4MmQ0YmU0NjE3NjliMTQwYTI0OGUzZThlNzA0NzdhOWY1NzcxMWFkNWQzNzYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkODg1OTIxMGViY2IxMmNmNjhjNjE2MjIyZmM1NjBjMWY2OGUyZmEzMWY2MzA0OTNkZjgwOTU4ODg3ZDU3YWY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NjZjY2M2ZjRmYjhiMDkwMWZjNWE1Zjk0YTFhODQ4MzU0YTI5YTU0YTgzZTVlOWYzYWUwN2YyZmVlYmEwZGUxIn0"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
     {
       "id": "claim_b08dca8476b5437e8075812e8c1cf803",
-      "statement": "An ERG import is refused when no FTP is set, and otherwise always adds a note that watts were converted at the rider's FTP, plus a second note naming the file's FTP when its header FTP differs from the rider's.",
+      "statement": "ERG import requires the rider's FTP; a successful import reports conversion of watts at that FTP and additionally reports a differing valid header FTP.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/mod.rs#L60-L124",
-          "version": "repo-lines-v1:sha256:85b5ea0f4a1de1f5596d710164a2d01140bc40a31cf6b20c7086538c8fb2c5a3:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZWY3ZjVlODBhMmE1NzMyZTA0OTgxYTFkNDU0M2E1OTFhNWM2OTU2ZDY3N2NiZmRmNWQ1YmM2ZTJlOWU4MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3MWJiNzBjYTIxYjY0N2E2MjNmMTQ4ODFlNmRkYjBjZTA4OTFkNmQ5ZTY4OGNlNGMyZDA3ZmZkMTAyZmY4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNWZmNTk1MTA3OTAxN2Q4NTg3ZjQzZDMwM2YzM2VjNzBmZDdhYzdjNzAyMDZjY2U5OWZmZGI3MTk1OWY1NjYifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L239",
-          "version": "repo-lines-v1:sha256:0c709e35d275813fc46bdde240db26859d81248a4f079b24b5eba5082be28baa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4MmIyODRkNDVmMDY3M2M2MzgyZDRiZTQ2MTc2OWIxNDBhMjQ4ZTNlOGU3MDQ3N2E5ZjU3NzExYWQ1ZDM3NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkNmFkNTdkNzk0MTBlODZiYzA0YmU5OTAyY2M4MGFmMWRhZmFiZjMzYmViZjk3ZjQ1MGY0OWFjNjA1ZWFjMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4ODU5MjEwZWJjYjEyY2Y2OGM2MTYyMjJmYzU2MGMxZjY4ZTJmYTMxZjYzMDQ5M2RmODA5NTg4ODdkNTdhZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
     {
       "id": "claim_2bc1564baaf64332b738f1ae6d9b441e",
-      "statement": "Point spans become blocks: equal ends make a steady block and different ends a ramp, two points at one time make a step with no span, a span that rounds to no whole second is dropped and counted, a span over six hours is held at six hours, and a steady span at the same power as the one before it is merged unless the result would pass six hours.",
+      "statement": "Consecutive point spans become steady blocks for equal endpoint powers or ramps otherwise; same-time points have no span and adjacent equal-power steady spans merge, while a clamped overlong span or dropped segment leads to public fidelity refusal.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L303",
-          "version": "repo-lines-v1:sha256:b3130121c61a8e5303bdc4604ddc1033a5ab577d3680f6b63044e910cb39eb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ODJiMjg0ZDQ1ZjA2NzNjNjM4MmQ0YmU0NjE3NjliMTQwYTI0OGUzZThlNzA0NzdhOWY1NzcxMWFkNWQzNzYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkODg1OTIxMGViY2IxMmNmNjhjNjE2MjIyZmM1NjBjMWY2OGUyZmEzMWY2MzA0OTNkZjgwOTU4ODg3ZDU3YWY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NjZjY2M2ZjRmYjhiMDkwMWZjNWE1Zjk0YTFhODQ4MzU0YTI5YTU0YTgzZTVlOWYzYWUwN2YyZmVlYmEwZGUxIn0"
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L331-L375",
-          "version": "repo-lines-v1:sha256:ac6c6d9fcf3fcc6a6c5d83c6d9d9a2fdf2c2689a86d339c53376e49fb7438b54:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwNmE2OTkxMjE1N2QxM2E5MGNkZTQ2MDhlYjgyMjM3ZjllOTczOTE0NDFlOTgwZTgyOTI5MDJmMzhmNjJmZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYjBhODFjNTliMThmYThiYzRiM2M4MWMxNmQzNTE3ZTlkMTUyM2IzZDdhYmRjNDdmMGYwODdjNGRmOTUwNGIifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_43b57d0119874388b66e31a0efeb74cc",
-      "statement": "Because MRC and ERG hold only points, intervals, stepped ramps and ramps with equal ends are written as expanded steady stretches and come back on import as steady blocks, with adjacent equal-power steady spans merged.",
-      "evidence": [
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L202-L303",
-          "version": "repo-lines-v1:sha256:b3130121c61a8e5303bdc4604ddc1033a5ab577d3680f6b63044e910cb39eb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ODJiMjg0ZDQ1ZjA2NzNjNjM4MmQ0YmU0NjE3NjliMTQwYTI0OGUzZThlNzA0NzdhOWY1NzcxMWFkNWQzNzYzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJkODg1OTIxMGViY2IxMmNmNjhjNjE2MjIyZmM1NjBjMWY2OGUyZmEzMWY2MzA0OTNkZjgwOTU4ODg3ZDU3YWY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NjZjY2M2ZjRmYjhiMDkwMWZjNWE1Zjk0YTFhODQ4MzU0YTI5YTU0YTgzZTVlOWYzYWUwN2YyZmVlYmEwZGUxIn0"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/formats/points.rs#L66-L150",
-          "version": "repo-lines-v1:sha256:42ff040f943019e5ecdc6a88ed8298698db42db40ae907683097694171fe0f99:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNjc0OGQ5MzFkZWRkMWViZDQwYjk2MTdhNjQ5YzYwNjgwMzdmZDc2MTIwYWE0ODhkMzA4YzBmODUxYTBlM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyZjBjZDNmOTk3MjJhZjlmZWU4N2UyZmQ2ZTFmNmM0Yjk1MmZlZmFmMjVjZTljOTMyNmI4MWQ4OTExODQ4OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkNTlhZDAzYmMzNjU3OWFkMjQzODIwY2JlMzBjMzI0MTEwYTMwOWY0YzUzNWM5MzViNGU2ZWZhYzZhMjkyNDkifQ"
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
         }
       ]
     },
@@ -379,11 +331,11 @@
       "statement": "The library menu's Import item opens a multi-select file chooser with a 'Workout files' filter on the ZWO, MRC and ERG suffixes and an 'All files' filter, and the chosen paths are forwarded to the workspace.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/lib.rs#L384-L409",
+          "resource": "repo://crates/flywheel/src/lib.rs#L409-L434",
           "version": "repo-lines-v1:sha256:a54bb7bd95bde41b3358999749be5d1a7e63a139cf8b2926227a55a3f41274f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzZGYwNmI0YjhmYjVkOWM3OTlhMzg3MDY2MjY4NDA1NGRiYjRmNzQwMGIzMDUyYWFlYmE1ODdhMDFmMmQzMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZDExY2FmNDNlOTdlZjM2OWU2YmVlZDFhMjY4YmQwNTgzOGYyOWI5ZGQyNTRiZjY5YmE2NDg4NDE0NzIzNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxZWRmNGZhNjVmMmY3OTkwNWZmZWZiY2U3ZmIyOTVlNzQyOGJjZDBhNWE0Y2Y4NTE0NGZlNTc5ZTNkNzc0ZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljOTNhNGUyMDcyZmZjYTkwMjNhNzdmNjBlM2YxNjYyZTE0ZGJhOTI4ZTUyZDkwZjU5NGMzMTUxN2ZlMzJhMzEifQ"
         },
         {
-          "resource": "repo://crates/flywheel/src/lib.rs#L413-L416",
+          "resource": "repo://crates/flywheel/src/lib.rs#L438-L441",
           "version": "repo-lines-v1:sha256:f4091759c15e02012ebe487ca7aea63ba202f70ad47447086786f65b14ff85c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFlOTY2ZGE2MGVjZjUzOTJkYjg3MGQ0YzA5YjdhZjg4ZmY5M2VmYTRhOTk2ZDdkMjczNDlkZDAwNTA3NTEwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQwMjcyMGQ5NDc1Zjg5YWVlZThhN2UzNjBmYzNlN2FiMjUwM2U1YTkzYzQ1MzNmMjRiY2I5N2Y0Zjk5YzVhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWM5M2E0ZTIwNzJmZmNhOTAyM2E3N2Y2MGUzZjE2NjJlMTRkYmE5MjhlNTJkOTBmNTk0YzMxNTE3ZmUzMmEzMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmNhNWY4MzA3OTBkNTU2MTE3OTRjNWNmYTUwMmVlMjM1NjQwYzBhM2Y3NGI0YzJjMWJkYmE4MWE2NWE0MjFkMiJ9"
         }
       ]
@@ -393,28 +345,32 @@
       "statement": "Workspace import handles each file independently: it chooses the format from the extension (an unknown one gives 'Unknown file type.'), imports with the rider's current FTP, gives the workout a name no other workout has with names saved earlier in the same batch counting as taken, saves it through the workout store, then reloads the library and shows the summary dialog.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/workspace.rs#L265-L312",
+          "resource": "repo://crates/flywheel/src/workspace.rs#L271-L318",
           "version": "repo-lines-v1:sha256:2d1ca936ce016b410ecb4e93189bbf5db53593038c0792a1d50d6d96de5c715c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmZmFmM2NjMzNiZTY5MDlhM2NhMDNlZTcxMGUxNzZmMzVhYjFkNjAzMGRiNjBhMDZkNTA2YTUxMWY3ZWE0MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmNWM5MDkwOGVjNzAyNmE3NmU2MDE1NzIzMDNmZjIwNjkwYjQxY2RkNjcxOWI5ZmJmNDgwMTQ1YTc4YzRiZjAifQ"
         }
       ]
     },
     {
       "id": "claim_08d2ea47d90c4c2d8d6e352cdd71a874",
-      "statement": "Workspace export checks that the format can hold the workout before asking where to save, so a free-ride workout shows a dialog and a missing FTP for ERG shows a toast without a file chooser; the suggested file name is the workout name with '/' replaced by '-' and the format's extension.",
+      "statement": "Workspace export checks format representability before opening the save chooser, showing a dialog for behavior-loss errors and a toast for missing ERG FTP; the suggested name replaces '/' with '-' and adds the format extension.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/workspace.rs#L315-L352",
-          "version": "repo-lines-v1:sha256:145768a1f56e611155bdd548a8b029348972bacc740bd3364569da6de663e3fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNjZkODQzODZlMThmMmM0M2Q4NzZlMDAwYTczY2FmNjhhZTdiYmFmZjgxN2ZlMTI5Zjg5NTUzZjkyMzZmNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxZTc4YTJlMTFhMjBhYmM5OTQ2OTUzYTc1NmY2ODAzNGYxZDQwODIyNWNiMzRhZmQyYTcwYzg1NDI4OWQ1NTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwNmYxNzVkODlkMjdjNzcxZjBlMWUxNTNhM2I5YzEzMzE0YmE1MDkyMWVkOWEyOGVmZTU3ZDViYTQ2Y2MyZTUifQ"
+          "resource": "repo://crates/flywheel/src/workspace.rs",
+          "version": "repo-file-v1:sha256:f8026c0030f1856d8da5e4cb1fa77b1f187c48b760781c340c9aa9115b1b5ebc"
         }
       ]
     },
     {
       "id": "claim_112e3343c0d3417c98fac263aa96b271",
-      "statement": "After the rider chooses a path the workspace writes the exported text with fs::write and shows an 'Exported' toast, and a file that cannot be written is logged and shown as 'Could not write the file.'",
+      "statement": "After path selection the workspace rechecks conversion and writes with fs::write; successful writes show an Exported toast with any left-out counts, while write failures are logged and show 'Could not write the file.' without omission notices.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/workspace.rs#L354-L375",
-          "version": "repo-lines-v1:sha256:562e501815ee1eaac749f24b396f627b0c92549cf39d25f9fcc259e2f1665df8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzOGRmYmQ1OTZmYjIxMzI1YjQ5N2I1MmRlYzk0ZTgwMTIwYjdiNGI1YTJkZTQ4M2QxM2VhMjRiZDIzYWM5MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4ODZmZDY2NzMyOWMyYjUzZTJlZmIwNjBmZWFhZGRjNzAxM2FiMWMwMzJjMDMxOThmOWYzYTE4N2YyNjRiODkifQ"
+          "resource": "repo://crates/flywheel/src/workspace.rs",
+          "version": "repo-file-v1:sha256:f8026c0030f1856d8da5e4cb1fa77b1f187c48b760781c340c9aa9115b1b5ebc"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs",
+          "version": "repo-file-v1:sha256:88fd29314166b5522e8689e37ea1fb07c85cdf9cd9e9b19dc5f76ba33c32c052"
         }
       ]
     },
@@ -427,10 +383,106 @@
           "version": "repo-lines-v1:sha256:a36ca4e07e33e2adafc276308bedd9001d1faba5fac0fc24259c78dd69b16571:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhOTRlZTI4ZjM4ZmFiMjNjOTFmMGJlZjVhMmQ3MmUxYzBhZTI3MjhkMjBlZTQzYmQ2OTZjZGMxYjgwZjIxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkYmU3NGNlODc1YmIwNzQzY2U5ZjcwZTFhMjk0NWYxNjIxOWU4MzIyMTNhMzRmN2M1MTdkOWE5MmZmZWU3NDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzNDNjODQwZjYxYjEwMDQ1ZmRiM2VmMzcyMzc3NTUwYzliY2M1MTNhMmZlNTIwNWJkNjRhNDdhOWM1Mzg1MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5MjgxMTRlZDY4ZjI2M2RkMDQ4MjNiNWQ3Yzk5M2JhN2Q0NGMzODgwNjVmN2M1M2M3YWU0NWJiYjY2YTQ1NzYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_caee10f97d8c417a84bbe65000db092b",
+      "statement": "ExportedWorkout contains file text and counted step-name and step-note omissions; names recovered by the format are not counted, and legacy purposes are treated as names except where ZWO retains warm-up or cool-down ramps.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md",
+          "version": "repo-file-v1:sha256:92e6ef28d281e8d588c505f4a22a9ed26210487d47a49ec53f23d27bbc40241c"
+        }
+      ]
+    },
+    {
+      "id": "claim_464956c28e04478faf1e542fdce6b036",
+      "statement": "Export rejects open-ended steps, power ranges and zones, stepped ramps, patterns and zero cadence; MRC and ERG also reject descriptions, cadence, repeats, flat ramps, indistinguishable equal-power steady boundaries and timestamps not exactly representable in two-decimal minutes.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/points.rs",
+          "version": "repo-file-v1:sha256:54ba6c0d6e0fb04895d132725cef1d67a03868f3a18ce02a7786e4dc8c895c8a"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs",
+          "version": "repo-file-v1:sha256:103abb2d4af505685855445d58808a7fc19457ae1f670a4604d03a3919afbe39"
+        }
+      ]
+    },
+    {
+      "id": "claim_7dfca53ee6904f66abd53737077ab311",
+      "statement": "ZWO supports legacy intervals and custom repeats only when they have two fixed percent-power steps without cadence, and it preserves positive cadence on standalone supported steps.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs",
+          "version": "repo-file-v1:sha256:103abb2d4af505685855445d58808a7fc19457ae1f670a4604d03a3919afbe39"
+        }
+      ]
+    },
+    {
+      "id": "claim_74caa422cacb43e3ad8406b7ab12644d",
+      "statement": "ZWO import refuses multiple workout elements, non-cycling sport types, unrecognized block settings and values requiring loss of whole-percent power, whole-second duration or whole repeat counts; trailing decimal zeroes are accepted.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/import_fidelity.rs",
+          "version": "repo-file-v1:sha256:294f216c0cb6afed350873ea2864d35ecc7524d5e33a4facfb48a24d718a4c82"
+        }
+      ]
+    },
+    {
+      "id": "claim_01c75941dfbc49aa90cf272c60bc5e1f",
+      "statement": "Custom steps require at least five seconds on import, whereas shorter plain legacy blocks remain importable; a cadence-bearing ZWO step that is too short may cause NoBlocks when it is the only block.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/zwo.rs",
+          "version": "repo-file-v1:sha256:d96acec508ce82b77239ac89de17af8f0bc704b43cb163f5d4a66bf23bb96aba"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/import_fidelity.rs",
+          "version": "repo-file-v1:sha256:294f216c0cb6afed350873ea2864d35ecc7524d5e33a4facfb48a24d718a4c82"
+        }
+      ]
+    },
+    {
+      "id": "claim_c6e77105cf5d45fa8353b9d5233d60f0",
+      "statement": "The composer converts legacy blocks to custom steps when opening a workout, and export fidelity tests compare reopened workouts after legacy conversion rather than assuming the two representations are identical.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs",
+          "version": "repo-file-v1:sha256:103abb2d4af505685855445d58808a7fc19457ae1f670a4604d03a3919afbe39"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/composer.rs",
+          "version": "repo-file-v1:sha256:3f4c3275d1c10fee435126d6a48a2b9ebdbfda7e9a178e8c18822cb6c8231432"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-11-30T18:57:33.148Z"
   }
 }

@@ -1,11 +1,11 @@
 ---
 type: trainer
 title: FTMS Protocol and BlueZ Backend
-description: How Flywheel speaks to a real bike trainer — the pure FTMS encoders and decoders (feature word, control point requests and answers, indoor bike data), the BlueZ backend that scans for FTMS trainers, connects, subscribes and matches each control request to its answer, the checks that follow every connection, how link drops and Bluetooth errors are reported without leaking identity, and why this code is verified by hand.
+description: How Flywheel encodes FTMS and uses BlueZ to discover, connect to, and control Bluetooth trainers, including failure handling and hardware verification.
 tags: [trainer, ftms, bluez, bluer, bluetooth, control-point, indoor-bike-data, adr-0002, diagnostics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-11-30T18:57:33.148Z
 sources:
   - id: openwiki-source-44d77985ad29194abad2384a
     resource: repo://.coderabbit.yaml
@@ -15,26 +15,31 @@ sources:
     resource: repo://crates/flywheel-trainer/src/bluez.rs
   - id: openwiki-source-ac6a874962c6abce10daf489
     resource: repo://crates/flywheel-trainer/src/ftms.rs
+  - id: openwiki-source-3d8e7cfd504b42f29f448b49
+    resource: repo://crates/flywheel-trainer/src/lib.rs
+  - id: openwiki-source-4aaa1c8c46a0ce017d11f18a
+    resource: repo://crates/flywheel-trainer/tests/fake_backend.rs
+  - id: openwiki-source-233ea4fc10c4f95b1920f2df
+    resource: repo://crates/flywheel/src/lib.rs
+  - id: openwiki-source-db91a674a2eae93b0b85ac22
+    resource: repo://crates/flywheel/src/ride.rs
   - id: openwiki-source-9ed0c4ec074831dd0fd0372b
     resource: repo://dev/coverage.sh
   - id: openwiki-source-43a1a1baf69160c35416a4f1
     resource: repo://docs/adr/0002-trainer-control-through-ftms-only.md
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-11-30T18:57:33.148Z" }
 ---
 
 # FTMS Protocol and BlueZ Backend
 
 Flywheel controls a trainer through one standard only: the Bluetooth **Fitness Machine Service (FTMS)**, version 1.0. ADR 0002 records the decision. Flywheel requests control, sets a target power, sets simulation parameters for free-ride blocks, and reads power and cadence from the trainer's notifications. A brand's proprietary protocol was rejected because it is undocumented and tied to one brand, and a Cycling Power Service or ANT+ fallback was rejected because neither can set a target power, so neither can drive a ride. The consequence is that a trainer without FTMS, such as one still on old firmware, is not supported, and that at connect Flywheel reads the Fitness Machine Feature characteristic and tells the rider what the trainer lacks instead of failing mid-ride.
 
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The code is two layers in the `flywheel-trainer` crate, behind the `Trainer` and `TrainerBackend` traits described in [Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md):
+The code is two layers in the `flywheel-trainer` crate, behind the `Trainer` and `TrainerBackend` traits described in [Trainer Abstraction](trainer-abstraction.md):
 
 - `ftms.rs` is **pure**: functions between bytes and values, with no Bluetooth, so the byte layouts are pinned by unit tests against the specification.
 - `bluez.rs` is the **BlueZ client**: it scans, connects and exchanges those bytes through `bluer`, the Rust client for the BlueZ daemon (the `bluetoothd` feature, with libdbus built from source so no system `dbus-1.pc` is needed).
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Workspace Architecture](/openwiki/architecture/workspace-overview.md) shows where the crate sits, and [Test Strategy](/openwiki/testing/test-strategy.md) explains how the rest of the app is tested without it.
+[Workspace Architecture](../architecture/workspace-overview.md) shows where the crate sits, and [Test Strategy](../testing/test-strategy.md) explains how the rest of the app is tested without it. The normal application constructs a `BluezBackend`; alternative backends can be supplied through the app's run options. The ride's `CommandQueue` sends commands in order, logging refusals and continuing the ride rather than stopping the queue.
 
 ## The four identifiers
 
@@ -128,28 +133,44 @@ Opening a session (`BluezTrainer::open`) goes in this order:
 `send` is the control point handshake, used by `request_control`, `start`, `pause`, `stop`, `set_target_power` and `set_simulation_params`:
 
 1. It fails with `NotConnected` unless the link state is Connected.
-2. It takes a lock that holds **one request at a time**, so each answer can be matched to the request that caused it.
+2. It takes a lock that holds **one request at a time**, so the response can be matched by opcode to the current request.
 3. It encodes the request, remembers its opcode, and subscribes to the answer broadcast before writing, so the answer cannot arrive unseen.
 4. It writes the bytes to the Control Point, then waits up to 5 seconds for an answer carrying the same request opcode. Answers for other opcodes and missed (lagged) messages are skipped, and a closed channel is a failed connection.
 5. A timeout is `OperationFailed`. An answer is turned into success or the matching rejection with `ResultCode::into_result`.
 
-Two requests are gated on the advertised features, so an unsupported one fails with `FeatureNotSupported` before any byte is written: Set Target Power needs power target setting, and Set Simulation Parameters needs simulation parameters. Request Control, Start, Pause and Stop are not gated.
+```mermaid
+sequenceDiagram
+    participant Caller as Trainer caller
+    participant Backend as BluezTrainer
+    participant Device as FTMS trainer
+    Caller->>Backend: Send control request
+    Backend->>Backend: Check connection and lock requests
+    Backend->>Backend: Subscribe to answers
+    Backend->>Device: Write encoded request
+    Device-->>Backend: Control Point indication
+    Backend->>Backend: Decode and match request opcode
+    Backend-->>Caller: Result or timeout
+```
+*The control handshake serializes writes and subscribes before sending.*
+
+Matching is only by opcode, not by a unique transaction ID. If an answer arrives late after a timeout and a new request with the same opcode has subscribed, it can be taken as the new request's answer. Also, the connection check is before the lock: a request waiting for its turn is not rechecked after a drop or disconnect and may attempt a write on the old link.
+
+Two requests are gated on the advertised features, so an unsupported one fails with `FeatureNotSupported` before any byte is written: Set Target Power needs power target setting, and Set Simulation Parameters needs simulation parameters. Request Control, Start, Pause and Stop are not gated. Simulation support is not required at connection, but the app blocks workouts with free-ride blocks if it is absent. The default `set_simulation_grade` turns a grade into simulation parameters with zero wind, Crr 0.004 and Cw 0.51 kg/m.
 
 ### Link state and disconnecting
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The trainer publishes its `ConnectionState`: it starts Connected, and a link task turns it to **Dropped** when BlueZ reports the device's Connected property going false, but only if it was Connected. A disconnect the rider asked for publishes Disconnected first, so it is never mistaken for a drop. `disconnect` always returns success: BlueZ refuses to disconnect a device that is already gone, which leaves the same state, so the refusal is logged at Info rather than as a warning. Readings and answers are broadcast channels of 64 messages, and a subscriber sees only what arrives after it subscribes ([Ride Screen](/openwiki/app/ride-screen.md) shows how the ride consumes them, and how a drop is handled).
+The trainer publishes its `ConnectionState`: it starts Connected, and a link task turns it to **Dropped** when BlueZ reports the device's Connected property going false, but only if it was Connected. A disconnect the rider asked for publishes Disconnected first, so it is never mistaken for a drop. `disconnect` always returns success: BlueZ refuses to disconnect a device that is already gone, which leaves the same state, so the refusal is logged at Info rather than as a warning. Readings and answers are broadcast channels of 64 messages, and a subscriber sees only what arrives after it subscribes ([Ride Screen](../app/ride-screen.md) shows how the ride consumes them, and how a drop is handled).
+
+If subscribing to device events fails, the link watcher logs the failure and exits; if its event stream ends, it also exits without publishing a drop. Likewise, a notification stream ending stops its pump rather than changing connection state. Thus the published state alone does not prove that link monitoring or notifications are still running.
 
 ## Keeping Bluetooth identity out of the logs
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The repository is public and a trainer's ID is its Bluetooth address, so the BlueZ code never logs a `bluer` error's text. Each failure is logged as `<operation> failed: <label>` where both parts are fixed words. The label comes from an allow-list of the data-free `bluer` error kinds, each mapped to a lowercase phrase of letters and spaces with no digits, and every kind not on the list, including each kind that carries data such as an address or a name, is called "other". Tests check that each label is distinct and plain, that every data-free kind has its own, that the data-carrying kinds get the catch-all, and that an invalid-address error from the IANA documentation address range shares no octet with its label. `TrainerId` and `DiscoveredTrainer` print no address or name in `Debug` output either, and control point answers are logged by request and result names only ([Repository Conventions](/openwiki/operations/repository-conventions.md) states the public-repository rule behind this).
+The repository is public and a trainer's ID is its Bluetooth address, so the BlueZ code never logs a `bluer` error's text. Each failure is logged as `<operation> failed: <label>` where both parts are fixed words. The label comes from an allow-list of the data-free `bluer` error kinds, each mapped to a lowercase phrase of letters and spaces with no digits, and every kind not on the list, including each kind that carries data such as an address or a name, is called "other". Tests check that each label is distinct and plain, that every data-free kind has its own, that the data-carrying kinds get the catch-all, and that an invalid-address error from the IANA documentation address range shares no octet with its label. `TrainerId` and `DiscoveredTrainer` print no address or name in `Debug` output either, and control point answers are logged by request and result names only ([Repository Conventions](../operations/repository-conventions.md) states the public-repository rule behind this).
 
 ## Why this code is verified by hand
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The module's own note says the repository has no trainer to run it against: the code compiles and its pure parts are tested, and what a real adapter and trainer do is left to a human check. What the suite does cover is the byte layout in `ftms.rs`, the identifiers and label rules in `bluez.rs`, and everything above the `Trainer` trait through the fake backend, which shares `prepare` with this one ([Test Strategy](/openwiki/testing/test-strategy.md)). What only a real trainer can show is the part that talks to BlueZ: discovery filtering, connecting and service resolution, finding the characteristics, subscribing to notifications and indications, the answers a trainer really sends, and the link dropping.
+The module's own note says the repository has no trainer to run it against: the code compiles and its pure parts are tested, and what a real adapter and trainer do is left to a human check. What the suite does cover is the byte layout in `ftms.rs`, the identifiers and label rules in `bluez.rs`, and everything above the `Trainer` trait through the fake backend, which shares `prepare` with this one ([Test Strategy](../testing/test-strategy.md)). What only a real trainer can show is the part that talks to BlueZ: discovery filtering, connecting and service resolution, finding the characteristics, subscribing to notifications and indications, the answers a trainer really sends, and the link dropping.
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The same stance appears in three places: ADR 0003 has the BlueZ client checked by hand, `dev/coverage.sh` lists `bluez.rs` apart from the library coverage total, and the CodeRabbit review brief for this crate asks reviewers to say what to test by hand on a real trainer and to watch for unchecked lengths, flags and endianness in notifications, control point requests sent before control is granted or without waiting for the response, reconnects that leave stale state, and tasks not cancelled when the ride ends ([Repository Conventions](/openwiki/operations/repository-conventions.md)). The Flatpak build grants the app talk access to the system bus name of BlueZ ([CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md)).
+For focused automated checks, run `cargo test -p flywheel-trainer`. The [fake backend tests](../../crates/flywheel-trainer/tests/fake_backend.rs) exercise discovery, scan teardown, required-feature failures, control refusal and cleanup without proving the real Bluetooth handshake. On hardware, check a full scan and connect, ERG and simulation control, readings, an unexpected drop, and reconnect; also check that diagnostics do not expose device identity.
+
+The same stance appears in three places: ADR 0003 has the BlueZ client checked by hand, `dev/coverage.sh` lists `bluez.rs` apart from the library coverage total, and the CodeRabbit review brief for this crate asks reviewers to say what to test by hand on a real trainer and to watch for unchecked lengths, flags and endianness in notifications, control point requests sent before control is granted or without waiting for the response, reconnects that leave stale state, and tasks not cancelled when the ride ends ([Repository Conventions](../operations/repository-conventions.md)). The Flatpak build grants the app talk access to the system bus name of BlueZ ([CI, Versioning, Release and Flatpak Packaging](../operations/ci-and-release.md)).

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8b188013d8b739caaa1f7503d2057690b93f4befd8f1882c96d05b025d1251c1",
+  "pageVersion": "sha256:06df95b093ab63393e30b1889181ed5a9974a01dbb40db27249a69e8e59f7a08",
   "claims": [
     {
       "id": "claim_8a352260bbda4ce58c6feb9814c24484",
@@ -38,21 +38,41 @@
     },
     {
       "id": "claim_8cf41b87e5934415a11d4d0856eecd8b",
-      "statement": "Every pull request and every push straight to main gets exactly one version bump, made before committing with dev/version.py: minor for a new feature or a change to what a user keeps, patch for everything else including docs, tests and CI.",
+      "statement": "For changes requiring a version bump, contributors run dev/version.py before committing: minor for a new feature or change to what a rider keeps, patch for other changes including docs, tests and CI; each pull request or direct push to main gets one bump per change except the exempt automated pull requests.",
       "evidence": [
         {
+          "resource": "repo://.github/workflows/ci.yml#L45-L76",
+          "version": "repo-lines-v1:sha256:7753dc64c8b30fb81b46aada1b9d962b8883849de33bb44cda74affba305b6eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMmRlMzBjZTk1ODJjOWMxNmRmMWM2YTk5MWMzNmEzOWRhMWI5YTczZDRiZTk1YjBlZDJmMGJhMmI2MTQ4YWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmZjgzYTVkNzg5ZGFjNmE1Y2NiYWJhNzZjODE4ZWUzMTE3NTI2MWU1M2E0OTZmMmRiOWE0N2ZlMzYzNTk0MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4MTI2MDgwODk0ZjY5MDhhMzFmMWI0Njk4YzRmOTY5NDg4ZTIzMjI3NGNlNTljZDczMzlmZDc1NmRkNWFhNzAifQ"
+        },
+        {
           "resource": "repo://AGENTS.md#L18-L23",
-          "version": "repo-lines-v1:sha256:3c21408042a943101fa216c9a0156492245f000ca7dfa8cc376379546199973d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE1OWU5MTdhZmYxNjIxYmU2YWI3ZDk3ZjA4ZjMzMDA2NDEzZDE1MDNjYTZjZGYxNWViMGQzMDRhMzE3YjI4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ1OTk4NWFkMzkwZDRmMzMwYWMxYWJjMDY0Yzg2NDUxYjBlZTBjODk5MjlmZWUyMWQ2MWJlZDBkN2QyZGMxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
+          "version": "repo-lines-v1:sha256:5056a7219772e4d1d4c23428f51a07bda82a5196bef448629cada7881ffcfa51:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE1OWU5MTdhZmYxNjIxYmU2YWI3ZDk3ZjA4ZjMzMDA2NDEzZDE1MDNjYTZjZGYxNWViMGQzMDRhMzE3YjI4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU0MzhhNGNiZGIyODc1ZjI5NTNjMDBhYjY0NGJhMzBhNjU0NmU2Mzk4OWU4NjAwYzIxNTE2NzI0YmYxZWYwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ1OTk4NWFkMzkwZDRmMzMwYWMxYWJjMDY0Yzg2NDUxYjBlZTBjODk5MjlmZWUyMWQ2MWJlZDBkN2QyZGMxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
         }
       ]
     },
     {
       "id": "claim_c591b89d16f24a79b5851ad21f626e33",
-      "statement": "Renovate pull requests are bumped by the maintainer, in the same push that regenerates cargo-sources.json when Cargo.lock changes and in a push of its own when only a workflow file changes.",
+      "statement": "Renovate and OpenWiki update pull requests are exempt from version bumps: the required version job still checks consistency but skips the base comparison, and a merge with an existing tag on another commit is skipped by release and ships in the next version; a missing tag is created even for an exempt push. A Renovate Cargo.lock change still requires cargo-sources.json regeneration by hand, and OpenWiki's commit retains its Co-Authored-By trailer.",
       "evidence": [
         {
-          "resource": "repo://AGENTS.md#L23-L23",
-          "version": "repo-lines-v1:sha256:457b76256b7d42ad5dd65b19aa409b3dc03bc09b44103206b07fc84d6ada04a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBmYWY4N2EyMTIyYjMxMWRlNDEwZTA3ZDZlOGIxN2UxNWY1MmU1ODM1ZmViODc1NDgyZmMyYWJiNzI0ZWRkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
+          "resource": "repo://.github/workflows/ci.yml#L135-L157",
+          "version": "repo-lines-v1:sha256:a55b80cafaaababda8b272102881a9ed8928fc6097452eb4f89175eb65b985db:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWFkZWY2M2ZhOTgwNGQwYWI2Y2U1ZDFhODdjNjc5OWU0NDU2MjBjN2VjYzNhZjE5OTE2YzZiZWFmZWVmNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmNTU5NzljZTczMDIwMzNlNmIyZmQ3ZDg4ZjUzN2EzYjhlMDkxZWEzMDVjODExZmZhMTI3NGJmNTc2NGVhNWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MDAyZjhjY2Y4N2U4ZDMxMzhjN2NhYWRjNmI5Y2I2YmNjNDdmOTRjMWFmNTg1ZTM5ZTk0NzkzODJmNTBiZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzYjc3MmVjMTUxOTRmMjVjZTZhOTNmZjEzOTA5OWUyYjA1OTZhM2Y3ODgxOWQ3MDM5YWYwODgzZmJmM2Y3NWMifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/ci.yml#L45-L76",
+          "version": "repo-lines-v1:sha256:7753dc64c8b30fb81b46aada1b9d962b8883849de33bb44cda74affba305b6eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMmRlMzBjZTk1ODJjOWMxNmRmMWM2YTk5MWMzNmEzOWRhMWI5YTczZDRiZTk1YjBlZDJmMGJhMmI2MTQ4YWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmZjgzYTVkNzg5ZGFjNmE1Y2NiYWJhNzZjODE4ZWUzMTE3NTI2MWU1M2E0OTZmMmRiOWE0N2ZlMzYzNTk0MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4MTI2MDgwODk0ZjY5MDhhMzFmMWI0Njk4YzRmOTY5NDg4ZTIzMjI3NGNlNTljZDczMzlmZDc1NmRkNWFhNzAifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L65-L80",
+          "version": "repo-lines-v1:sha256:c03cb2393c37cd0f337ab52bdfdcf99ecf39ba3902cb51aecc6a1d3063627c5a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzI0MGVhOGNkYTIyODAyZDBmNmRhZGU2ZjYxMTU0YWMzMGY2N2VjZWRhZDI5ZWViMGQ1OTg1MGQ1OGFiMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkZWVlZWUzZTEyMGQ5ZDEwNGI3NmU1YzcxYTYyMjZlNDVjMDkzNWNiNWM2ZjI1MTIyZTUyNTdmYjFjMzgyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZGI4ZmY4YjA1NjU1ZjgxMGJmMjEzZjk5MzA3ZThkY2Q0MjY3NzQ2ZTE4Yjg5MjFmNTM1Mzc2OWVjNDE3MWMifQ"
+        },
+        {
+          "resource": "repo://AGENTS.md#L18-L23",
+          "version": "repo-lines-v1:sha256:5056a7219772e4d1d4c23428f51a07bda82a5196bef448629cada7881ffcfa51:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE1OWU5MTdhZmYxNjIxYmU2YWI3ZDk3ZjA4ZjMzMDA2NDEzZDE1MDNjYTZjZGYxNWViMGQzMDRhMzE3YjI4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU0MzhhNGNiZGIyODc1ZjI5NTNjMDBhYjY0NGJhMzBhNjU0NmU2Mzk4OWU4NjAwYzIxNTE2NzI0YmYxZWYwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ1OTk4NWFkMzkwZDRmMzMwYWMxYWJjMDY0Yzg2NDUxYjBlZTBjODk5MjlmZWUyMWQ2MWJlZDBkN2QyZGMxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
+        },
+        {
+          "resource": "repo://dev/release_plan.py#L1-L36",
+          "version": "repo-lines-v1:sha256:cf73a16fcfc90eca397e9c6aa2576f8bef25a1c5e7d624a5ddc101887b951598:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ODJjYmRiNGM4YjA3NTE4YmY0ODZjNTg5OTBmYzM5MTc4M2FhMjBhOTE2YmZiMjdhZDIxMWViMWQ1YzM2NDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzIyNzMyYmUzMmI5ZTAxNzY0MDI1MTQ0ODEyNGJiMTUwZWU4Y2NjNDFlMzk2ZDQ5YWE2YWI5N2FkOWQ4N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiOTBmNDgwODkxZjg0YjUxMmJhZTk0OGViMDFjZGQwMTkyMTI3NThmMzBmOTcyNTkyMjRlMWMwNGJkNjQ2NTcifQ"
         }
       ]
     },
@@ -92,25 +112,37 @@
     },
     {
       "id": "claim_7edf8eeb524d44c6a4da76adf97b00cb",
-      "statement": "GLOSSARY.md defines the project's vocabulary in three groups (Language, Workouts, Riding) and lists synonyms to avoid for each term, such as Rider instead of user or athlete, Workout instead of session or plan, and Power trace (the drawn line) versus Power log (the raw samples kept for FTP scoring).",
+      "statement": "GLOSSARY.md defines vocabulary in Language, Workouts and Riding and gives synonyms to avoid for many terms, including Rider rather than user or athlete and Workout rather than session or plan; Power trace is the drawn line while Power log is the raw FTP-test samples kept for scoring.",
       "evidence": [
         {
-          "resource": "repo://GLOSSARY.md#L1-L139",
-          "version": "repo-lines-v1:sha256:d32be1bc6fbdd68cc421af39df2a0f5173865f8c9302152984c6375347b08484:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYzRkNDIxYzFhOGRhNjkwZWRmYmNjYTRkOWViYTMxODFhYzE3YzNkNmMzMWY0MDEwZDM5Zjk4YzRlZWE1ZWY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNTg3ODk5OTExODNhNWUxNjhjZWZhODMzNGM3OWE4ZTZkY2FjM2ViM2UxYjIyY2RkZjQzMTQ0YzgxZTQwNjMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://GLOSSARY.md#L136-L143",
+          "version": "repo-lines-v1:sha256:448975ac26b0548cf62d52345dbabea9cb6e6d36e17730372c77860a9ea134e1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc5NWZkMmM0Y2Q5ZTdkODkyMWEwZWM5MjIzM2NlYzBhODgwOThlMWQ4OTkzMDRkOWQyNDJiMWQ1Yzc4MTUwZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGFiZWYxZjIyODM0ODUwMzdjZTNlMjY2YmEyN2E3YWIwNzVmNjJkNzc3NmEyMzRjMDQ0YjQ5MGI1OTVmZjVhYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ZlN2YyZTQ0YmQ1YTcxNWFjODY3NzBkOTA3YWIzZWMwZmE3ZTJlNzhmZTQ1ODgyMTllODI5Mzc0YjRlYmVjOSJ9"
+        },
+        {
+          "resource": "repo://GLOSSARY.md#L5-L35",
+          "version": "repo-lines-v1:sha256:aa10bcf3a44a262ab2854b2b66d8e84f7dfaa912e7329d20b77727905b71db03:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkMzg5NWJjMDg2NWU5Y2M5NjEwMjBiNTdmZTllZTY2N2NiYTRmNTJhMGVkMjM2YjlkMDYzZjViMjFiMGQ0MWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1ZGFhNThlYTEwZTI3NzQyYzM5OWExODJlNTc0NmU2YWFkYzdlOTRlMTBmY2UzYzhjM2RhZmUwOWRlMzU4Y2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjMWNjNTc5YmEwMjUwNjNhYzdmZTYyN2Y4MzNjZDMyYmRlNmE2YWRlMjI3M2VkMmUyNTkzYjY4NmVmMzdmM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiNDY1ZjllZWQ4OWZlMmYzZTgyMTRkODY4Yzg0MzI4YWY4ZTBlODYwM2Y1NTE0YjFkNWI4NTc1NzYyOWFjNjEifQ"
         }
       ]
     },
     {
       "id": "claim_c77f5862f518461faff10cae360c810c",
-      "statement": "docs/adr holds three decision records, the first being that power targets are stored as a whole percent of FTP and never as absolute watts, with ERG imports converted at the FTP current at import time and free-ride blocks the one kind outside the rule.",
+      "statement": "The first of four domain decision records requires workout power targets to be stored as whole percent of FTP and resolved to watts when needed, so workouts rescale; ERG imports convert at current FTP and report losing the original watts, ERG exports use current FTP, and free-ride blocks have no target.",
       "evidence": [
-        {
-          "resource": "repo://AGENTS.md#L39-L41",
-          "version": "repo-lines-v1:sha256:3c70a5e83582907427ebef57171d581aab6eab50bd4ddd9c7e7bbeb2e3d78022:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIzNWRjZGQ1N2RiMzA5OWQ1MmQ0MTg5NDlmOTFjNGNhMTJlN2MyNmRmN2E4OTQ2NmJiZGM1NWRhMDIxNzU4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzcwZjgyYjI1MDc3MzkwNjViNjg2YzhkMDZjOGIwYjU1MTMxMDNjMTJhYWE2MmE0MDM3MDRhM2RhZjdiYWY2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTgzZGZkNWQ5YjJmMWFmNmI4MGEzOGNjMjMyMThhNjcyNWMwN2NjYzFhNzQyZjUzMDVlM2VjNTdkYTE1OWJmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIxYmM1YmM0YTIzN2Y1NzhlNmFmNGE0MTVkMDY0N2Y5OTEwYjAzYjM2NGUxZTI3YzFmMWRiYWE3NDNkMDNiYSJ9"
-        },
         {
           "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L1-L15",
           "version": "repo-lines-v1:sha256:a04a786cd46cf7a9f4a6c3287f833f3355d47c771e5c998ccad15196e9b20456:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YzU4N2RhYTMxYTk4NzNjYjQ3YjcxZmMzM2M3YmQ0NWYzMzViZDYzNmNjMTdlMDA0MDFjMjdmYjgzNGEyYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0002-trainer-control-through-ftms-only.md",
+          "version": "repo-file-v1:sha256:d619654da9cae29dacaeac9e9226b186b93336f2720c9a82fee4f118e32d055a"
+        },
+        {
+          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md",
+          "version": "repo-file-v1:sha256:5e08cf6e24b0d8986b51b18d14ea8e5cb685c904a01d60fa9bf3abc25c3e8c2d"
+        },
+        {
+          "resource": "repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md",
+          "version": "repo-file-v1:sha256:92e6ef28d281e8d588c505f4a22a9ed26210487d47a49ec53f23d27bbc40241c"
         }
       ]
     },
@@ -217,10 +249,114 @@
           "version": "repo-lines-v1:sha256:f3bc0be3b7c51c92baf23374b451b96dccebdd3fd8e0034e22d707312eb4809c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3M2NiNjgxODI5YWU1NmU0MDQ3MDRmMjIzNzdiZGU5NTFkMWQxZTY3ZTZjYzJmMjRkODNlZTIzYWE2NjA3OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2NmZjNTYzODI5NzAwOTJkZjkyMzdhNjJlZmVkOTRkYTg3ODZlMzliYjc2OTkwMWI1OWJiN2I3NjJiYTg2YWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzN2IzMWYwNmNmZDEzNDc4MmJkZmUxYjc2NmI4OTllNDQyYjFhMzdkYmI2MTJiODk0YjAyYzljYzkyYWE0ZjEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_9303fb6b1d394d6ea04382ad2f15ee1f",
+      "statement": "The FTMS-only decision uses standard Bluetooth trainer control behind the Trainer trait, reports unsupported features at connect and does not support trainers without FTMS; the trait allows a fake trainer in tests.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0002-trainer-control-through-ftms-only.md#L1-L14",
+          "version": "repo-lines-v1:sha256:d619654da9cae29dacaeac9e9226b186b93336f2720c9a82fee4f118e32d055a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwNGFjNDczMGE4MzlkNDdmMzcwZmUwMTAwOGUzNTQ1ZDk5YzVmZjVmOWJiMzg1Y2U5ZjcxNmI2MTdkYWYwY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OThhNjhmZGJiYTcwNTE5OTBlZmUwOWM1MjQ2M2NlMTAxMTczMThjMDBmZWY4MzJjNzQxNjdlZmI0NmJjZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca20662a0b5b443295ad4f6dad0361e5",
+      "statement": "The interface-testing decision drives real relm4 components and widgets under Broadway with a fake trainer, tests widget-free logic in core and leaves real Bluetooth behavior to manual checks on a trainer.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md#L1-L10",
+          "version": "repo-lines-v1:sha256:5e08cf6e24b0d8986b51b18d14ea8e5cb685c904a01d60fa9bf3abc25c3e8c2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OGZiMTViYWZhMTJiMmVkNTg5YjkwNzU4YWFmYTgyMjVmN2FlODRhMTMyNDg5N2FlOGRiYTE5YWVjZTliNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1NWEyZDVhM2I2YWNhMDk5MzEzOTZlMDZkZGRiMzBiZTdiOWMwMzVlNzQ4NjIxMTIwNjZjNmY4ODE5NmE5YjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_afea12fb88f948058860ebe28faedd1d",
+      "statement": "The export decision permits files that lose only step names or notes, counts and reports losses except names restored on reopening, and refuses unsupported settings or content such as power ranges, open-ended steps, stepped ramps and MRC or ERG workout descriptions.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs#L25-L38",
+          "version": "repo-lines-v1:sha256:13dd3ec78d2ede357978daa45226ae26ac7845ddb4da4d4eb50b4cea8562a76e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4ZDRlOWRiYjU0MTA1MDE2Y2JlZDhjNmEwYmM2NmRiYmYwZWRkZDBlODBjMzIzYmQzY2NlY2NiZWU1MDY3OTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs#L52-L63",
+          "version": "repo-lines-v1:sha256:f2c9817d4aaa0fedfaa0ac0b0bb5de7e91cd31e4ec3109cb883b1ae1c983789c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyNGMxNzJlYmE4ZTRkNjM3OGNhNTQxZjdlMDFhYTE2YTYzMGM2OGI2ODMyYzE1NjRjOWQyNWZmNDM4MWIyMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNjFiMDQ3YzViZDdjZTZkYTgxOGRhMDczZTMyODdlNzQwN2JmZDY3MGRlOGE5OGQ4YjQzMTI3Mzg4MzE2ZWQifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md#L1-L18",
+          "version": "repo-lines-v1:sha256:92e6ef28d281e8d588c505f4a22a9ed26210487d47a49ec53f23d27bbc40241c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2M2Y1ZGNhZTIwODAyOTk1MDJjNTJjNjA3NjAwMjdkNWY1MzQ1ZjIyYmI0Yjg3YTZlMDYyNzg1OTM1NzQyM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1NWYzYTc3YWVlNmVlNWQyMzIyZTQyMzQ1NzNlNDZmYzU4OGI5ODQ1ZjU2ZWVhMGM5YTZkZDJmMDllOGM4ZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7526797a25fc43228579769082079d57",
+      "statement": "export_workout returns export text and loss notes; the workspace shows loss notes after a successful write and reports a write failure without claiming an export or loss notice.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L371-L396",
+          "version": "repo-lines-v1:sha256:a60cea57fd2b74db00b3bb109e2832c1a0df024226fbd06241f7a7bf511ddb7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MGE1ZThiZjY1OWJkYzRlYmNjZTNmMzUzZDdmOWQ0Nzg5ODJlNTFjNjdlOTYyOTk2YWM5NTA5YmJlMDIyZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs#L502-L620",
+          "version": "repo-lines-v1:sha256:7f87970cfa88b879d1b89de4db276974d0d2fb847391338e069e427cdc13b3d3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiOTFmN2U1MjNhN2MyYTRjYzBmZGEyZTYxZGFjN2EyMjRiYTQzZGFmN2YyZDdhNTAzMzA0ZTU0YjAxYTQ0ODdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NTAzMmU5NjRkMDkzMjM1MWU1ZDE4NTI2OTI4MWIxNzFhM2EwOWIwOGIyODZlNjYxZWE0NzAzMjNjODJlYjRkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZjlhZDQ2M2JlNzFjNWY0MjA5NDZhZmJmMDdkMGZlOWY1ZjExZGE4MmYxZTk0OTAzY2MzMzk1ZDhjMWEwYjM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiYmVjODE0MjU0ZTNjMWU4ZjhmN2M0MjU5YThlZTQxNmZhNzNmMmJkNWZmNWVkZDBjNzI0ZDExN2RhZjU1Mjc1In0"
+        },
+        {
+          "resource": "repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md#L14-L18",
+          "version": "repo-lines-v1:sha256:1a0e613d985119e28876fc5dd0754ae81351d39df8956d71c376045a4a190716:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU1ZjNhNzdhZWU2ZWU1ZDIzMjJlNDIzNDU3M2U0NmZjNTg4Yjk4NDVmNTZlZWEwYzlhNmRkMmYwOWU4YzhkNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA4OTkwNzM2Y2IwZTc2OWI5ZmU3ZTdhN2I5MzEwNDk4NjM2MTNjNGI0YjBmMjcyYWJiNjE0ZjA2Y2E2ZmI4YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_eb4fc60cf3fe443696c453288f2fb784",
+      "statement": "AGENTS.md instructs agents not to preload or search OpenWiki at task start, but to retrieve targeted context when requested or needed to resolve material architectural, dependency or source-inspection uncertainty; it specifies search and read tools, workspace disambiguation and a quickstart fallback when tools are unavailable.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L43-L54",
+          "version": "repo-lines-v1:sha256:90bb434cefb93e4296d5693db83df22d377579e27a8d2c42dc35158e042bf55a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMTgwZjljMTI2OTAzYmNjMzMxYWE5NTQ1NmU0OTQ0NGE3ZDRkMDExZThhMmE4M2Y1ZGM4NzAyMzkxODEyZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYjMwNWRjYjE0ZGNiNDE1M2UxYTNmMjU5NDY1Y2VhZGFkYzliMDQ0YTc5M2RhNDI3ZDJjNDNkM2EwOWQ0OTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjYzI1MjVmNWFjYzM4NDczMDk4ZjY4YWVhYzczOTIyMDUwOTUwZmQxNzA0NTk2YzA5NjVlZGRlYzVjMGQ5ZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMWJlZDJjMWUxNzY1ZDc4M2UxMmNhMjIwZDNiZGQ1OWNkODdlOTVjYWY4OWQ4OWQ5YzIzOTVmMDVhYzBhNWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_68346211fc074493be79cef365eaa36a",
+      "statement": "Agent guidance treats brief unknowns and review items as verification gaps rather than requirements, calls for narrow quiet validation with complete failure output preserved, and says to check maintenance configuration and completed runs before relying on automatic wiki refresh.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L52-L56",
+          "version": "repo-lines-v1:sha256:a655fa802e8e701435ae5d076aa76d4d4b8271dd96368e07ab90942cb77d9763:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDc1NTNiMGQ1MmViODI0ZWY0MWU3NmJmNDViNTYyZjFjZTQ4M2ExMjYzZjRmZmI0M2IxMWIwOWEwNzI4NThiYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWFmZjgwOGViZDlhMGFkZjE3ZjczYjEzMzU4OTgzNmI5MTVjYWUzYjllYzg5MjAxM2FjMjczNzQ0OWYzMDcwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTAyZDFlNjcyNTU4MTg3NTZjYjYyYmUxNGViZDVjMWI1M2FlYmQxOGZhZTVkNWMyMGVkYWNiYWZiYjdjZTMzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA4OWRmOTNmOGJhNTdhNGRkYmZkOGYwMTM5NjJjMzk3OGNlNGRiNjgxOTljNGRhNjY2NjQ5YjA5OTZjZWRhOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7e74785a83b8457cad1d58bf1e54b3de",
+      "statement": "The scheduled or manually dispatched OpenWiki workflow keeps only wiki changes, opens a pull request and, after successful generation, dispatches CI and rebase-merges only if the tested head and main have not moved; a failed generation with changes leaves the completed pages in an open pull request.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L1-L9",
+          "version": "repo-lines-v1:sha256:b336b1c38a127eebd156fa0c34796d8f40416a473e7f59ab294d13f5494f37a8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYwMjc4N2FmNmRjYzA4MzRkZTEyMWNiYjFjYjk1Zjk0NTliNzIxZWFiMDM0OWYxMDUwMWI5OTZjMWM3N2ZmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGNjNGJiNzlmNmViYzg1NTU5NzVmODdjMWJiZmFkYjQ0ODFmNzBiMDNjMWE3YjBjOWNjYjRlZTNkYWM3N2Q2MSJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L42-L105",
+          "version": "repo-lines-v1:sha256:b72322827aaa3496d857aa7bf5ce884ee390fe2ea4337cdc7a01a8446cf2713c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZThmOWZhNDBlN2JkMDQ5OWQxYzBkODNmZDc1OGFhODViMzA4NDJkYmQ2MWYwZWE2YjdhZTEwZWZlYzc2ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzN2NkZTM4ZGQ2YmJmNzk3NDI2MTExZGRhZmQwODk4ZTdkYjRhMDcxYmM3N2VlMjZjOWU5YTZhMmI3NzBiMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3ZDk0YzQwYTEwZTAzNzBmMWU1MGM2NWYxNTRiMDJmYzI3N2JhNzM2MjExOGM2Mzc3OTBiMjc1N2Q4ZjIzODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyN2Q5ZWE2MGMzZTBmMzUxMDdmYmE5YThhZjY1ODRiNWM3OTQ1NDEwYTRmZTgzOGM0M2ZlMzRjMWQ1MzBjYzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fc3d9815e8244ff785201b059766f380",
+      "statement": "Trainer link types redact the trainer in Debug output because real trainer identifiers are Bluetooth addresses.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs#L25-L48",
+          "version": "repo-lines-v1:sha256:f01c7613417195143c667bcf6f33414f6803ef8b29eaf462caa9cda63a3b6e24:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMDQwZGU4NThkOGQ1OTc2MDM5NDAyNDUyN2MwOGQ4ZGQ3YmZmYTYzNTMyM2U3NmJiM2VjNmVkYWQ0MjY3M2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4ZDA3MDUxYzJjMzRlMDUxZWNjOTNmMDkyZjE0OWY4MmQ3MmU1M2VmYzE4NzZjY2Y3MDRhZDY0YWNlYWNjYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlMjNlNGI4ZmM4ZDQzZTEyZWM1NDQ3YzM5MDNkZjE2ODFiMDc4ZWI4MGRkMmJhZTA3YTEzYTYwZTIyOTQyZjcifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs#L58-L72",
+          "version": "repo-lines-v1:sha256:11c86ea90e1cb8f1a399a1c9461f9c9676ba03fe631e2c40ee471bcec634086d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5MDZjYWZiZDM3ODM1NmQ2ZTI1NWJiMGE4NWNjYWMyMzMzMDZmMjQwNmViN2QwMzM1MjRhNDc5OGM5MDM0YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5YmE0YTczYmM0M2I5NDljYjAzODM4ODQyZjk4MTJjZDViNTdlMjVkYzI0Njc3NDIyNDkxZmY4YzRhOTQ0MDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1YTFjMDEzYjEwMDhlYWQ3NGFmODJhNWQ0ZDkwMGU2YTlhM2VmYTRlMDk0YTQzZGZmNjA0YmQyZGQ4MmVlNzYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-11-30T18:57:33.148Z"
   }
 }

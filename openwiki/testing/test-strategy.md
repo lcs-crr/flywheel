@@ -1,11 +1,11 @@
 ---
 type: testing
 title: Test Strategy, Isolation and Coverage
-description: How Flywheel is tested — GTK-free logic tests in flywheel-core, trainer seam tests with a fake and a replay backend, and interface tests that build the real relm4 components under a private Broadway display and session bus — plus how dev/test-run.sh keeps tests off the developer's folders, how the shared harness works, how time and hardware are injected, and how the local tarpaulin coverage script and its ratchet work.
+description: How Flywheel tests GTK-free domain logic, trainer seams and real GTK components, isolates tests from the developer's environment, injects time and hardware, and measures local coverage.
 tags: [testing, broadway, relm4, harness, fake-trainer, replay, isolation, coverage, tarpaulin, adr-0003]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-11-30T18:57:33.148Z
 sources:
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
@@ -13,8 +13,14 @@ sources:
     resource: repo://coverage-ratchet.txt
   - id: openwiki-source-2ced06e101da97b567c6283a
     resource: repo://crates/flywheel-core/Cargo.toml
+  - id: openwiki-source-9deef22a95c94660f95966a6
+    resource: repo://crates/flywheel-core/tests/export_fidelity.rs
+  - id: openwiki-source-da5c773b8b2df6f0749bb4d6
+    resource: repo://crates/flywheel-core/tests/import_fidelity.rs
   - id: openwiki-source-0cf05a1772553798d0bfa81f
     resource: repo://crates/flywheel-core/tests/isolation.rs
+  - id: openwiki-source-73ec30728355e87e80d01946
+    resource: repo://crates/flywheel-core/tests/ride.rs
   - id: openwiki-source-4d1a27f20679d315a1a8d46c
     resource: repo://crates/flywheel-trainer/src/fake.rs
   - id: openwiki-source-0e6c92d2a266e8e9b3772976
@@ -35,42 +41,48 @@ sources:
     resource: repo://crates/flywheel/tests/common/widgets.rs
   - id: openwiki-source-8499e9c11d2bbdd1cb8f64d2
     resource: repo://crates/flywheel/tests/diagnostics_stderr.rs
+  - id: openwiki-source-8bfa5eff3df0906efe1ed383
+    resource: repo://crates/flywheel/tests/import_export_ui.rs
   - id: openwiki-source-c81c5a11486d0d583d05ba30
     resource: repo://crates/flywheel/tests/replay_sample.rs
+  - id: openwiki-source-cc5f03ce02e38fe5ae288a91
+    resource: repo://crates/flywheel/tests/ride_graph_ui.rs
   - id: openwiki-source-65075937ee2dfd3c7a64849f
     resource: repo://crates/flywheel/tests/ride_ui.rs
+  - id: openwiki-source-a6f1a21f2e60c27186c69566
+    resource: repo://crates/flywheel/tests/step_editor_ui.rs
   - id: openwiki-source-9ed0c4ec074831dd0fd0372b
     resource: repo://dev/coverage.sh
   - id: openwiki-source-cbbb6d48b4e64b0c7095d3a6
     resource: repo://dev/test-run.sh
   - id: openwiki-source-7330a82482bc0b0728fca8ab
     resource: repo://docs/adr/0003-test-the-interface-by-driving-real-components.md
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-a9508f162628e3bc4f135bee
     resource: repo://tarpaulin.toml
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-11-30T18:57:33.148Z" }
 ---
 
 # Test Strategy, Isolation and Coverage
 
-<!-- openwiki: broken internal link [/openwiki/trainer/ftms-bluez-backend.md] link "/openwiki/trainer/ftms-bluez-backend.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Flywheel's tests follow ADR 0003: test the interface by building the real relm4 components under a Broadway display and driving them through their widgets, with the trainer replaced by a scriptable fake behind the `Trainer` trait. Logic that needs no widgets lives in `flywheel-core` and is tested there without GTK. The one thing no test reaches is real Bluetooth, which is checked by hand against a real trainer ([FTMS over BlueZ](/openwiki/trainer/ftms-bluez-backend.md)). This page covers the layers, the isolation that keeps tests off the developer's own folders, the shared harness, and the local coverage tooling. How CI runs the suite is in [CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md), and the crate split that makes this possible is in [Workspace Architecture](/openwiki/architecture/workspace-overview.md).
+Flywheel's tests follow ADR 0003: test the interface by building the real relm4 components under a Broadway display and driving them through their widgets, with the trainer replaced by a scriptable fake behind the `Trainer` trait. Logic that needs no widgets lives in `flywheel-core` and is tested there without GTK. Real Bluetooth is checked by hand against a real trainer ([FTMS over BlueZ](../trainer/ftms-bluez-backend.md)). This page covers the layers, isolation, shared harness and local coverage tooling. How CI runs the suite is in [CI, Versioning, Release and Flatpak Packaging](../operations/ci-and-release.md), and the crate split is in [Workspace Architecture](../architecture/workspace-overview.md).
 
 ## The layers
 
 | Layer | Where | What it needs | What it checks |
 | --- | --- | --- | --- |
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/persistence/workout-file-formats.md] link "/openwiki/persistence/workout-file-formats.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Core logic | `crates/flywheel-core/tests/` (25 test files) | nothing but `tempfile` | workout model, limits and editing, profile, ride clock and engine, FTP and the built-in tests, power logs and traces, stores, import and export formats ([Workout and Block Model](/openwiki/domain/workout-model.md), [Ride Engine](/openwiki/domain/ride-engine.md), [Workout File Import and Export](/openwiki/persistence/workout-file-formats.md)) |
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Trainer seam | `crates/flywheel-trainer/tests/` (3 files) | `tokio` with `macros` and `rt` | the fake backend and trainer, the replay recording and playback, and the small rules of the `Trainer` API ([Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md)) |
-| Interface | `crates/flywheel/tests/` (21 files including `harness.rs` and the shared `common/` helpers) | `dbus-daemon` and `gtk4-broadwayd` on `PATH` | the real window, library, composer, ride page, chart, FTP tests, trainer button, import and export, window size and diagnostics |
+| Core logic | `crates/flywheel-core/tests/` | `tempfile` as a test dependency | workout model, limits and editing, profile, ride clock and engine, FTP and the built-in tests, power logs and traces, stores, import and export formats ([Workout and Block Model](../domain/workout-model.md), [Ride Engine](../domain/ride-engine.md), [Workout File Import and Export](../persistence/workout-file-formats.md)) |
+| Trainer seam | `crates/flywheel-trainer/tests/` | `tokio` with `macros` and `rt` | the fake backend and trainer, the replay recording and playback, and the small rules of the `Trainer` API ([Trainer Abstraction](../trainer/trainer-abstraction.md)) |
+| Interface | `crates/flywheel/tests/` and shared `common/` helpers | `dbus-daemon` and `gtk4-broadwayd` on `PATH` | the real window, library, composer and step editor, ride page, chart, FTP tests, trainer button, import and export, window size and diagnostics |
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The core crate has no GTK dependency, so its tests are plain Rust tests that run anywhere. The interface tests are what the ADR is about: it records that the defects are in the wiring between widgets, components and commands rather than in extracted logic, and that recording and replaying rendered frames was rejected because a frame says nothing about what a control does when pressed. Writing a behaviour change in the app crate therefore comes with a Broadway interface test ([Repository Conventions](/openwiki/operations/repository-conventions.md)).
+The core crate has no GTK dependency, so its tests are plain Rust tests that run anywhere. The interface tests are what the ADR is about: defects can lie in the wiring between widgets, components and commands rather than in extracted logic. Recording and replaying rendered frames was rejected because a frame says nothing about what a control does when pressed. A behaviour change in the app crate therefore comes with a Broadway interface test ([Repository Conventions](../operations/repository-conventions.md)).
+
+### Focused step, ride and fidelity tests
+
+`crates/flywheel-core/tests/ride.rs` constructs workouts and advances the ride with explicit durations, asserting state and the ordered trainer commands without GTK or hardware. Its open-ended cases check that the planned duration remains an estimate: the ride stays on the step past it and keeps its timeline position at the estimate until `advance_step`. Tests cover advancing within repeats, skipping remaining stepped-ramp stages, holding ramp endpoints and simulation mode, deferring the next target while paused, and stopping on the last step. A range with a fractional midpoint is checked at the actual FTP-derived wattage.
+
+`export_fidelity.rs` round-trips representative ZWO, MRC and ERG exports through import, converting legacy blocks to steps as the composer does before comparing. It verifies that representable behavior survives, while missing step names and notes are explicitly reported. Separate cases reject changes to behavior or settings, such as power ranges, zones, open-ended steps, unsupported repeats or inexact point-file durations; metadata-loss notes must not mask the actual error. `import_fidelity.rs` likewise checks refusal of inputs that would silently change the workout, alongside representable imports.
 
 ## Isolation: `dev/test-run.sh`
 
@@ -80,8 +92,7 @@ The core crate has no GTK dependency, so its tests are plain Rust tests that run
 - points `DBUS_SESSION_BUS_ADDRESS` at a socket path inside that folder that does not exist, so a test can never reach the developer's session bus (or keyring);
 - runs the test binary, removes the folder afterwards and exits with the binary's own status.
 
-<!-- openwiki: broken internal link [/openwiki/persistence/settings-and-workout-store.md] link "/openwiki/persistence/settings-and-workout-store.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The result is that settings and workout files a test writes never touch the developer's real ones ([Settings and Workout Persistence](/openwiki/persistence/settings-and-workout-store.md)). `crates/flywheel-core/tests/isolation.rs` guards the mechanism itself: it fails if the three XDG folders are not under the temporary folder, or if the session bus address is not a Unix socket path under it that does not exist, and its panic message says to run the tests with `cargo test` so the runner is used.
+The result is that settings and workout files a test writes never touch the developer's real ones ([Settings and Workout Persistence](../persistence/settings-and-workout-store.md)). `crates/flywheel-core/tests/isolation.rs` guards the mechanism itself: it fails if the three XDG folders are not under the temporary folder, or if the session bus address is not a Unix socket path under it that does not exist, and its panic message says to run the tests with `cargo test` so the runner is used.
 
 ## The interface-test harness
 
@@ -105,15 +116,14 @@ On first use the thread starts the environment, in this order:
 
 `widgets.rs` finds widgets only as the rider would: a label counts when it is shown, and a button can be pressed only when it is shown and sensitive. `click` fails the test if the button is hidden or insensitive instead of pressing it anyway, and key presses go through the real key controller of the target. Finders exist for labels, buttons (also by label or by tooltip), menu buttons, entry rows, combo rows, action rows and the ride page, with helpers to press Escape on a ride page. `app.rs` adds the app-level helpers: the settings and workouts paths of a test, `write_valid_settings` (an FTP of 200, so the first-launch prompt does not cover the window), `launch` of the real `MainWindow`, workout builders and savers that go through the real `WorkoutStore`, readers of what was saved, the FTP entry in Preferences, and `choose_preferences`, which opens Preferences through the primary menu's first item the way the rider does.
 
+For saved workouts, `saved_block_list` preserves the full blocks for assertions. The convenience `saved_blocks` accepts legacy steady blocks and custom steps with a single percentage target, returning their percentage and planned duration; it deliberately panics for ranges, repeats, ramps and other shapes. Use the full block list when testing those settings rather than flattening away what matters.
+
 ## Injecting the outside world
 
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`MainWindowInit` is the app's seam: it carries the settings path, the workouts folder, the trainer backend, the ride clock and the screen keeper, and the app passes the real ones where tests pass substitutes ([Application Shell](/openwiki/app/application-shell.md)).
+`MainWindowInit` is the app's seam: it carries the settings path, the workouts folder, the trainer backend, the ride clock and the screen keeper, and the app passes the real ones where tests pass substitutes ([Application Shell](../app/application-shell.md)).
 
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- **Trainer.** Tests pass `FakeBackend` from `flywheel-trainer`. A `FakeTrainer` implements `Trainer` with no Bluetooth, and tests inject readings, drop the connection, refuse control, remove features and then inspect what the ride asked of it (the commands and targets it was sent). The fake backend lets a test add trainers, show them, fail the next connects, set Bluetooth availability and read the number of scans and connection attempts ([Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md)).
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- **Time.** A ride reads its time from the `RideClock` trait. The app uses `MonotonicClock`; ride tests use a `ManualClock` that moves only when the test advances it and then pump the main loop briefly so the ride's timer sees the new time, so a ride takes no real time ([Ride Engine](/openwiki/domain/ride-engine.md)). `ride_clock.rs` checks that the real clock starts near zero and never runs backwards.
+- **Trainer.** Tests pass `FakeBackend` from `flywheel-trainer`. A `FakeTrainer` implements `Trainer` with no Bluetooth, and tests inject readings, drop the connection, refuse control, remove features and then inspect what the ride asked of it (the commands and targets it was sent). The fake backend lets a test add trainers, show them, fail the next connects, set Bluetooth availability and read the number of scans and connection attempts ([Trainer Abstraction](../trainer/trainer-abstraction.md)).
+- **Time.** A ride reads its time from the `RideClock` trait. The app uses `MonotonicClock`; ride tests use a `ManualClock` that moves only when the test advances it and then pump the main loop briefly so the ride's timer sees the new time, so a ride takes no real time ([Ride Engine](../domain/ride-engine.md)). `ride_clock.rs` checks that the real clock starts near zero and never runs backwards.
 - **Screen.** `app.rs` supplies a `CountingKeeper` that counts the live holds, so a test can see whether the screen is being held awake during a ride.
 
 ## Replay: previewing the interface without a trainer
@@ -123,13 +133,10 @@ On first use the thread starts the environment, in this order:
 ## What each interface test file covers
 
 - `main_window.rs`, `ftp_ui.rs`, `window_size_ui.rs`, `library_ui.rs`: the title and opening size, the first-launch FTP prompt and Preferences, remembered window size and maximized state, and the library's empty state, list with total times, unreadable-file line, deletion with Undo and a second window on the same folder.
-<!-- openwiki: broken internal link [/openwiki/app/composer-and-library.md] link "/openwiki/app/composer-and-library.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `composer_ui.rs`, `chart_ui.rs`, `ride_graph_ui.rs`: the composer (new workout, renaming, blocks and their order, limit messages, target watts following the FTP, total time), the profile chart in the composer, and the ride page's profile graph with its now marker, axis and scrolling ([Workout Library and Composer](/openwiki/app/composer-and-library.md)).
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `ride_ui.rs`, `trainer_ui.rs`: the ride page (Ride buttons, countdown, blocks, pause and resume, stop, completion, leaving and a lost trainer) against the fake trainer with a manual clock, and the trainer status button and its dialog against the fake backend and settings files in temporary folders, with the error texts written out in the test so a wording change fails it ([Ride Screen](/openwiki/app/ride-screen.md)).
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `ftp_test_ui.rs`, `eight_minute_test_ui.rs`, `twenty_minute_test_ui.rs`: the built-in FTP tests ridden from their library row to the score dialog that offers a new FTP, including the pauses and shortfalls that void a test, with a manual clock so a 35 or 49 minute ride takes seconds ([FTP Value and FTP Test Protocols](/openwiki/domain/ftp-and-tests.md)).
-- `import_export_ui.rs`: import and export through the real window, including the summary dialog.
+- `composer_ui.rs`, `step_editor_ui.rs`, `chart_ui.rs`, `ride_graph_ui.rs`: the composer, step settings and their persistence, profile chart and ride graph ([Workout Library and Composer](../app/composer-and-library.md)). Step editor tests save and reopen ranges, zones, names, notes, cadence and open-ended settings, reject invalid edits without corrupting the saved file, and ride representative steps against a fake trainer. The graph test checks that an open-ended step uses its planned duration as the estimate and that its position holds at that boundary.
+- `ride_ui.rs`, `trainer_ui.rs`: the ride page (Ride buttons, countdown, blocks, pause and resume, stop, completion, leaving and a lost trainer) against the fake trainer with a manual clock, and the trainer status button and its dialog against the fake backend and settings files in temporary folders, with the error texts written out in the test so a wording change fails it ([Ride Screen](../app/ride-screen.md)). Open-ended ride tests check the displayed step, notes, cadence and range target, then advance to the next step or complete the ride and stop the trainer.
+- `ftp_test_ui.rs`, `eight_minute_test_ui.rs`, `twenty_minute_test_ui.rs`: the built-in FTP tests ridden from their library row to the score dialog that offers a new FTP, including the pauses and shortfalls that void a test, with a manual clock so a 35 or 49 minute ride takes seconds ([FTP Value and FTP Test Protocols](../domain/ftp-and-tests.md)).
+- `import_export_ui.rs`: import and export through the real window, including the summary dialog, actual file contents, export success and failure messages. The tests deliver selected paths through `MainInput` rather than driving the system file chooser. They check that successful exports report omitted names, but unsupported settings or write failures produce the real error and no successful-export message or file.
 - `diagnostics.rs`, `trainer_diagnostics.rs`, `diagnostics_stderr.rs`: the diagnostics lines. The last file installs the global logger, which can be set only once per process, so it holds the only test that does and is a binary of its own.
 - `trainer_seam.rs`: the fake trainer driven through the `Trainer` trait object with no window.
 - `app_data.rs`: the desktop entry, metainfo and icon resources agree on the application ID.

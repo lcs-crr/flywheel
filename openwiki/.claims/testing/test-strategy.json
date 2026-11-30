@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:902ba99ec514b69d4fb0d9cc4b3bb8cbe2b4ff936972d79345ff7e5e434fd50a",
+  "pageVersion": "sha256:6885c59c0bda85dbcbec73bb4d076995d9e0abaaf53ba93e430577de140b383b",
   "claims": [
     {
       "id": "claim_60ea63cf06e14d75989227f5ed504f13",
@@ -257,10 +257,102 @@
           "version": "repo-lines-v1:sha256:d0ed941e9a2743429ff519d809cb1462738a5dff5cc58f34c150e4933bd44dea:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhZWMxMzUwN2NlZGM4NDE1MWExODc3YWQ1YzQzYjJiNzZjMWZiNmU3NzFlNDRkYjlkNWViNzYwZDBlZTFiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ5ODcxZWExMWZmZDZiMzMzYWFlMzIyZGNkNGEzNmVkNDRlMTY2NmExZGQxOGRlMDA4ZDE1NmE1ZjNjYzRkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_c302bb918f9242b18f06a6d6e368541a",
+      "statement": "Core ride tests advance the ride using explicit durations and verify its state and trainer commands: open-ended steps remain active past their estimated duration, hold the workout position at that estimate, and advance within repeats or complete on the last step; paused advancement defers the next target until resume.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/ride.rs#L112-L430",
+          "version": "repo-lines-v1:sha256:692974b9468d23b16a3c68afcf6ef4135b64405d5dbecfb63b3e4d359a95b6fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkM2RkMTc1MzY1NjY2MGVhNjkwMGY0MGMzYThiNmE5OWRmMThkNzllY2YzZGQ1NmNhMzgxZDUyZTQ2YmQyNmJjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkNjJhYjc3Y2I2ZmM5NDlkY2UzMjMzZjExOGE0MjQzOGNkYjIyNDQyZmUyNDI1NzQ5MGRiYzk4OTJiMzVmMzRlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5MGZmYzExNDFkZjZiZjQ3ODg4ZTg4Y2NlOTE1NTdiMzI4N2EzYTdmMzcyZWI2ZTZhYjMxOWFkMWEwNmQ1NGE3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2MzZmNWI0MjMzOWVjNTI1Y2E1YWUwZmQ4MTBhOTUwOTYxY2I4M2QxMjZlZGMxZDlhMjdmMmU2ZGUzMTRiZDBhIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_d2b87f53349c45b988f50be7c88c343a",
+      "statement": "Export fidelity tests round-trip representative ZWO, MRC and ERG workouts through import, converting legacy blocks to steps for comparison; they check that names and notes lost by the formats are reported while unrepresentable behavior or settings produce errors rather than being silently flattened.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs#L28-L191",
+          "version": "repo-lines-v1:sha256:f483392123f8d57a475e52b0f6f3f21fbc0976a912c1beaaa9ae4bc75eaceceb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3MGU4OWNiNmQyNDk0NWEzYWY2YzllYTE0ZTZhMjI1NDNkODQ0ZTcxNmUxNjNmZTNkZjVhMzZlOTg2MmIwYjA5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmMmJhYmZhYWY1MzRmYzJiNDg4YmQ3NDQ5NTAzNzg1N2U1YzM3ZDdhMTE2MDYxMDVjYTZhYWVhNzE2ZjQzNmU2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MGZiODJhYzg0YmMxZTdkNDgxNjNiNDM2M2MxM2U1ZDIyZWE1NzMyZjg5ZGNjNTg5Mzg1ODAyOWM1ZDdkOGFhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3NzJlOTUzNzZjOWMyNzEwZTg4MzJkODJlYzUzMjI5M2I2NTU0ODM1ZmUxMjhmODI1ODUxNjc4NGEyMmMzY2RjIn0"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs#L338-L528",
+          "version": "repo-lines-v1:sha256:2812a431497cb5bbe3b506820f11bf1f64fc4d17fb1285d14d8caf045bb8adf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2YWNiYWZkOGVjMzdjNjJjZDc2ZDg0OGRmYzM4Mjk2ZTA1MDhlYzgyZWVhOTA1MWRkNDNlNjZjOWUwOTUxMWI1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiMDI1NWRlZjdmZGFiODE3NzBjZjk4YzRkOTUyMDcxOWQwZDIxZWQ2NjIxYmU4NmM4M2U5YWM1ODhhNjY4NzljIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMGVlMWRiMzJjNzIyMTFmZTFjZDNjZjE4N2I0OWY4ZTdiY2RmNDY4NjIzODMzYThjZjQ4M2VkMjNiNTY4ZDEwIn0"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/export_fidelity.rs#L571-L690",
+          "version": "repo-lines-v1:sha256:f6494e10d6c917c4515e41377fff482c8522e47d2a50df84ea445e2bfe5ba74e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZTc1YzcwZDk0NjM2MjVlMTA3OWZkOGZjOGVlNjJhZDJlOTJjNDJiZWFhYmZkODViNzhkOGUwYTQ5NzliOTRhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJkMmNkNGRiNDhhMzUwZThmMGI0Nzk0NGM0NmUzZmZkYmJhMTMyZDIyOTBhOTFkNzAxMmI1NmViNDZjOGFiNGY2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlODI1OTRjODBlNmM4ZWY4NmZkZTBhYzgwYjQ3ZWJjNTMzOWU3NmM5OWE2ZTIzOTZlNDZkYmQ1OGQyNzkwYmU0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMmVmYmIxOWZiMjJjOTIwZjcyM2ZmMTk2MWFlMjE3ZjU4YjgyZTA1ZGRiNTgwMzAyMWYwZDMzYjBiYmNlZTJlIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_112fcd2b1edd43c6b656411bd71b33b3",
+      "statement": "Import fidelity tests check that representable inputs are retained and that inputs which would silently alter a workout, including unknown elements or settings and inexact power or durations, are refused.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/import_fidelity.rs#L5-L26",
+          "version": "repo-lines-v1:sha256:6f964669badc7fe7cc867faafd7f6174d96456dcca42cd45851c8d0a577214db:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmZjNjN2MyMzY2NjY0YzliMWYwOGFhYzQzNjQwM2M3YjE3YjY1ODAzY2JjYzgxNmM5ZjlkMjc2Zjk0MWIxYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3M2Y3N2NmZTJjNzA4Yjk2MDM2MjViNDI0ODY4Y2YxMTQ1MWYxNjA1N2MwNTAxOGYzOGE0YTJmZDZhZjY0ZDkifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/import_fidelity.rs#L72-L149",
+          "version": "repo-lines-v1:sha256:52114d96c579fe9e7fa5db8dad5e9c56ae8f1e0d6e8d36696cfab1561cf9d08d:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYzNkYTEyZTljNjZiNDk3Njg3MzAyYmVkZjMyMWY2NzkxYTQyOWEzZjRjNmUzYmM3ZjQyNmI5YWJiMmFiNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNTI4MjA5NTE4ZmJlN2UyMDliZjgwMjIyNmI3YzU5MDFkZGU1NTUwN2NmMWUxYjI4YzRiNGNlMWE5ODUwMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2NmQ5YmI2MmU0M2M2NTJmZGVmMGMyOTU5MjdmYWVlZDg2NWYxMzRjZmQ1MDIzYmE1ZmU5ZjQxNjM5OWEwODEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_40c8e6f1d4ae481e909fb55a8f2efe3f",
+      "statement": "The app test helper saved_blocks reduces legacy steady blocks and single-percentage custom steps to target and planned duration but panics on repeats, ramps, ranges and other shapes; saved_block_list preserves full blocks for assertions on those settings.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/app.rs#L125-L181",
+          "version": "repo-lines-v1:sha256:195da6b7ec6936a602eadd7e68fce24e44f916808bf8c13f98ddbb50e7888512:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NWFiNGUyNmVmYTU2YmRhNWEzNTllZGE3NTI4Mzk1NWNkNTU2ODZjY2Q4N2YxMTY1MGVhMzI3ODRhNWI1N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NzVlOTRhOTA0YWM0OWIzMTU0ZDQ2NzJhNjZlODYyOWI4NmRhYzc0ZTNlMjkzN2JlNjkyN2FlM2RhMTFjNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyNWQyZjJlYTJlZGVlOWNlMTU1NTRmZWVlMDlmYzkxODM2MDEwZjhkZDQ1ZTVmMTkxMDAyYWM2MjU2YjhlNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlMTczMGNjODMxYjFjZDU0ZGQzN2EwOWRiNzI4YTBjN2YzMjdhNzFjZjJjNDM0YWRlYzIxYzFhNzBmY2M4MWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f1c3796359f441283fd3354405efcb3",
+      "statement": "Step editor and ride UI tests cover saved and reopened ranges, zones, names, notes, cadence and open-ended settings, validation failures, fake-trainer midpoint targets and advancing open-ended steps; the ride graph test checks the planned estimate and position held at its boundary.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/ride_graph_ui.rs#L902-L957",
+          "version": "repo-lines-v1:sha256:1016d66980f7b5393265fb0fb19d700785edb6a710c9b6802c951c1157f2240c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwMWQ0NTg5MDcyMTNiYTg2MDI1MGU3ZWNmMWJhYWVjM2U2ZWI3ZjE1OTliMGIzZWQ4YzRlM2JlNWJhMDAyMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNWRlNzk5NGUwMThmNjM0ZDM2YmFmNzYyMDNiNjIzOWZiYWMwMzk2MjliY2Y3ODI1ZGM2NzlkMmM3ODBhMzUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L1451-L1585",
+          "version": "repo-lines-v1:sha256:589f9aa85dbd12fdfc73cf598c1b1a3809154c59cf85dd1c90548f7919d1835a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2MjdkMTY2M2NjN2IxZDFkMDhhMTU3YmE4MjMyZjlhNjViNzdkM2Q5ZDEyYTVhZjIxMDJjN2RmNTFkYjNmYjUyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZjlhZDQ2M2JlNzFjNWY0MjA5NDZhZmJmMDdkMGZlOWY1ZjExZGE4MmYxZTk0OTAzY2MzMzk1ZDhjMWEwYjM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1ZGUyZTVkMDg5ZGVjYTJhYmIyYjQxZmE4ZmNiZTg3YThiMTUwYTI3YzIyZmY0YzY2NzJmNTlmYjIwNGM1YThlIn0"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/step_editor_ui.rs#L590-L1035",
+          "version": "repo-lines-v1:sha256:5e1180c3dc3dff3ad6ca76d8b90506704ed52adcda277f5f10bce4d97a40e45f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQ2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjYjZhODczNzk2NWExMDQxZGJiYWQwZmNlNjQ4ODFmNGEwNjBjNDUzMGYxMjQ5Y2Y4NWNiMjMxZTFiN2U5ZTc5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZjlhZDQ2M2JlNzFjNWY0MjA5NDZhZmJmMDdkMGZlOWY1ZjExZGE4MmYxZTk0OTAzY2MzMzk1ZDhjMWEwYjM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZWJkNDc0NTAwZjdkZmIzYTFjOWE4MTVkOTEwNTNmZWE0MWE3MTZmMjJlNjE2MDkxNjcyZTU2NjZhY2FkNGE1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_133ad659061a488daa9d4f3a5e3c2603",
+      "statement": "The import/export UI tests send chosen paths through MainInput to the real window rather than driving the system file chooser, and check saved files, summaries, export output and reporting of omitted names or actual refusal and write errors.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L49-L52",
+          "version": "repo-lines-v1:sha256:447256de2ab733b4c8e2710780fad880c4821103b44156f84b337df577d8c58a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI0M2QwMTVkZDlkYTBkZjBkZDlkYjU1Y2NlMThkMjZmNmNkNmQxMjM5ZDVlNzdlZjk3MmIzNTIzYTg1MzdlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWUyMDcxNWYyMjZjYmM3NGZlMzhlZjE3NWY2NTgwZDU3NGJkNjBjNWU5YWM4OTdiNjAxYjRlMzQyNzIwNmQyOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmZhYTAzYjE1MzhmZmFlYjU2NGYxMGEzMzhmNGZlZmUyMjQ5NGViOTY2ODYxNjY3OWRiMTU2ZTE4MDYzYjdlYyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs#L225-L303",
+          "version": "repo-lines-v1:sha256:219298fe003c9753e5411ced2efb623767b758eb289712738f49b2951168c0d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYmFhZjdlZjMxZjJhZDhjMzA1OTQ1NGZmNjI3Y2MwYjE0NWRjYWYwZDFiNGI2MTNjMzU2YjNiZTBmZWQ0MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4OWY2OTc4MWZlMWUxNmYwMzQ4YmM4NmRhNjNiNTcxMDE5M2Y0ODcyZGFhMDUwOWZmN2I4N2RhMzNiMTUxMjYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs#L502-L634",
+          "version": "repo-lines-v1:sha256:8d3a8c951fb7a050ea79ce6134e7da6d23c8a60cebecdd741f6e8ef8b52f7838:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiOTFmN2U1MjNhN2MyYTRjYzBmZGEyZTYxZGFjN2EyMjRiYTQzZGFmN2YyZDdhNTAzMzA0ZTU0YjAxYTQ0ODdlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZjlhZDQ2M2JlNzFjNWY0MjA5NDZhZmJmMDdkMGZlOWY1ZjExZGE4MmYxZTk0OTAzY2MzMzk1ZDhjMWEwYjM4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1YjQ2NTQ2NzNiNmM3ZmE5YmU3ZGFmZjg3ODcxMWE0ZTc0YmMyZDNhODg3YjA2YzJjOWUzZDI1ODEzY2UwMjA5In0"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs#L90-L135",
+          "version": "repo-lines-v1:sha256:062da7d37268c8f8a37b999b0f769fb26bb5cbdd98cabc32e1f5f79780713be2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlOGRmZGQwODgyNjI4Yzk0YTI5ZWJhZDdiN2U1ZWZhYjVjZTFmN2FhNTQxYWRkZDFlOGNlNTdiMGQxMWRlMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5MGM5NzE4ZjI3OGQwNzQwMjY0M2VjY2VlOGUwODIzYzQyNjI2NTU1MjM5YWVhZmI3ODMyM2RhYWFjMGRlMzgifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-11-30T18:57:33.148Z"
   }
 }
