@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:38c4a6f48807b29f94a0220a08a7f43620dfa3cdac7caafa9296e7f667817ef3",
+  "claims": [
+    {
+      "id": "claim_78d9cf816b2d480d850e4eeee9b92743",
+      "statement": "All of Flywheel's knowledge of a bike trainer goes through two traits in the flywheel-trainer crate: TrainerBackend finds trainers and connects to one, and Trainer is a connected one. The BlueZ backend implements both over FTMS, the fake backend implements both for tests, and the replay backend, built on the fake, plays a recorded ride.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L82-L89",
+          "version": "repo-lines-v1:sha256:4c37eed3fadce9d8568bea2b25b7e59479d297dc914b5e12ec70e4717ec489f4:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDY3YzExNDZiMzBmOWJkNTExZjgwMjZiODM0ZTlmZjhlNDk5MTMxZmFiZmI0OTVjOWNhNmNhZTMwMDBiMGYwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2YwZTdhMTg1MjQxZmI2YzA5YzFhMDBkYjJiNjY2ZjMzNjJkMjRkYTA1Yjk0MDA3NTRjYWFiMDhjYTIwZWFjOSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L1-L1",
+          "version": "repo-lines-v1:sha256:7e4fad1b8d851f1f7bd5f313f5c031f748da1fc568eb8561f0ceb79c7ef183d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U0ZmFkMWI4ZDg1MWYxZjdiZDVmMzEzZjVjMDMxZjc0OGRhMWZjNTY4ZWI4NTYxZjBjZWI3OWM3ZWYxODNkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U0ZmFkMWI4ZDg1MWYxZjdiZDVmMzEzZjVjMDMxZjc0OGRhMWZjNTY4ZWI4NTYxZjBjZWI3OWM3ZWYxODNkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWNhYWJjZmNjNGU1ZjgyNTNiZTMyMDBjZjMwZTQyM2U0MzMxMGQ4ZWY5NDQyOWJmMDk0MzE2MWQ3Njc5M2U0YyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L102-L127",
+          "version": "repo-lines-v1:sha256:f5c7bce78e3e76f07a9b0863277acb8498f211b0da7906b2d598afc72731ea20:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMzcwN2I5NzE5MWFhY2MzYjYxYTcxZGFiYjY4Y2Y2YzJlMDUxOWZjZDE1MTY4YTZlZThjYTQxOWU0NzE2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMzNhNWU0MjEyYzdhNjIzZTQ0YjdjN2VmMzVmYTM1MmRkYTk3Y2Q5YjI4YTE1ZTA1MjI0Y2RhOWMyOTJhNWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_132ee929d05a466c944f94d163288a9e",
+      "statement": "The application depends only on the TrainerBackend trait object: RunOptions carries an Arc<dyn TrainerBackend>, run() builds the real BluezBackend, and run_with accepts any backend so the real app can be started on the fake or replay backend.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L474-L486",
+          "version": "repo-lines-v1:sha256:87833a03c64b7882b52c33f8aca1cd77f328e65a384455f2c630ab80429d609a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMGQzY2FhMDkxZTc4NDk1YTc5MmEzZDM5ODc0MDc2NjkxOTAxNDNiNmNiODg0YTBiZTBkYzZkOTVhNzFhZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxM2I2YzUxZmY4NjUxZDk3MzI0NDIwOWYzYzkxOWM0ZmNlNTA2NmJjMjUzNWI5MDY0YmQ4NTRkOWRhMWY0NTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxNjEzNTBmZDIxZTgxZGQwYTc3MDRiZTVhYjQ5OWRjNzhiNzNjMzgyNmY2YTAzMGIzMjAwMzljZDI2MzExMTgifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L509-L528",
+          "version": "repo-lines-v1:sha256:aa5f9fccd6bf577880add5092fc96a05d04a5404da2cea9d87cd555ed27870a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_809e67816b484a7ba9caf2f211103ccd",
+      "statement": "A Scan reports each sighting of a trainer as it is seen, so a trainer seen twice is reported twice and the caller decides about duplicates. next() returns None once the scan has ended, and dropping the Scan runs the backend's stop callback exactly once.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L45-L89",
+          "version": "repo-lines-v1:sha256:5aff0fc6ee3064adf2f925b2bbf814e0de6504c6a47cfc528c39468d474e9e87:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNWI0NWU3YjAzM2M4YTU5ZWY0ZmI5YTljOTA1YjNkYWEwZDhkNTc2OWVkZTE2NjBlNTdkNGZiYjUxODdjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NDA2MmYxMmQ3YmFmMTBhNzZlNzNjYmJiNThmZGE0ZTQyY2U5OTU3MjNkNGE2NGM3ZDg0Y2QzMjQ5NGZkZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmMGU3YTE4NTI0MWZiNmMwOWMxYTAwZGIyYjY2NmYzMzYyZDI0ZGEwNWI5NDAwNzU0Y2FhYjA4Y2EyMGVhYzkifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs#L1-L208",
+          "version": "repo-lines-v1:sha256:cef89c654909fb5c9a5d3bcd97756085fa756ccdeb9982e474f3ac3ff53bcc51:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5Y2VjZjdjZTNiMmU1NTljYzllM2I4ZjViNTdkZDQ0MDYwYWI2Mjc1MThjOGU0YzI3NmEyZjA1ZjFlYmZiMjAxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_a6f45f74e8634fa1b5f0b0f3df7d52b6",
+      "statement": "TrainerId is an opaque string, the device address for BlueZ, and prints as TrainerId(<redacted>) in Debug output. DiscoveredTrainer's Debug shows only the redacted id and leaves out the name, so neither identifies the rider's equipment in a log.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L14-L43",
+          "version": "repo-lines-v1:sha256:b2431f830a271202c9f0b3b9709f7f50828d04e21db923c498076e905e630ce8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0OWM1YTk0YzM2MWUwNzg3ZjRhZmIzOGU5MjdkZDUwYWZlZmUyNzhjMzE2ZWRkOTA3MTBkY2NhZTc2ZTE3ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2NWIwMDBkM2E3NjhhNDM2ZGEyM2NlZGVlZmI2MTdhNGE3NDU1MjM0OTJiNWMwY2M0MWYxZDBlZDg3MTFiMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzMTgzNTBjNWE4YmFjMjlmM2ExMTE5NzhlMzMyMzBhNWEwYWNjODBlNDNlMmU5Mzc3NWViYzNiZWZiOGJjZmIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs#L1-L208",
+          "version": "repo-lines-v1:sha256:cef89c654909fb5c9a5d3bcd97756085fa756ccdeb9982e474f3ac3ff53bcc51:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5Y2VjZjdjZTNiMmU1NTljYzllM2I4ZjViNTdkZDQ0MDYwYWI2Mjc1MThjOGU0YzI3NmEyZjA1ZjFlYmZiMjAxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad08460b17484ee49bc70831dac82cf8",
+      "statement": "connect returns a trainer that is ready to ride because both the BlueZ and the fake backend finish with the same prepare check. It requires the power target setting and power measurement features, in that order, and a missing one disconnects the trainer and fails with FeatureNotSupported naming the first missing feature.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L9-L12",
+          "version": "repo-lines-v1:sha256:cb15eaea5f7ec65c0be0ccced485a7d1e98c9a861fae355180784cbf6ddc5f15:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWE4ZDM4ZWY2MDA2MjMyMzZlZjI2Mzc0Yjk4OTAxOTAzZTY1YzI4YzA0YjliMzRlOWE5NjdjZjM3ZmE3NWQ3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODUwZmNlOTBiNDI2MDczMWI2NmEwYjJkYzFiMzQyMzk5YzM3NmQzNjY5MzU2ZmIwNGFkNzFiZmQ1MmVlMDgwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE3YjdiY2Q3YWU1NjdkNWZkMWNkODE2ZDBiMGJhNmUyYTg0NzI0ZGFmNWYzYzMwZWE2OWYzZmE0ZWEyZmZlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmY5N2I3ODdmOGQwNTYyNmVhZDI1MWE0NjQxZWVjMTY3NzQ0NjY4ZDFhYjU1MDEyYmUwYTZjODdmYjcyOTZmMCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L90-L111",
+          "version": "repo-lines-v1:sha256:54cfa9c9a4153afb0959786d2b3e551ed952af0a47df3ff738b0383a1d3c9f63:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjOTViNmM2OGIyZDYzYzAxNWY4OTA4MDg1ZmQzMjBkYmUxMTdmZTY0MWEzYTEzMjM1YmUyMjIxNmM4MzlhMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f3f23196884e4b048138aebfa31edc19",
+      "statement": "After the feature check, prepare requests control. A refusal with ControlNotPermitted becomes ControlHeldByAnotherApp, any other failure becomes ConnectionFailed, and in both cases the trainer is disconnected so nothing is left half-connected.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L90-L111",
+          "version": "repo-lines-v1:sha256:54cfa9c9a4153afb0959786d2b3e551ed952af0a47df3ff738b0383a1d3c9f63:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjOTViNmM2OGIyZDYzYzAxNWY4OTA4MDg1ZmQzMjBkYmUxMTdmZTY0MWEzYTEzMjM1YmUyMjIxNmM4MzlhMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_60f7a4d62b7d43d2a0577968ae7566c9",
+      "statement": "The Trainer trait is Send + Sync and async. It exposes the advertised features, a watch receiver of ConnectionState, a broadcast receiver of readings that only delivers readings sent after a subscriber subscribed, request_control, set_target_power in watts, set_simulation_params, start, pause, stop and disconnect. Control goes with a disconnect, so a later connection must ask for control again.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L102-L127",
+          "version": "repo-lines-v1:sha256:f5c7bce78e3e76f07a9b0863277acb8498f211b0da7906b2d598afc72731ea20:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMzcwN2I5NzE5MWFhY2MzYjYxYTcxZGFiYjY4Y2Y2YzJlMDUxOWZjZDE1MTY4YTZlZThjYTQxOWU0NzE2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMzNhNWU0MjEyYzdhNjIzZTQ0YjdjN2VmMzVmYTM1MmRkYTk3Y2Q5YjI4YTE1ZTA1MjI0Y2RhOWMyOTJhNWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3da6798f1188476e947fc893591549db",
+      "statement": "set_simulation_grade is a default method of Trainer that sends SimulationParams::at_grade, which uses no wind, a rolling resistance of 0.004 and a wind resistance of 0.51 kg/m. A trainer without the simulation parameters feature therefore refuses a grade request.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L102-L127",
+          "version": "repo-lines-v1:sha256:f5c7bce78e3e76f07a9b0863277acb8498f211b0da7906b2d598afc72731ea20:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwMzcwN2I5NzE5MWFhY2MzYjYxYTcxZGFiYjY4Y2Y2YzJlMDUxOWZjZDE1MTY4YTZlZThjYTQxOWU0NzE2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMzNhNWU0MjEyYzdhNjIzZTQ0YjdjN2VmMzVmYTM1MmRkYTk3Y2Q5YjI4YTE1ZTA1MjI0Y2RhOWMyOTJhNWMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L142-L160",
+          "version": "repo-lines-v1:sha256:238ce076e44cc9fb7a6dcd81717c4228012ea93d169d6a20c90de51deb43cf5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlNzNiMzIwNjM5OGUxNTJiN2MwMDRjMWYzYzg2MjNiM2RiNGM3ZTZjMWNkZDNiYjc0ZDg2MDQ4ZTkwMzk0NGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmZDZhMThlNWQ1NDg3NmQ3MjU4OWU4MWM1N2QxZWQ4NTExYTIxOTEwOTYyMTJlZThhYTIyYjc3MGVjOTI0M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YTQzMDA4NmQ2MWVjOGRhM2NmMWJiNTRhMzljNWQwNjg5MzI0MmE5NzZhNWMxNzdmMGI2ZjdhMjk5ODRhYjEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/trainer_defaults.rs#L1-L159",
+          "version": "repo-lines-v1:sha256:a9e84240a54e00d0e75d694c353ca610cda34543ca5f99f197f646cd2fc5be2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiYzQ2MDFhZGJhZGI3Y2RmMzFmMDY1NDc4MmZiMmE3YmE0NGViNmU1NjA0YTlhNGI2ZDdiZmFmY2E0ZjUyOWIzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_08ece6401144410c9a0b87df220ce71f",
+      "statement": "Features holds eight capability flags (average speed, cadence, total distance, resistance level, heart rate, power measurement, power target setting and simulation parameters), Feature names each one, supports and without query and remove one, and Display gives the words a rider reads, such as target power control, which the trainer dialog puts into its error text.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L17-L27",
+          "version": "repo-lines-v1:sha256:007c52e72187aa77db428704136b22f6a7ed36b92fbb8812b1d5773242661d62:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0OWI4NDQ4YTIzMjRhMDJlZjIxZmEwYzE4MTkwYTI4NjNlNzVkMmE0ZTA4MGIzMzExYzFiYzNmN2RjZTUwN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkMzUzNmUwOWNkNzJmZjFiNTA0ZWMzMDZiMDNiZWRlMGU1MGY2MjhhNTg1ZTM4ZDQyMjc1OWUzYmU3M2NhODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjYzgxZTNkYzNjZDgxZTU3NjNmMTMzMThlMTVhMWU1ZWI1NGMxYjBjMWJmZGQwYTFiNzRjOTgwZTA1OTkxOTYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L30-L40",
+          "version": "repo-lines-v1:sha256:61a85b7d636ed205c639530159a533684c535a5bc8059d11a9755b91a55be45b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3MTZhZjcwOWZlZDM0OWNiNzdjYjRkYTYyZjk2ZjI3NTEyMmE4MzEzMTRlNGM1NmNkZjdlOGI4ZmZhNDFjZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhZDFhMWViNTE2NDUxMjkyN2YyNjBiZGYzMDk1ZTQ0ZGIzODNjYmZlMDU1OWVhY2FiNmM1MGQ5NDE0ZDRiMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkM2EzMGEzOTYxNjZlZDlkZDI3ZGQxMjcxYTVlYzk5YmZkODAzNzhkMWZjODNhZTRjMGUxMmQxNzdiOWJhN2QifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L43-L88",
+          "version": "repo-lines-v1:sha256:705213fd7309fc55e8913441da3f552ce94da6f594397c43ad054b681abb09f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYmRmYTE1OTQ5NWJkN2U5NDJjNzEwNTM2ODEzYjFiZTBiMmNmYzVhZGMzOGU3ZGU0ZWZmZGUzNTNhYzgwNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNzYyOWIyNDc4MDBkZWI0NmQyMGFiMDY0NjQ2NmU0YmI0MWI4MGUyZjljYjFmODdlMzI2ODJjMzEzOGI5NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0Mjc3MmQxNWI3MjNiM2ViZDQ1NzY4ZTM4NTM3NDUxZjBhYTc2NmJhMGM5MDhkY2JjNGE4ZWVkNDBmMzE2OTMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_dialog.rs#L268-L278",
+          "version": "repo-lines-v1:sha256:76ad01847c72b2c4cafdec30d67629ffe66857cf31ebc68b4ecfaf49ae59d74c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmM2M1OGVmZmIxYzE5MmU4ZDkwM2M0YTE0NjkzZmUxMzdjYTViMmUzMDBkNTczNzA5NWU0NWFkOGQwMjhlMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f1e4975f1af427aab304f033b2a7cbd",
+      "statement": "ConnectionState is Disconnected (the default), Connecting, Connected or Dropped, where Dropped means the link went down without the rider asking, which distinguishes a lost trainer from a disconnect the rider requested.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L90-L100",
+          "version": "repo-lines-v1:sha256:ef031bd37d177247c8f1b95ffaf7339d26d619422774b525a2a9c0bf71ec5505:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0OWI4NDQ4YTIzMjRhMDJlZjIxZmEwYzE4MTkwYTI4NjNlNzVkMmE0ZTA4MGIzMzExYzFiYzNmN2RjZTUwN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTE5NDhmZDA5ZGJhZDE2MzIwZGQxMzY2M2NmNjU2YTk1NTE1ZTEzNjM2MDQxNGFmMjBkM2RhNGE1OGRlMzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiNzUxNmZlMDJmMDc2NzQ0ZjEwNDI0ODYwZDAwNTI2OWRjZDUxMjlhNWQ4NDBiMWEwNmM2YzZhM2I3NjcyN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4ZWQ5NWMzMTgwYTE3MjAwNjYxMGY2OGFiYzA3MDlhNDg1YWIyZjYxNTE2N2RhODk2ZjYwNTI3NGYyOGI4OWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_086e5a7312a448cf8e19b7f1bdf929da",
+      "statement": "A Reading carries optional speed in km/h, cadence in rpm, power in watts and heart rate in bpm, each None when the trainer did not send it. Power is a signed 16-bit value because the FTMS specification allows negative power.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L130-L140",
+          "version": "repo-lines-v1:sha256:4a2b195da5f5d3c38a36e75bd70891dfd7e8b84a4277077bfb065d042a3c0937:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliODAwZjBiZDg1MmM2MzIxZTQwNDVkM2M2NWI3NTJjYjA3ZDU1MzI2Y2EzMTU3N2E0MDk3YzM0NWJiNzExZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmYjc5NTllYjUyMzkwMjBkM2UzYmFkYTUyYTVmMWE5YjM1ODE3ODZhYjVkYmYyMWY4ZDU1MGRiNTcyZTA5OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhNTE4ZThjOWFlY2ViNWY0YmM5ZWNhYTY0YzE2MjcwODkzNmVmYTYxMzkxZWY5NWI5OThkNTllY2U3N2NiZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzNzJmMWI5YjhmYjE3ZTBhNGJjYjkwNTYzM2U1NWFmOTNkMmUwZTBiMTg5ZTI0Mzg4ZTliNjBiMjI2NzE0NjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3447f939bbae40f8a959f8b55e90dcce",
+      "statement": "TrainerError is the one error vocabulary shared by every backend, with a rider-readable message for each variant: Malformed, FeatureNotSupported, BluetoothUnavailable, ControlHeldByAnotherApp, ConnectionFailed, NotConnected, OpCodeNotSupported, InvalidParameter, OperationFailed and ControlNotPermitted. The trainer dialog gives only BluetoothUnavailable, FeatureNotSupported and ControlHeldByAnotherApp their own text and reports every other error as a failed connection.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L162-L197",
+          "version": "repo-lines-v1:sha256:d7524152ee15d3969dc2075479343b6bc93f4b58834e3787a843cb0dbb4fa971:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyMDkzNzQyYTk3YjExM2Q2YWQyYjRkZjk3M2NjZDIxYWMzOGI0NDNmMjBjY2YwM2I0OTZjZWNmYWQ0OTQ3NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyN2I2YzQ5MjgzNmNkNTcxNjE5NWJmYTcwZGE5NWI0MmNkNDU3OTM5OGZmNDdiZDQwZTIzNjJlM2MzODRlZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_dialog.rs#L268-L278",
+          "version": "repo-lines-v1:sha256:76ad01847c72b2c4cafdec30d67629ffe66857cf31ebc68b4ecfaf49ae59d74c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmM2M1OGVmZmIxYzE5MmU4ZDkwM2M0YTE0NjkzZmUxMzdjYTViMmUzMDBkNTczNzA5NWU0NWFkOGQwMjhlMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff5a5eece8454872b180eb5c73d5bbec",
+      "statement": "The app sends a ride's commands to the trainer through one function that maps Start and Resume to start, a target to set_target_power with watts clamped to 16 bits, a simulation grade to set_simulation_grade, and Pause and Stop to their calls.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs#L97-L110",
+          "version": "repo-lines-v1:sha256:a6d706b47cac7bde899d21d18a1b716ae5a0746d9f521685335ac565463ebcfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNmQ0ZTM3NWYwYTdkNjAwZjFlYjRjNzY4Mjg3YTVjYThlMjRjNDZkNDM0MTE0NjI5Y2ZmNjkxMTNlOGZjMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2NTY1MGYyOGE3NjAwOTQxMDYyY2E2ZDU1YzI3MzhhODFlN2ExZDM1M2I2NDMwNTY3ZWEwOWM4NGU5NDY5ZjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_34d4bfab8d8445c1af4fd8818541826a",
+      "statement": "The trainer status component drives the backend: it starts a scan with backend.scan() that forwards each sighting, and when a trainer connects it subscribes to the trainer's readings and connection state at once, so no reading is lost before the status starts forwarding them. Neither the link nor the connected trainer shows in debug output.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs#L25-L49",
+          "version": "repo-lines-v1:sha256:10e5f4af4bad38041ab1e5afc35456b7b1c4f6b1d3407a7ca0957314423d5c11:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMDQwZGU4NThkOGQ1OTc2MDM5NDAyNDUyN2MwOGQ4ZGQ3YmZmYTYzNTMyM2U3NmJiM2VjNmVkYWQ0MjY3M2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4ZDA3MDUxYzJjMzRlMDUxZWNjOTNmMDkyZjE0OWY4MmQ3MmU1M2VmYzE4NzZjY2Y3MDRhZDY0YWNlYWNjYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiMDViMzM3MTgyMWM3Y2YxNTA1YmI1ZjA5MTZjODFmNDU5MTA0NzZmN2Y3OTZkMzk5ZTQ4NGUwM2U5YWNhNWUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs#L401-L420",
+          "version": "repo-lines-v1:sha256:c8f46f2064990ed3e4cec35aa83996aff3d00283dae7550f1c21f2d2735de3eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZDYyNzU2MDEyYWU1MTZlNmQwNTUxYjIwNDQ1NjFiNDE4YmYzNDk1YjVkM2E1NzQ3NGRmZjc4OGFkN2E4YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNjQ3OWNjMjMwNDQwZmQ0MWU4MjI0MjE4Njc5Njk4NTU5ZDI4OTNiZDY3YjQzODBhZmFiODExYjM4YTU1YWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2M2Q4MzZjNTI4NmQ0MWQxMGFiZTI2MWM5NDM2MzJiOTcwMzQ2YmQxYjNmZDllNzRmZDNkYjMyMzY5YTNkMzQifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs#L57-L72",
+          "version": "repo-lines-v1:sha256:8e4326e875aaed42ad084670be883f8ee1ac429f991952da3400ab316dcd4328:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmZGMzMWQwN2E3NTRhMTk4MGRhNjZlN2Q4OGM1NjIyZDU1MjQ1Yjc2YWNkZTQ4ODBlZDJlMWNkMjMxZjIyM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlZWYwNGM4NmYyYTNkMWIzMGQ1NmVmNDMwNjVmYmRjMWVkNTEwOTYxZTM3Yzk4M2IxNmNlYjIxMDJhYzQ3ZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1YTFjMDEzYjEwMDhlYWQ3NGFmODJhNWQ0ZDkwMGU2YTlhM2VmYTRlMDk0YTQzZGZmNjA0YmQyZGQ4MmVlNzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfdcb11269ab4f7ba7a1f846f04f3195",
+      "statement": "FakeTrainer checks requests the way a real trainer does. A request needs a connection (NotConnected), a gated request needs its advertised feature (FeatureNotSupported), and all requests except request_control need control to have been granted (ControlNotPermitted). It starts connected with control not granted, and request_control grants it unless the test called refuse_control.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L158-L220",
+          "version": "repo-lines-v1:sha256:45bc60df878f2b6eb569726e8ebb1ecd7fc39f49d1d36cc88397753ed29ae12d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMWNhMTFlNDBiYmM3Y2Q2NzYxN2Q2NDVjY2M5NzQ0ZTJmYzE2NzgxZTEzNDM4MzhlMjdiNjQwYzgyZDE0ZTgifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L45-L156",
+          "version": "repo-lines-v1:sha256:a27097f16d04b956deacedde432ada04beea068cc391c71404548b2f9565cbb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOGJlYTdlZmQ0OWUzNDhiYzQ1ZTQxMWExYjEyOTQ5OWM3MjBkNzcxMTBkNjQ4MjZlYjgzZTczMDQ1MzY1MGRhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MWQ3YTFhYjUzZTRjYWE0OGQ4MWJlYjhmN2Y5NTBjYTM1OTYwYjA3NzYwOTg2NDllNDk3NGZkN2RiZTVmM2I4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzZWRlMjQ3NzVmOWY2NTA2NzBhOTkzYmYzYTcxYThlMDI2MWM3Mjg4MGFjMWQyZWUyNmUyM2M4NGQzYzZkNGE2In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_1ceaef7460fe40498d8d524114800b3b",
+      "statement": "FakeTrainer lets a test inject readings to every subscriber without error when nobody is listening, drop the connection (which revokes control and publishes Dropped), and change its features. It records what it accepted: the last target power and the target history, the simulation parameters, the run commands (Start, Pause, Stop), and every request in order as Run, Target or Grade.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L158-L220",
+          "version": "repo-lines-v1:sha256:45bc60df878f2b6eb569726e8ebb1ecd7fc39f49d1d36cc88397753ed29ae12d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjMWNhMTFlNDBiYmM3Y2Q2NzYxN2Q2NDVjY2M5NzQ0ZTJmYzE2NzgxZTEzNDM4MzhlMjdiNjQwYzgyZDE0ZTgifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L17-L31",
+          "version": "repo-lines-v1:sha256:c26f23e1d974b8e9d34e6da01df193129ac889c59be330c139dd3e293b380175:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNmU5MDg3Yjk3ZGY5OTVjMzhlNjBkOTcyMjg4ZWZmMjM3NzhkYWJhMTY4NTIwNDRlYzRjM2I5YTg1NjgzMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ1MjBmZDNlNDMyZDk1ZGE2ZDI1ZWNhNWUwNTllYmY5YjA0MzMyOWUwZTUxYjUxNjk4YmIwOTU0MmM4YjNiM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhY2NhMjJkYmE4YjdhMzZmM2NjZDA4MzBlYTcyMmJiMjIxMjAxMzQxMzU4MmNkYTQ5ZmZjMGZiYjRkNjZiNWIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L45-L156",
+          "version": "repo-lines-v1:sha256:a27097f16d04b956deacedde432ada04beea068cc391c71404548b2f9565cbb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOGJlYTdlZmQ0OWUzNDhiYzQ1ZTQxMWExYjEyOTQ5OWM3MjBkNzcxMTBkNjQ4MjZlYjgzZTczMDQ1MzY1MGRhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MWQ3YTFhYjUzZTRjYWE0OGQ4MWJlYjhmN2Y5NTBjYTM1OTYwYjA3NzYwOTg2NDllNDk3NGZkN2RiZTVmM2I4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzZWRlMjQ3NzVmOWY2NTA2NzBhOTkzYmYzYTcxYThlMDI2MWM3Mjg4MGFjMWQyZWUyNmUyM2M4NGQzYzZkNGE2In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_8344d21055ce4ce4889f9a92b888c936",
+      "statement": "FakeBackend does not announce a trainer when it is added. show sends it to every running scan like an advertisement, so a test controls when the rider sees it. It can also switch Bluetooth off, which fails scan and connect with BluetoothUnavailable, make a trainer refuse control, and fail the next N connection attempts with ConnectionFailed before succeeding again.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L222-L369",
+          "version": "repo-lines-v1:sha256:8e47ea86e91ea98f871288e3255021aaf2eb9964bb0ed2e9103e72e9c10c3412:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzODFmMjE5MDBkNDA0ZTIyZmEwYTYzMjI3Y2U0N2M3MTY5MDE4Y2JkMGNjMjFlMDI1NDc1YWQ2OTNhMDBlZjBmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3YmM5OGQ2YjBkYzQ5MmM1MDE2ZGYxMDgwNWEzYTU0ZWI5YzE4NGE1YTYxMzdlN2Y0YmVjZmEwYzIyMDU1MGQwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5148d6c242f24a19a69faecb5717e839",
+      "statement": "A FakeBackend connection counts the attempt, checks Bluetooth, the failing counter and the device list in that order, builds a FakeTrainer with the chosen features, remembers it as last_connected, and passes it through the shared prepare check. A trainer without the required features, or one that refuses control, therefore fails exactly as a real one would, and an unknown id fails with ConnectionFailed.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L90-L111",
+          "version": "repo-lines-v1:sha256:54cfa9c9a4153afb0959786d2b3e551ed952af0a47df3ff738b0383a1d3c9f63:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjOTViNmM2OGIyZDYzYzAxNWY4OTA4MDg1ZmQzMjBkYmUxMTdmZTY0MWEzYTEzMjM1YmUyMjIxNmM4MzlhMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L222-L369",
+          "version": "repo-lines-v1:sha256:8e47ea86e91ea98f871288e3255021aaf2eb9964bb0ed2e9103e72e9c10c3412:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzODFmMjE5MDBkNDA0ZTIyZmEwYTYzMjI3Y2U0N2M3MTY5MDE4Y2JkMGNjMjFlMDI1NDc1YWQ2OTNhMDBlZjBmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3YmM5OGQ2YjBkYzQ5MmM1MDE2ZGYxMDgwNWEzYTU0ZWI5YzE4NGE1YTYxMzdlN2Y0YmVjZmEwYzIyMDU1MGQwIn0"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs#L1-L208",
+          "version": "repo-lines-v1:sha256:cef89c654909fb5c9a5d3bcd97756085fa756ccdeb9982e474f3ac3ff53bcc51:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5Y2VjZjdjZTNiMmU1NTljYzllM2I4ZjViNTdkZDQ0MDYwYWI2Mjc1MThjOGU0YzI3NmEyZjA1ZjFlYmZiMjAxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_a36ebbf9d3344405986f4b36bdc0e34e",
+      "statement": "ReplayBackend wraps a FakeBackend that offers a single trainer advertising every feature except total distance and resistance level. Its connect must run inside a Tokio runtime because it spawns the replay task, and ReplayBackend::new panics on a replay speed that is not a positive finite number.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:d737eaf857156942da70ebd2b2957473763b113128d3f33b49d9d8ff7f793d9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY4YTZkYTNiMjVkYjE1MzAxZDFiNWViYTM2OGU1NTM1ZWQyNmE3ZWM1ZGQ2YTE4ZTU3YmI2ODkxNTgxNjNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZhMjdkOTZlNzVmZTZmMjNmNDY2NjJlYTNhZDcyYTI0ZTJhYjZkMzZhYjdhNzhmMTllZThjM2Q1NzBjMDE0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRiMDgxYjg3MzEwZmMwYmViM2I3OTMxNjk1ZWZhYTYxMjU2ODhlYTA1NjFlYzM4NTY5YzgyMGEwODVlYzE1MSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L226-L283",
+          "version": "repo-lines-v1:sha256:88902654dbe2b1302a5ca37f591e011497b754da661542d8b8668c29d3e0f82e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxZTAyYTBmMTViYzBjMjcyYWQ4MzMxODQxY2M5YmU2YmQxYTgyZTJlOGFhNjE3MWE0NTI0ZDA4MzBjNmJkMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyOTdkMWYzODZkOTNmMzQ0YTcyOTQyZjE1MTgxNjcwODU3OWJkYTA3NDc5YmZjNDVlYmRhZmFhYTc2NjhhZmEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/replay.rs#L1-L322",
+          "version": "repo-lines-v1:sha256:48be78b965007a48f768d09f2d07e663beea1605f6be25982fc796e7f2406fa1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3NDM0MTE4YWU2NjEyOTVhNTJjMjQwODRkZTEwMzMwZGQ0ZTM3NmRlMzhiN2I1YjQ0ZjA4OGIwOTJmOWNjMGFkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f31202737f346519ee2548380ad901b",
+      "statement": "A replayed trainer sends the readings of a recording at their recorded times whatever the ride asks of it. It accepts target powers, grades and run commands as the fake does and ignores them. The recording plays only while the trainer is running, a pause holds it, a stop rewinds it, and it starts again when it ends.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:d737eaf857156942da70ebd2b2957473763b113128d3f33b49d9d8ff7f793d9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY4YTZkYTNiMjVkYjE1MzAxZDFiNWViYTM2OGU1NTM1ZWQyNmE3ZWM1ZGQ2YTE4ZTU3YmI2ODkxNTgxNjNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZhMjdkOTZlNzVmZTZmMjNmNDY2NjJlYTNhZDcyYTI0ZTJhYjZkMzZhYjdhNzhmMTllZThjM2Q1NzBjMDE0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRiMDgxYjg3MzEwZmMwYmViM2I3OTMxNjk1ZWZhYTYxMjU2ODhlYTA1NjFlYzM4NTY5YzgyMGEwODVlYzE1MSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L156-L224",
+          "version": "repo-lines-v1:sha256:19c1a1e7a6918c4d103fa7ffdbab6dffb7058073caa4ea89e24fd4d33d6b649f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ZWJhZDNjZWQ0NDg3M2FmYWE0MmU5NzdlMjBhNDExODI1NDgyNjE1MTgzYzYxZDUyOTQxMGZkMzQ4MjViMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiODA1OTIyMGNkOTIyOWVmOTcwMTZmN2Y5YWZhMGNkOWZiZGQ0NzM3Yzc5MzgxN2Y1NTNhYmFlMjQ1YzRmYzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2ef882074d49497da763c4445dc15ee9",
+      "statement": "Recording::parse reads CSV text whose first non-blank, non-comment line must be the header seconds,power_w,cadence_rpm,speed_kmh,heart_rate_bpm. Each row has five cells where an empty cell means the trainer sent no value, power is rounded within the signed 16-bit range, heart rate within 0 to 255, rows may not go back in time, and an error names the 1-based line of a bad row, a missing header or an empty recording.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L14-L34",
+          "version": "repo-lines-v1:sha256:946d2415830d38ee3d8e6797edb6ab9b0b60660bdd1c4fc0012af8428553552a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YzMyODUwNjExY2MzZTg0ODExZmNkOGYwYTU3MmQ4ZmEwNjViNjE4M2U2Mzk3Y2E2NzQ0YWU1NWM4NjZlYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzNmJjZDRiNWNiNDQ0ODE5YWY4MGE5MTNmN2RmYTUyNGNmZjBjYjFlMWMzM2E4ZjQzZjRkNjJlNjQxNzgzNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1NmMyODEwZWUyMmEwYmZlZjI0YmMxYTMxYTQ0NWFkZjViODdmMmFhODdjNTliNDAyMTVlMDRjMWRjZGE0YTEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L36-L154",
+          "version": "repo-lines-v1:sha256:a37cb73593784a78194221f63db43b5d06033c55dad30dea4925846ae6f95776:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2MzA0YjYwMTg0Mjc2N2JmOGVmMDkwMGFjMmI2NGYzMWFlNTE1M2I3NTNiZmRmYjE1NDcwZTA4ZGI3MjRhYzgzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3MTkyZTc5MTM2NThhZWIxMTA1ZjJkY2NlY2QxODBkMWEyNmVhNzlhYmQzOGU5ZWRiZWRjOTcwMWEyMzk3MjQ2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1NzZiZTQyZTRjMTQ0MTI5YTAzYzI4OGZiNmUyODllZThhZWNlMzY0YWM2YTRhMDUwNTFhMjY1OGU0NGNiYTM4In0"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/replay.rs#L1-L322",
+          "version": "repo-lines-v1:sha256:48be78b965007a48f768d09f2d07e663beea1605f6be25982fc796e7f2406fa1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3NDM0MTE4YWU2NjEyOTVhNTJjMjQwODRkZTEwMzMwZGQ0ZTM3NmRlMzhiN2I1YjQ0ZjA4OGIwOTJmOWNjMGFkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a5be6b8cd724c0d9df027f8a07ea33d",
+      "statement": "Playback holds no clock. The caller says how much time has passed, advance returns the readings that fell due, oldest first, each due exactly once in the stretch that starts at its time, nothing is due while not running, and the recording loops at its period. This makes the timing testable without waiting.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L156-L224",
+          "version": "repo-lines-v1:sha256:19c1a1e7a6918c4d103fa7ffdbab6dffb7058073caa4ea89e24fd4d33d6b649f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ZWJhZDNjZWQ0NDg3M2FmYWE0MmU5NzdlMjBhNDExODI1NDgyNjE1MTgzYzYxZDUyOTQxMGZkMzQ4MjViMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiODA1OTIyMGNkOTIyOWVmOTcwMTZmN2Y5YWZhMGNkOWZiZGQ0NzM3Yzc5MzgxN2Y1NTNhYmFlMjQ1YzRmYzAifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/replay.rs#L1-L322",
+          "version": "repo-lines-v1:sha256:48be78b965007a48f768d09f2d07e663beea1605f6be25982fc796e7f2406fa1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3NDM0MTE4YWU2NjEyOTVhNTJjMjQwODRkZTEwMzMwZGQ0ZTM3NmRlMzhiN2I1YjQ0ZjA4OGIwOTJmOWNjMGFkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a48d4c0b3fd4ab18d3bf385e747c544",
+      "statement": "The replay task holds only a weak reference to the trainer and stops when the trainer is dropped or no longer Connected. It advances the playback by the real elapsed time multiplied by the speed factor, feeds new run commands to the playback, and waits until the next reading is due, clamped between 1 ms and 20 ms. While not running it sends an idle reading with zero speed, cadence and power and no heart rate once a second.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L14-L34",
+          "version": "repo-lines-v1:sha256:946d2415830d38ee3d8e6797edb6ab9b0b60660bdd1c4fc0012af8428553552a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YzMyODUwNjExY2MzZTg0ODExZmNkOGYwYTU3MmQ4ZmEwNjViNjE4M2U2Mzk3Y2E2NzQ0YWU1NWM4NjZlYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzNmJjZDRiNWNiNDQ0ODE5YWY4MGE5MTNmN2RmYTUyNGNmZjBjYjFlMWMzM2E4ZjQzZjRkNjJlNjQxNzgzNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1NmMyODEwZWUyMmEwYmZlZjI0YmMxYTMxYTQ0NWFkZjViODdmMmFhODdjNTliNDAyMTVlMDRjMWRjZGE0YTEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L285-L326",
+          "version": "repo-lines-v1:sha256:10d7047f2f2e4e462b9531217297c0dcb217be82be949c940c0fc1f18f03b1ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZWJkODIxMGUxMzc5OTk4NmRmNWM0NzFkZThhY2UwNzk1ZGU5ZjNkZDgyN2NjNDg1MmY0YmFjNjJiMjkwN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_69832b91721f4c7a9ab74a2a1203ba76",
+      "statement": "The replay example runs the real application on a ReplayBackend, with a ScaledClock that runs the ride clock at the same speed factor as the recording so the two stay together. Without --replay it plays an embedded synthetic ten-minute sample ride built around an FTP of 200 W, and --speed must be above 0 and at most 1000.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L1-L5",
+          "version": "repo-lines-v1:sha256:a32305bdc6ff5c72b5a350fb897b8bf08eff11be98e31db70f78c994027c53d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU0ZTNlYjFjMmUxNzIwMjMzYzc1Yzg0ZDlhODIwYTcxZjY1MjJlYTg1N2ExOTg1Nzg3M2E0MmVmOTNmZmI5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODViZmM1YTdlZDcwYjk1MzdkMDA0MzkwOTZiZjJkOWZhYzQ5OTQ5NjMzYzE3Yjg3ZTgyNGZjOWE4MjY0YjBjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzgxODI3ZGRkNjI5ZDYyYWZlOTA2NjA5YWYzZjg3OTNjZWI0NzkwYjNmZDU0ZGIzZTIyNTQ1YzRmMjY1MzYyZCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L25-L52",
+          "version": "repo-lines-v1:sha256:b92568db240e3bed01e1ee5d563f1f501112df607210e1e12950a0da3379b3c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MjY2Y2NiYWE5Yjk1YjJjYjRmNzNkYTI5NjExMDMxZDI2ZjQ3MDczM2ZmMzg1YWJhN2NmMzdmNDA5NDk3NDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MzY2OTI2OTZkYWFkNGI2ZTAzNjM1ZDc5NmIxN2MxZDMxYWYxY2Q2MzA5OGNhZDM5ZjlkMzdkZGNiMTc1ZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczNTNjNzMwZGFhNmM2OTNkMDNlOTlkMThmNWEzMjBhZjBiNmQ1MzgzMmQ1MzZiYzQ3Y2E4MGJlNWQ1NDJlNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzNTdlYTJmZjUxZDY5MzUyZWFjZGMzMzIzZjQ0YTlkOGQzOTJjYjYxOTAwYzFhY2ZmMDQ2MjAwMGIxNDcyNzkifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L54-L87",
+          "version": "repo-lines-v1:sha256:826db88b8eeeefc1a8a5014b3c75f4ce5dda4ca329c14823b746ab4949be4163:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYjQwNWJhMWE0ZGQyMmNiZDc3OTBjMDczNzJlNDI3YThhMzk0OTJiZmU3NDIyMGQ4MWFiYTIxOWQ3MTZmNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlOGVmYzRkZjE0ZGUyZjVhZjhlNGRhOWVjN2UwZjcxZGFiOGQzMzk3Mzk2MjdmNDc2ODYwYjliMWU5Y2Y0NWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4ZTM5NzlmM2UwNWEwM2VhMTRkYjJiNjk3MDcyNzQ2ZmE2ZDYzNDZiNjU5ZWQxNWJiZGRiZTRhNDUzZTdiYTIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L89-L159",
+          "version": "repo-lines-v1:sha256:7c31d673ba7bcb1f728f95c4fbcc55d56429226e84bfe05bd9d41cf5ce998d30:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MGVmZTllZjc1ODNhZDJkNTU4ZjlhYTMyZGNhMzU4MTM1NTY5OTZjZmJjMDYyNDYzYWYzOWJjNDBiMDMyMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5NWQyN2MwYWZhNTVkNDQzNjMxNmFkMzIyZjVlMWI3YTgwNThlMWMyOTkyOTUyYmM4MjFiN2Y3NDAzNjIxMTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_edb17055e49e4fa892d27030c3dc0806",
+      "statement": "The replay preview is kept apart from the rider's own data. It uses its own settings and workouts folders, seeds a settings file with an FTP of 200 W only when none exists and leaves any existing file alone, and gives the application ID a .Replay suffix so it runs beside an installed Flywheel instead of activating it.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L80-L159",
+          "version": "repo-lines-v1:sha256:85880322ebfa9eaf62e97792c66681329136319a9235b02bf8f6c211638cceb5:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMzhkYzQ5MWU5MGYyZWY2N2FjMjcwZTE1MjI5M2Y3NjMwNTA2YmE4YWNlZWYzZTY1NGQxNDEyYWIzOWEzMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_386fb7fcae2e495db3313badb05c240f",
+      "statement": "A test keeps the replay example's sample recording valid: it must parse, last exactly ten minutes, contain a gap of at least ten seconds to preview missing readings, and swing from below 140 W to above 220 W so the chart shows its whole range.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/replay_sample.rs#L1-L46",
+          "version": "repo-lines-v1:sha256:c5302334916981faa4995a56c6d096a8f74726e0f710370a21c1facf277484b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YmZkMzZiNzg0OGM3Y2UyN2Y3ZGU0YzcxMGM0NmYxYTBhNjA0ZmY3YTJlMTIwMGE5ZGMyOTdjMjMyNDQyZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

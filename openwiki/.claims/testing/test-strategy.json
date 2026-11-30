@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:902ba99ec514b69d4fb0d9cc4b3bb8cbe2b4ff936972d79345ff7e5e434fd50a",
+  "claims": [
+    {
+      "id": "claim_60ea63cf06e14d75989227f5ed504f13",
+      "statement": "ADR 0003 decides that the interface is tested by building the real relm4 components under a Broadway display and driving them through their widgets, with the trainer replaced by a fake behind the Trainer trait, while logic that needs no widgets lives in flywheel-core and is tested without GTK, and real Bluetooth behaviour is checked by hand.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md#L1-L10",
+          "version": "repo-lines-v1:sha256:5e08cf6e24b0d8986b51b18d14ea8e5cb685c904a01d60fa9bf3abc25c3e8c2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OGZiMTViYWZhMTJiMmVkNTg5YjkwNzU4YWFmYTgyMjVmN2FlODRhMTMyNDg5N2FlOGRiYTE5YWVjZTliNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1NWEyZDVhM2I2YWNhMDk5MzEzOTZlMDZkZGRiMzBiZTdiOWMwMzVlNzQ4NjIxMTIwNjZjNmY4ODE5NmE5YjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46ec200ff76e46c39d75cc32f9b6a6d4",
+      "statement": "Cargo runs every binary built for a Unix target through dev/test-run.sh, which is configured as the target runner.",
+      "evidence": [
+        {
+          "resource": "repo://.cargo/config.toml#L1-L3",
+          "version": "repo-lines-v1:sha256:60265671239bc4d1e88d22413d497aef25b9ff5f452f91d17c78002d6027777d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZiY2VjMmM2MmY5Yjc1M2FmYmI0ODM2OWE1YWJlNjk0MDUzMDc0OWY5MDY4NzI0YmI1ZmQyODYzNGZhZWY4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhmMGY2YzVkMmI4OWE0ZDc2YTIxMzhkMzBjMGJlNWY4NmQyYTdiOGRlZjIxMDNjNDU3NTQxZjBjNjFlNDU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4cd870d26ddb4b10b70987bba5a498a0",
+      "statement": "dev/test-run.sh changes only test binaries (paths under a deps folder or under build/<package>/<hash>/out) and runs anything else unchanged; for a test binary it creates a temporary folder, points the XDG data, cache and config folders into it and the session bus address at a socket that does not exist, runs the binary, removes the folder and returns the binary's exit status.",
+      "evidence": [
+        {
+          "resource": "repo://dev/test-run.sh#L1-L16",
+          "version": "repo-lines-v1:sha256:5b33b85b19b140429a82d8db8ca6bd0c4892d0224cde6c85a195f54ff6b4b911:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDc2ZDNkMjhkMjFlMDIwMTJiMjBlYWY3ZGJmNzU0MDlhNjI3NzEzNDQzOTAyNWYyODJlMzY4ZTMzMDVhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZDc4MTllYjQ2MjQ5OWQzZTJlZGQ1OGJlZGQzNjczZDkxNDc2OWIyODAyNTgzYjVlYmY1OTM4MmQ3MTA2MDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a493a928f1f4cf1a9787ace66abb789",
+      "statement": "crates/flywheel-core/tests/isolation.rs fails if a test binary's XDG folders are not under the temporary folder or its session bus address is not a nonexistent Unix socket path under it, so a binary run outside the runner is detected.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/isolation.rs#L1-L41",
+          "version": "repo-lines-v1:sha256:4b80003753c532e8fffb5f90afb3c25570787a66a187daccff995711199149e2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYzQyY2UxZGVmM2ZkMDBlN2U0NWM5YTZjN2EzN2FmNGY0ZTJhMTRhMDJiMGQxZjFhMWRkM2I1MjlkMjcxZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a50dad0c970148e585295b2ac524095f",
+      "statement": "The UI test harness runs every interface test's body as a job on a single GTK thread started by the first test of the binary, because GTK belongs to the thread that starts it; a panic in a test is caught on that thread and re-raised in the calling test, windows left open are destroyed after each test, and deadlines of 60 seconds per job and 600 seconds in the queue apply.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:61289b6b7ac6bdbc9ad01bb53eb08ba5bbe59c37a081f07b80d3b4628b48aa7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFhNWZmMjUwNjE1MzY5YzFhNzc0YjM0YjE5ZTBiODU0ZDgzODNjY2NmYTI4ZTkxOWRjMjAyMjQ0MTNjNzNkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGM5ODczZThjMTFlNmMzMjE5Mjk5MDZmMzIwNjNlYTMwNjEwZjViOTNhOWQ5MjAwYjU5MzdhZGExYWFhMmVhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRhZjk1ZGIyMmNiMDY3MjYxY2Y3Y2VlOTdmMGEyNWFmOTBmZGZkZTMwNWI4MDkyNjIwZmRiMjcxMzhmMWNhNyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L24-L37",
+          "version": "repo-lines-v1:sha256:478392e2a7f36b9c98b96ba850ebd5c99cf16d25ba06d62412eee79872f841a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2YWQ4YzhlOTU5MWM3ZDhmYzI1ODc1OWE1ZDhiNmI1MDFlYmI3N2ZjZGVjMDc2MTY2YmY5OGNjNzk2ZDdjZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1OGFiOGM5MDgwYWIxYTgwODk2MjUxMWVmNzk1NmJmZGY2MjBiZDBiYTZlYWRkY2UwNjdlMjQzYTZiM2NjZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiNzUxOWE5MTE5ZmM0MDM1MGVkYTIwNjMyYmEwZjAwMzk3NjJkZDA3MWM3NjNlODVhN2JhZjI5NjEyOThlMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5M2RlODc2NzdlYTI1NDQ4MzhiMzNhYWQ0NjFiYzI4ZjA2MmEwYzdmMzAyNTU2MGQyYjRhNzdmMzVhMTNlY2MifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L276-L291",
+          "version": "repo-lines-v1:sha256:19d39e490ab05983ef11939346408efb190bae936dadab7f84805745729b9eb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZDcxZjdlMDFlZDZiMDA4MTZkNWZjMzRjYmVmMmNiYjdjMDdlNmY1NWU4ODdhODFjODJhYWRiZjYyZjllNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5YWFjNTRlZTgxZTVlNWM0NjRhMTQ4NTBhYzRhZjU4NWQ4MTk5NjNmNDI5MDQyZjBhNWUzNmU4Njc3ZmNiZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L63-L121",
+          "version": "repo-lines-v1:sha256:5d91ff95dde649ea311d4fcdb2f7c5e6ae881c792252184a7f7adca6e0ddec0f:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlNDQzMzBlMTdiOWQyZWExYzRkMjUwZDg4YjM1ODE0ZjkwN2ZmMGIzNzU3ODJkNzhmNjc2NjM3MjhiOTJiNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlOGYxY2I2Mjg3YTg1YTU0MDk0ZTU3NjNhMWY4MTAxNWE1MGRmNDE3MzRkODRiZjUwNDQ5OTZmMGNlZWI3MTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlNWFkNzczOTljNDRhMDFiYmNkOGFkMjdjODM5OWE0NTlhZjJlODkyODRjYjczMTA1ODhhMDJiMjdjN2E0ZmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8fab0b5085c84d4bad39b633a7c1aad9",
+      "statement": "On first use the UI harness starts a private session bus with no service directories and a gtk4-broadwayd display on a free loopback port from a watchdog shell with a cleared environment, which stops both and removes their folder when the test process exits, and it fails with an install hint if dbus-daemon or gtk4-broadwayd is not on PATH.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L158-L229",
+          "version": "repo-lines-v1:sha256:7d7b8073881a9befcb40585641d33275393c12ce3574060ccac1d0f44174d688:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiN2Q3MTI4NDUxMTMzMDNjODMwZDhlNTI3NTk1YTc2ZjAxZGMwNTcwM2M0MGRhYjRjNTM5ZTEyYTA2ZjAwYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5YWVkMGVmNzQ5Y2Q3YTUzZmU1ZWM0YTkyODFiYTM3ZTNkYmZjZmQzZjg3NWIzYWJlMjc4M2U0YTNkOTAwN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzODNlMGJiMWZiMTRkZjg0NTUxZTVlMzVmNDBjYmVhMTQ2MjllYjJiMTlmOTk5NzdmNjViY2QyMTMxY2ZlNzcifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L39-L61",
+          "version": "repo-lines-v1:sha256:69fbc6de8859acc41234c4c6211f3e6bbe2a15ba2c6f8a584e324e13cc1bb9f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4YzMzMDlhNDdlNDg5MmMwMDJhMjVhZDRjMDcwMDgxYjIxNjk3MjQwOTRjNDk4MzA2MGNhYzQ0NGQzZTQzOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhMjJkNDdkNzIwMTExZGU4YTc3OWMyYmE4Y2M3ODNlNDhkODkzNzJmY2RlODFiNDkxY2Q3ZWI2NjczYzAzYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2NWRmMTY1MTFiMzA3ZGVhM2M4NjA4MzZhNWRmZDZkMjNmNGQxYTkwYzEwYzgyY2E1MWNhNDdkOWNiMTQwZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmNjVjY2NjODBlOTNlYmVlZGY5YjEwMGE0MGY2NGZmN2YyNmM1NjljZmU1ODEyY2MwM2NhY2FmYzgxNzIzMGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b578384a2064a2fb6150a79f468a919",
+      "statement": "The UI harness sets the XDG folders, runtime folder and a memory GSettings backend inside an owner-only per-process folder, asserts that GLib's folders resolve into it, selects the Broadway backend and Cairo renderer, removes DISPLAY and WAYLAND_DISPLAY, and registers a non-unique application under a test application ID that differs from the app's own.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L158-L248",
+          "version": "repo-lines-v1:sha256:b114e93ae77e0dabfb6045b586d113b2b18ae284203015407fb971fd6b527c29:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiN2Q3MTI4NDUxMTMzMDNjODMwZDhlNTI3NTk1YTc2ZjAxZGMwNTcwM2M0MGRhYjRjNTM5ZTEyYTA2ZjAwYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhNzIwNDRmNjgyYjVjZmY1OTc3MjdkNTJkYzllMjA4ZDNkMzgxODZjYTkwMjBhMmQwMmZlMWE1NTNhYjc2MzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1M2FhOTg0NWFmNGRkNzFhZjc2YTU3Mjg3NDM3MGIyYjAzNzg5NGM1ZjAyZTkxOTg2N2NlNzZjMTgxNDJjNmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a69f33f04384461b4a57df67c866899",
+      "statement": "Ui::wait_until pumps GLib's main loop until a condition becomes true or a deadline passes and reports whether it did, and Ui::pump_for pumps for a fixed time, so tests wait on what the rider would see instead of sleeping.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/ui.rs#L123-L155",
+          "version": "repo-lines-v1:sha256:13e1932f29ef9c2d8ec252395f066f00a4e7d2a6d19868c1e766b1676e383926:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4ZjcxYzFhYWZjOGFlM2JiMjcyMWE0YTFkYzA5NjVlMzIxMzliZWIwZjlhMWI1OGE5ODkxMzg2MzkxMzAwMjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1ZWZlZWJkODk5YTY2YWNkY2FhZmUyNzMxNGM3OTkzYjRmMDRlODBjZThiMDY5NWMxZmE0OTg2ODAzYjVmNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhNDRlMzE1NDU5ODVjMDgxYTZlNzJhOTNhMWZjNWQ1ZDMxMjhiMzU0MGJhZWM0NmJhNjExM2FjODYwN2NmZjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c765250c741043079d99a370df53ccc1",
+      "statement": "The widget finders look only at what the rider can see: a label counts only when shown, and click fails the test when the button is hidden or insensitive rather than pressing it anyway.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/widgets.rs#L1-L5",
+          "version": "repo-lines-v1:sha256:0a11d1ee06b161a5f98da3836774aa2bc8a77eb4102c7a62590a806d6159c80a:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjViNTA5MWE5MGRlNDFjMjAwMjA1Nzg5ZmEwM2ExNjZmZDMwOGIzNzIyODI3MDQxZmJmZWM3ODI5ZGNhNmU1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzVjMWMyOTliOTU1YTg5OGQ3MDE4ZWNkODZhZWVlN2QyMmRhODMzZmMxYzcxMjNlZmNiZDUyNmFhMDMyYWJhNyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/widgets.rs#L27-L50",
+          "version": "repo-lines-v1:sha256:7840bf929a8f0e463d64221bc8bb01491d7ff8f5bdbc7d06eebb0e1c6c50b0c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYTZjYjViNmMwNWNiNTc3NDEwM2FkYzJiNmY4MmYyZTFjMjczMWFhZjZhYjc2MGZkYWE3OWE2MTI3MDcwY2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4ODU5MjEwZWJjYjEyY2Y2OGM2MTYyMjJmYzU2MGMxZjY4ZTJmYTMxZjYzMDQ5M2RmODA5NTg4ODdkNTdhZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmNDBiNTAyZmZiMTA2YmEwZDIzNTU4M2ZkNzRkNzQ5ZjY1NzBhOTM5MmMzYWRhZTc4NTVmMzkwNzI2OThhMDAifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/widgets.rs#L98-L110",
+          "version": "repo-lines-v1:sha256:1b26146f1bd8f18dc577fb1d2cd6507fb80876b7364278bd44af543f57ebe303:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ODVhNmYzODU4ZTNhMWRjMzczNTc0M2RmMzY3NDc2MTRhMzBhMjY5NmEyOTc1M2UyZWRiNGRmNDk4MGUzNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4Njc5Y2NmMmNmZWJjM2ZkNzU4YWYzNjRkMWMwYTFiZDIzNjc2OTJlYWMzNmQ2MGZiODkxODFmOWM4N2ZhYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhNGNmYjk4NzE4NTRhOTliZmYzNzIzODliZDIxNjI3YjlmNTQyMTYyYjQ0MWUwNWU4YmU3ZDNhODA0MWI5MDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_03c37c6587a148278dd1837055667676",
+      "statement": "The app test helpers launch the real MainWindow on settings and workouts folders in a temporary directory with a FakeBackend, a monotonic ride clock and a counting screen keeper, and write a settings file with an FTP of 200 so the first-launch prompt does not cover the window.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/common/app.rs#L22-L59",
+          "version": "repo-lines-v1:sha256:92558dc9d215c051c39a197c0906413742e496a1dc879a3df1e6baf6d3a98d3e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNGI0YWEzZmE1YTNkZmI2Y2Y1ODE5OTA2MmEwMWUwMzdmY2UxZWI4OTlhMzY4Yzc1MGU4MDkwYzU1MTIxNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhNzU0NjA5ODc1NTAyNTM5MDcwODA4YTZkMjliMWM1MmFkNzU3MDY2Y2M5NmNjYTliOGVmYWVhOWYwZTZjZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNGExOThiMWM3NjY0MjZjNWI1Y2YwOGEwNTZmMmM2MDVlODkwM2YwZDZjMWYyOTI4ZWIzNDY2NDUzODYzMmYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/common/app.rs#L61-L88",
+          "version": "repo-lines-v1:sha256:e8200027b1ed1adccbc67e3b06ecbaa23b02898ae5d421edd9bc54c104febf74:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhYTJkNGFkNDAwNTBjM2ViMzgyNDQ4ZjkxYWI2NjcyMzUxMzJlNjA3ZGU0MDlkNTFjY2E3MjJiM2Y2MWQyMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwN2I1MjhlNGU2ZDY0NWQxMTI3MTc0NWFiNGFiOWYwYmY3YTk2ZWUyODcxY2QzZjdiOGI4MzQxMWYzZGM3ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmYjI4ZGI1NTM5NzY4YTcxNGIwMzRmZjM4NjkwNWE2ODAyOTE2MzY3YWI1MGFmZjBlZDJlODE0MmQ3M2NiMjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c7ea749143d450485e27922ac1939ab",
+      "statement": "MainWindowInit is the app's seam for substitution: it carries the settings path, workouts folder, trainer backend, ride clock and screen keeper, where the app passes the real BlueZ backend, system clock and desktop idle inhibit and tests pass a fake, a hand-moved clock and a counting keeper.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L53-L65",
+          "version": "repo-lines-v1:sha256:ad04263889a98091aef1462566670889bf06481e3491628cd71b990a8510f416:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZWYxNzU0MzFkYzYzMTE0NTRkYWU4YmZlMzE1MWViOTQ1OTQ5MzlmMDdiZmM4N2M3MWM4MmZjOGNjZGFmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZmNmMmM1NGM3N2VkYmFhOTBkMDBhMmE1NTNlZTZiYzMzZThiN2MxMjFmNjIwMjlkZjdkNWVkOWFmNjc5MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4YTA0M2VlMDZjNGJjMTVhZDQ5NzRlZjNlY2VjZDNiNWMzZmM0NDNkYzA5ZmMxMDViMWI5MGQ1ZDI4ODE2ZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0e75646336354d2485b50be66eb49b3a",
+      "statement": "A ride reads its time from the RideClock trait; the app uses MonotonicClock and ride interface tests use a ManualClock that moves only when the test advances it and then pump the main loop briefly, so rides of many minutes take little real time.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs#L18-L50",
+          "version": "repo-lines-v1:sha256:347ea2b5c2dc651c95e14af27c236600b8f6bfdca41d124e3b260a19ab3647b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmQ2NDNjOGRkNmVmZTY3OWRjYTkyZTlmY2MwM2E5ZDIyZGIyNWZkYmJkMDAwZjMwMjczYWJlM2FmN2U4MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMGZjYzdmZDc4NTkxZmI2Y2E3YTYxMWE0OGYzZWJkN2U5ZDJmN2I2MTJlZDQzOWI0MzQzYmY0MWFlNjQ1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ODVkYjQ3ZDU3NGYwNWJlYTY1MmFkYmY2NGMwZGZlNjE4NjMxMzA5OTBmYmRjODM0ZTZmM2NjMzllYzdhZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkNjNjZWNmYWE5YWY1YTEzZjkwNTAxMDllNTc0ZGJkM2VhMTM0Zjc4MGVjYmZmODY2ZTFlMGRhNDgwZjAzMTkifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L190-L196",
+          "version": "repo-lines-v1:sha256:18fc665f158fe0e53c02b5bbcb53f38afc9b1595b0254045ddd8129da5b1f20a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzg4MjBkZjVjZjYxMjA2NDhlMjJlM2Q0YzBiZGQxYzE4YzMxNTQ3YmRiYWVlZTJjMTA0ZDMzM2VjNTVhMzNjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzQxZTBjYTJjOTM4MDU3M2RmODk2YmJkYjM5Zjk0YmFiZTRlYzBhM2Y3NzI2MTE4ZmE4M2MxNmNiN2U4YWRjNSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L36-L50",
+          "version": "repo-lines-v1:sha256:2bb87083c0a9d64447fb8fd1daa92f89fa30c4e04ed5836ea624ea3d61c62b4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyZWVlYzRkMGNkNWZhYmFmZjFjYTM3OGJkYmQ3OWVhMTQ0ZmZmZTk4MWU0MWZlMTM5NWVkMTUyNTc0Y2EyMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlZWQ2ZDhjZDE2YzczNTQxZjRiZjU1ZjIwZDczNzhkMzBhZGQxY2Y0NGFkOGExNWZiYTU5NzA3YTc5MDI0MDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2YTI1MzAwNzJjMzM3MDM2NGNjNDAwYzUwY2RmZmQ1Y2U1ZDU2YzA2ODVjNGJkYWM2ODg2M2YxZjg4MTBjYWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b9d180be45f4837b36e69fb23774439",
+      "statement": "FakeTrainer is a scriptable Trainer with no Bluetooth that lets tests inject readings, drop the connection, refuse control and remove features, and inspect the commands and target powers the ride sent, and FakeBackend lets tests add and show trainers, fail the next connects, set Bluetooth availability and count scans and connection attempts.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:55e01c798baad96d7e6e686bcc0eaadb3609246d4f59a6f196da21ecac397fbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGUzN2IwYWE1NzVjMTdkOTllZDVkNTY2NWI5ZTkwYWYxNjgzZDcxNWQ0NDE1M2Q2OGNkN2ZjYmIxZWE1MDMwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjE2YTc2ODZjNDcxNmYyNDE5NzIwOWY4Mzg3MjA1NzM1Y2UyMjk1MjYxNjk5ZWMwMzI3NTZkZmJhMjkwNDkyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2U4NzA2MTViMDY1MjNmMmIwOTliODdhN2YyOWRlNjZmNzc0ZGQyYTMzNGU5NjAyNzVmOWQyZGJiZWE4MzZiNSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L245-L320",
+          "version": "repo-lines-v1:sha256:e37098553465e4250bd2727a5aa551de4c295e12c180fd541d8c30d0f323e7e7:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyOWI0ZGQ3NmFkNmM3ZDk4MTAzZDkxMDYzMWY3YjdkZTg2ZTk2YWFjMTQwOWE5OTRkYWIwYjQxZTFmOTRjMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYjFkZmU3ODQxMGMzYmQwOTI0M2U5OWQyMzE2MDQ3NmM0MWNhZTlmZGMxMzc4YjgzNDg2ZmI0ZDkwYWU5YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4MDQzNDJhNGE5ZTU4ZTk4ZjhjOWMzZTVhNDBmODZjODJjYTQyMTJhM2U1YjcxNjBhZWYyZDYzNjhmYjk5YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L48-L115",
+          "version": "repo-lines-v1:sha256:17d4435cd4b0b1852779263eb1cdaa180bce5ea66cd93bf019eab339a7579422:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjOTQ2ZmY0MDNlZDhhYTQ1MjhhOWEyMTQ0OTE0YTBmNzI1ZTMwNTk1YWM0MGY0Y2Q4OWQxNzBiZmVlNjE2ODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiMjU2YWNlMDU1NmE2ZmNjYjJhMDI2MTU1ZjQ0OGE0NDQ4ODY5Y2QyNzUwOWRlMWE2ODcwNGI1OWNkOTNmZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0N2YzMTg0ZjI0NDg4YWUzYTVhNzRjMDgwZTBlYzFkYThjNDYxY2U4N2VjMjYwMmQ0M2RiYzg0Njg5YTE2YWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_904618a973814807ade2366422a3d1fc",
+      "statement": "The replay backend plays a recorded ride through a single offered trainer only while the trainer is running, and the replay example runs the real app on it so the interface can be previewed without a trainer; a test keeps the bundled sample recording parseable, ten minutes long and containing a gap of at least ten seconds.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:d737eaf857156942da70ebd2b2957473763b113128d3f33b49d9d8ff7f793d9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY4YTZkYTNiMjVkYjE1MzAxZDFiNWViYTM2OGU1NTM1ZWQyNmE3ZWM1ZGQ2YTE4ZTU3YmI2ODkxNTgxNjNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZhMjdkOTZlNzVmZTZmMjNmNDY2NjJlYTNhZDcyYTI0ZTJhYjZkMzZhYjdhNzhmMTllZThjM2Q1NzBjMDE0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRiMDgxYjg3MzEwZmMwYmViM2I3OTMxNjk1ZWZhYTYxMjU2ODhlYTA1NjFlYzM4NTY5YzgyMGEwODVlYzE1MSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L1-L5",
+          "version": "repo-lines-v1:sha256:a32305bdc6ff5c72b5a350fb897b8bf08eff11be98e31db70f78c994027c53d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU0ZTNlYjFjMmUxNzIwMjMzYzc1Yzg0ZDlhODIwYTcxZjY1MjJlYTg1N2ExOTg1Nzg3M2E0MmVmOTNmZmI5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODViZmM1YTdlZDcwYjk1MzdkMDA0MzkwOTZiZjJkOWZhYzQ5OTQ5NjMzYzE3Yjg3ZTgyNGZjOWE4MjY0YjBjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzgxODI3ZGRkNjI5ZDYyYWZlOTA2NjA5YWYzZjg3OTNjZWI0NzkwYjNmZDU0ZGIzZTIyNTQ1YzRmMjY1MzYyZCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/replay_sample.rs#L1-L46",
+          "version": "repo-lines-v1:sha256:c5302334916981faa4995a56c6d096a8f74726e0f710370a21c1facf277484b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YmZkMzZiNzg0OGM3Y2UyN2Y3ZGU0YzcxMGM0NmYxYTBhNjA0ZmY3YTJlMTIwMGE5ZGMyOTdjMjMyNDQyZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff82388edffa4ae3ac9cacfe44a3db22",
+      "statement": "diagnostics_stderr.rs is a test binary of its own because it installs the process-global logger, which can be set only once per process, so it holds the only test that does.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/diagnostics_stderr.rs#L1-L2",
+          "version": "repo-lines-v1:sha256:0fd696d1132ffa47eaea8eb34d85be5ab1385716f01355572604a787d35ade2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQzNWIxMmZjNTJiZGY3OWI4MTY3MzI0OWE5Y2MzNzhkYWQ4YWVkYjJjMjliZjQ3NDhjNzJjYTA3NmU3ODA4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdlYzI2NWZjM2Y2YzYxMjBhODg3MjA5NzU1ODUyZTMzYmE3Yzc3YzgyZmJhNzY2ZTNjYzU1NmE5MDc2NjhmOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_76cf7d8ab3074cb7bb3dd0a7a471519e",
+      "statement": "The interface tests have no dependency on a real display or the developer's session: flywheel-core's tests need only tempfile and the app crate's tests need serde_json, tempfile and tokio.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/Cargo.toml#L17-L18",
+          "version": "repo-lines-v1:sha256:6299deaff59b3bc030ad4ebc2e0c2849298db1e6b1597d193016a8d84d68bc8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzMyYTQwYjE2ZTczZDlhNjcwYjYxYTNhYzA4Mjg1MmJmM2Y3M2QwNmVmYjlmZGEwYzYyOTVmYzNjZGYxOWEwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg1YjMzNTM3ZTUyZmY1NWFhNDBmZWU2NGM1OGFlOGQ5NjM4OGMxOTlkZGIwZDI4NGFmNzYwZjBiMDNhNmY1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTc5MzAxZWNjYjVmNzJiYjZjMTBkZmU1ZTg4ODBjM2I5ZjIwZjYwYzAwYmVhODU5MTNiNDMxYmE4N2YxZWY5MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/Cargo.toml#L19-L22",
+          "version": "repo-lines-v1:sha256:ed21b7f30ffd6cc17ed087e3c1f43715b67eaee846cbbd1c415a02c9a885e0e4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzMyYTQwYjE2ZTczZDlhNjcwYjYxYTNhYzA4Mjg1MmJmM2Y3M2QwNmVmYjlmZGEwYzYyOTVmYzNjZGYxOWEwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjMwNGE0ZDRhYmFhODEyMjNmNzA5NTdjNjkxOWExODE0MzhiNTM2OTRhNjI4OWNkY2YyNWNlZDE2MzM3NmI0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGIxNTJmOTFmM2M0ODQ4MzIxYjBjNjk2MzVkMzFjZDk3NmYyNmY1N2MzNWZjZTlkY2VlMTE2NGRiMjI2ZGU1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_04c4ef5c18614370ac2aba7de4778e81",
+      "statement": "Line coverage is measured locally only with dev/coverage.sh, which requires cargo-tarpaulin and jq, serialises runs with a file lock in the cache folder, and gives tarpaulin the same temporary XDG folders and dead session bus as dev/test-run.sh because tarpaulin runs the test binaries itself and bypasses the cargo runner; CI runs no coverage because the test job is already near the runner's disk limit.",
+      "evidence": [
+        {
+          "resource": "repo://dev/coverage.sh#L1-L36",
+          "version": "repo-lines-v1:sha256:80083d134ef44db7f16a355da586515baebd772fdfdafefe7fa28a796da6677c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNTkwYmViYWI3MjNjODliMWRkODhlNjIzYWFlZmIxYjE1ZTAxNDhmM2RmMzVlNzdjMDI4ZjJjYjNlYWQ1Y2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4ZWNhOWE0MGVkZTA4NzUxOTUzOWIyNjY1MDJiMWYxMDQxMTA2NDA1NTVlYjI3ZjZkYjE3YTFhMDA1MTk1MTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2d348f815d2c411195c1f13e39d5c373",
+      "statement": "The library coverage total is computed over the src folders of the three crates apart from the test files' own lines, and the BlueZ client and the screen keeper are listed separately and left out of the total because only a whole file that only talks to the real system can be excluded.",
+      "evidence": [
+        {
+          "resource": "repo://dev/coverage.sh#L38-L60",
+          "version": "repo-lines-v1:sha256:c6c389eed629560d95c45e42b7fde0e50e58edd92d4c41fb4218bb29905d7163:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2NjJiZDhmMGY1NWVlZDc1OGMxMjAxYjZhZjRjMmQwZGU1YWQ0YmZkZWMzNmMyMjNhYWM1Y2IxZGZkNTAzNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NjlkMjM3Y2Q0MjBiOWQzOGI5ODFhMGE0ZjY3NzAxOTBhNGE4M2RjYTFmZTU2YzRmNWJhMWUyY2JjMGVmNzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1ODU2M2E2NjE0YjQ3ODM2NzBlMzUxNjYwNThkZDg4YTYwNGJiYTU0ODdlNmZkYzlhZWE0MjcyZWRkOWE0MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkZDc4MTllYjQ2MjQ5OWQzZTJlZGQ1OGJlZGQzNjczZDkxNDc2OWIyODAyNTgzYjVlYmY1OTM4MmQ3MTA2MDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0435b09f05a44be08b1e18efe460f16e",
+      "statement": "tarpaulin.toml measures the whole workspace (it has no root package), excludes crates/flywheel/src/main.rs because it only calls flywheel::run, uses two jobs and --locked, and writes JSON into target/coverage.",
+      "evidence": [
+        {
+          "resource": "repo://tarpaulin.toml#L1-L13",
+          "version": "repo-lines-v1:sha256:e33c97884e78e00481c53c2ef184e90b3370f89b6b596c25d7ad069a98df8b24:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3M2NiNjgxODI5YWU1NmU0MDQ3MDRmMjIzNzdiZGU5NTFkMWQxZTY3ZTZjYzJmMjRkODNlZTIzYWE2NjA3OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzN2IzMWYwNmNmZDEzNDc4MmJkZmUxYjc2NmI4OTllNDQyYjFhMzdkYmI2MTJiODk0YjAyYzljYzkyYWE0ZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48948762bfeb41f6bd48d37e50c79301",
+      "statement": "coverage-ratchet.txt records the reference library line-coverage total of 97.42 percent (5014 of 5147 lines) measured locally, and nothing enforces it because CI does not run coverage; the number is raised by hand when a change raises the total.",
+      "evidence": [
+        {
+          "resource": "repo://coverage-ratchet.txt#L1-L2",
+          "version": "repo-lines-v1:sha256:d0ed941e9a2743429ff519d809cb1462738a5dff5cc58f34c150e4933bd44dea:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhZWMxMzUwN2NlZGM4NDE1MWExODc3YWQ1YzQzYjJiNzZjMWZiNmU3NzFlNDRkYjlkNWViNzYwZDBlZTFiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ5ODcxZWExMWZmZDZiMzMzYWFlMzIyZGNkNGEzNmVkNDRlMTY2NmExZGQxOGRlMDA4ZDE1NmE1ZjNjYzRkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

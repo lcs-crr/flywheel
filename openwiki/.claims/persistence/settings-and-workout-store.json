@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d3a5d24d0a57995daee080d85cd3cb96cc4d1f51a1ac978cd2641d926bcef6d8",
+  "claims": [
+    {
+      "id": "claim_0b52bb6e4a454b40adab2bcaa5490f71",
+      "statement": "The app resolves the two data locations from GLib's per-user folders: settings.json inside a flywheel folder under the user config folder, and one JSON file per workout inside flywheel/workouts under the user data folder, handed to the window as plain paths.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L508-L520",
+          "version": "repo-lines-v1:sha256:4462dbb6d92836d1ca2c0da679ef3dc87ea39e3f27b01a5fdd621b2c3a39996a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NzVlOTRhOTA0YWM0OWIzMTU0ZDQ2NzJhNjZlODYyOWI4NmRhYzc0ZTNlMjkzN2JlNjkyN2FlM2RhMTFjNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5ZmJjNjJkNTBhZDhkZGE0OTdkZTE5ZTY0M2U0NGEzNTYxZjI1MGJiYWQxZjIxZTE5OWRmYjM4MDE4Njc3ODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwNmQ0Zjc3MTRjMmMyOTIzYjU5OWNiYjQ1MzkxNjkzNmJjMjlmZDdkZDhhZjkzYzI1YThhZjY3N2Q3MGFlNzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_443901f2da1f472bb3e4fb4cc5e48bca",
+      "statement": "Constructing a SettingsStore or WorkoutStore only holds a path; nothing is read or created until it is asked to load or save.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/store.rs#L24-L28",
+          "version": "repo-lines-v1:sha256:528e703ee71a1ddd99927811e17729a199dd2f2412f1fa2f98e7c0e39cb27007:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUzYzYwY2E0MGM5OTFiN2I4MjkyMTc3YzdmNjk3ZWM5YTkxODAyMDY3M2UzM2I5NzE1MzQ4ZWZjYzE2MzA4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzQzZGY4ZjRmYWYxZGMyMjFhOTc3NDViNDM1NjY0Y2I1MWI1MTNhM2IyZjgxYjIyZWFjY2JmMDZhYjU5NjU4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc0YjEyNWJmMWQwZDEwNzM5YzM2NzcwY2ZmYzA3MTAxMDg3YzJmN2I0YzE0NmM0MjA5NzBmYTUyMjM0NzI1NiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L43-L49",
+          "version": "repo-lines-v1:sha256:7ce243091aec673b40fc65e4d90480a3390eec4a6ee30d5441834138531130e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0NzIyZDk3MGE2ZWZiMzgxNDJlM2Q0MjMyMjkzNDE5MmNhYzcxMmQwNjk4MzA0MGZiMjBiNjcxOTJiZjBlMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmMxNzdhMDg0ZGNhMjc4ZTEwYmM0MGQ5NjM1OTQ4ZWI2Y2M2YTRlYmNjOTIwOTEyMmQ2OGMzZjNmNThiYTM0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDkxOWMzMTEyZjI2Y2Q4OGMxODM2NDk4MzJmYzRkMDdjMDZiZmUzZTFkYmQ5OWRmMDkyMGM3ZDFiMDViMTgxNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_06aed771a06341f9b36a29b639205870",
+      "statement": "The test runner dev/test-run.sh points the XDG data, cache and config folders and the session bus at a temporary location for every test binary, so tests never touch a developer's real settings or workouts.",
+      "evidence": [
+        {
+          "resource": "repo://.cargo/config.toml#L1-L3",
+          "version": "repo-lines-v1:sha256:60265671239bc4d1e88d22413d497aef25b9ff5f452f91d17c78002d6027777d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZiY2VjMmM2MmY5Yjc1M2FmYmI0ODM2OWE1YWJlNjk0MDUzMDc0OWY5MDY4NzI0YmI1ZmQyODYzNGZhZWY4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhmMGY2YzVkMmI4OWE0ZDc2YTIxMzhkMzBjMGJlNWY4NmQyYTdiOGRlZjIxMDNjNDU3NTQxZjBjNjFlNDU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://dev/test-run.sh#L1-L16",
+          "version": "repo-lines-v1:sha256:5b33b85b19b140429a82d8db8ca6bd0c4892d0224cde6c85a195f54ff6b4b911:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDc2ZDNkMjhkMjFlMDIwMTJiMjBlYWY3ZGJmNzU0MDlhNjI3NzEzNDQzOTAyNWYyODJlMzY4ZTMzMDVhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZDc4MTllYjQ2MjQ5OWQzZTJlZGQ1OGJlZGQzNjczZDkxNDc2OWIyODAyNTgzYjVlYmY1OTM4MmQ3MTA2MDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d632b7647e824664a864c593596ec931",
+      "statement": "Settings holds a schema version (1 in this release), the FTP, an optional remembered trainer and an optional window size; optional fields are left out of the written JSON when absent, so files from before those fields existed still load.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L118-L130",
+          "version": "repo-lines-v1:sha256:ee325ddaf34b76e5f6c3dfb7902193df7dbb137b7cfaac1ed055f6be9b3797a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMTU3Y2IzMGFhMTdiZGEyYjVlYjE5YWYzZWUwMGFmNDk4ZjBlNzllYzc4ZGEwZTQ0NTY3ODY4ZmQwMGRmZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NWQ0ZjEyZWYzZjQzMjY1ODI3MTQ2YWIxMmFiYzUyNmNhODA2NGUzMGZjYjY3MTdkMTA4NzUxZGU0NjI1OGUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L8-L23",
+          "version": "repo-lines-v1:sha256:009b4a7a768a91d1495fce99fd77b45c40a3d36b81d0040e4463e33362363f62:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNTI5ODk0YWFjYmJhODk5Y2Q3NDViOWIwMGIwZDg5NjRmNzc5MmQzMzc0OWYxYjIzNjFlODMzMjdlN2ZjNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmMmFmNWU5ZDFkZjJhZjczZjY2MWZiODNlNTY3OWQ3MjJkMDUwZTM3YTIxMzViOGJmZTljMjE1OWNkOThlZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjMWVmNDc1YzIzMzI0ZmUyNzFiYzUwMmM4NTBmYWMwNTc3ZWQ0ZGY0MTg0ZjkzZjY4YTM3MWQyODUxOTgzYjIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L162-L175",
+          "version": "repo-lines-v1:sha256:d857884230b9df0497e8030228cc09ae4e06e42644d76da031128b207ec400a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkZGM4MjhkNmFlNmRkYTc0NzMyNWQ1N2JlNTFmNWVmYTZkZDAzMDY3M2NlYTBmYTgxNzRhZGNjNGM1YzNhYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2ODVmMzk0NTFjN2Y4YzczZTQyYzc5MWYxM2ZmY2M2NDc0ZDI0MjYzMzQ0MDliM2UyM2E5YzQxZTI5MTYxNWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_200377309c6b4b5b9cd170f1c11b00e0",
+      "statement": "Because Ftp validates while it deserializes, a settings file holding an FTP outside 50 to 600 W is reported as malformed and does not load as settings.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L81-L95",
+          "version": "repo-lines-v1:sha256:65ea1834de79b8a1c2ef410e0a22d808ca050ce81c5b0f85d09b60e9fe32191b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjMTM5ZjAyMTBjNTY3Y2EyODYxMjUyY2FhNjcyZGVjMGJhZDE2Mjc4MWM3OWE4ZTM2N2FlMjE1YzRiMDdkMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4OWJiODZiNTE3MmMxYjVjOWQ3ZDlmZjNhOGE1NzYwOTgxMTkzMzVjMjFhMWUxYTdjYWM1MmUzYTU3YjZjNjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3026d939febd4c1e8087ca5adac22eeb",
+      "statement": "Settings::from_json reads only the version first and rejects a file whose version is above the supported one as NewerVersion before parsing the rest, so a newer file is reported as newer even if its other fields have changed shape.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L132-L149",
+          "version": "repo-lines-v1:sha256:351d5e85b12edc05cf7524aec29db154d169d0c21e57efb19b3b34d031cfe0a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMThiYjEyYmVkMTA3Yzk0YzlmNjE2NDU5NDM2N2MwMWM2ZGFmM2JjMDc5OGZkZGE1MmIxMGE1MGIxY2ZjNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhYWMxMGI4NTY0MTc0MWNjOTk2MDA2NDhiZTY3MDMwNzdiNWY5NjI5Y2QyMWY5NGU3ZGM4ZTRiNTYxMGYwMjUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L97-L112",
+          "version": "repo-lines-v1:sha256:4e22281c2489e28780c1bb8d02eef15ead7da73ceba817e55b8863aa6f084826:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNzg3MTA1YjBjNzkwYmE1MWUwZWNkMGUyMmUwNmJjMDY2NmUzNTNlNGU4NGRhNzhhNGMyOTgzMzk1NjdmYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyYzhmMzdlZGQxMGMxYmQ0ODFmNzQ2YjkxMDY5MDljZTBmOGJmOTEyMTQzNzZlNGQ2NzMyYTBiMWMwZThjY2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_518df095d3ee4eab8b668a4d864e85ff",
+      "statement": "A window value in the settings file that is not a window reads as none instead of failing the whole file, so an unreadable size never costs the rider their FTP and trainer.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L16-L34",
+          "version": "repo-lines-v1:sha256:1bf506486ea488cf247b7cf62df34f14cb3d08c9dcb737fefa244fa3ace79710:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3MzFkMzg4MmMzNjIyZDY4YjgwN2NjNmRmZjRmYmEyNzZiZmM0MTYxMDgxZDE3ZGFlNWZmOTY0MzE4NWYzZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwMjg2N2VlMjA1OTY2YzIyNmNiYzdkMDJlYjRlMTBmNTIyODAyNzRhNGNhNzQwNTkwY2NmMmNlMTIwNjUwYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzZTc0MTZmYmE3MzU3MTUyZmE3NDMyYWNkOTllZDkwOGYwMzUxYmVhMWQwMWFiNWI5YmE2MTAzMGU4YTVhOGYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L306-L333",
+          "version": "repo-lines-v1:sha256:78018e2480f2f7223293edd0dc27890ff1c4aaf8ffb4ee95b6c19a5b4ac8febb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiMWJkN2UzMWZjZTkxYWExZWM3YTdkZGVhNWFhZmI2YTNkMGJiNDYxMGQ1OTY4ZmQ0MzliM2Y5ZjZlNDkwZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwNzU2NGE3OTViNTc3MWUzODlhMTNmNGQyYzY0YTJjMzU3ZTFiZWNiZDhlYzEyZmE5NzEyODk0MDZjYjRiMjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0ad2dfa4c6f64c62bb6137d3c8a6ba8d",
+      "statement": "A stored window size counts as real only when both sides are at least 400 by 300 (exactly 400 by 300 is valid); otherwise the window opens at its default size, and the maximized flag is stored separately and defaults to false.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L36-L72",
+          "version": "repo-lines-v1:sha256:a764d6d225a0f63f1ef148db55f4401559f39a07e8474bec4b298728ba5e64cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlOGEyMTIyZDFhZjE4MGM3NjFhZDY5NDdmNjMzNTE1MTI0MzZhYzA5ZTFjNzEwMjQwOWU5ZjUwYWI2YjFiYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkMGMyMTgyZjZhN2IxYjA2YThhNDM5NTRmYmMxMDkwNzg0MzUyYWI3YzhiMTAxYzNiMDU4NDc2ZGY2NjA5NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZjllNDRjMWViNDBkZjUzNDNhM2I4MTUyMWQ1Mjg1YTBkYTVjYTU3MTRmMDE3YTk5Y2I3MWRkNTI4NGQxMGEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L257-L304",
+          "version": "repo-lines-v1:sha256:b4209ec1a2dad5a4b529650f7e3b60105ae579d6ba73d4e23415da6df26a22b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjOWE2NzUzYWQxZDZlNWUzYWViYjkyMjM1MjBjZTcyYTNkZjdkOWRhOGQyZGI5ZDVlMTMzMTA3OGI2NzlkMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjYjY0ZWIwYjI4OTk1ZDc5ZDQzOTA1NjFhMDQzZTY2MTdkMGVjNjU5NWE0ZmZmMWU2ZGM3ZjUxOTc5NjkxNjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_831da101c0204850bfa6c376d547009e",
+      "statement": "RememberedWindow::at_close keeps a saved window size that is larger than the monitor while the live window is only what the window system's clamp made of it, so closing on a smaller monitor does not shrink the saved size; a side the rider made smaller than the monitor is remembered.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L74-L101",
+          "version": "repo-lines-v1:sha256:54df8d955de1d578552b2afb28804e2dca3e30e91bd2ad46d701a5b00042b3d1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZjM5NDdkZTYwN2RiYjg4ZTU3NTcwZjc2NTA4NTRhN2UyY2I5MDIyN2UxODY2YjBjMjA4ZTUxNTY4OGRkYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkZDBjMDU0NDVmMDE2ZmFhMzg0ODI0YmJiYWU4MzE4ZjA3NTE3N2ZmM2E1ODI5NjJhY2Y4NDc3YmQwMmU2N2EifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L486-L545",
+          "version": "repo-lines-v1:sha256:7dc8bc4adce480a8ad1ab9599da024e8ea5e4863939c018ad3503e42842a686f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTk3MjUxOGQzZWQ1ODdjZTE2ZDZiYzBkNmNjZGFjYzdhY2Y0M2E5NzQ3YmJjNzM0NDE4ZmFjNjhkMzQ4YjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZTQyMDhjZDZmZmI4YzRhMzU0N2IyZjU0YWRhMTk5NzhjM2YzNjVlNzhmOTUwMmVmNTE0NWNkZDJhYTg1NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff7f89e544ca43c79941560d5efa0773",
+      "statement": "The app writes the window size on close only when the result differs from what is stored and the size is not under the minimum, so closing an unresized window leaves the settings file as it was.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L330-L351",
+          "version": "repo-lines-v1:sha256:83c7748afa9c136fb75e14eed9d4a8373e6513ce27572201217c6094fcc3e1e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3YTcwZThkYzBjNWRhNWFlZDEzYTBmNzFiZmY0ZjcwOTJmMjgzOWFhNjQ1ODE4MGU3NjdkZTgxOGY5M2U4MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2N2U4NGRjNDE1Y2Y3ZTEzMTY5ZmY2MzVlNWM4MjkzMmNkZDFmZjAxZDdmMDdlMjI1NjUyNTRjMWY1ODRlNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMWI4YTg2NzljZjRiNWQ0NTQyZTg3NzZmNjFhYzZkYzVlMWJkYzZhMjY2OTNiOWRlMDY2ZGYyYWU0MDRmOTcifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/window_size_ui.rs#L226-L259",
+          "version": "repo-lines-v1:sha256:c4f70cc42dd073990697741b7636e78371f77d97d92f498ea280a04ee4686aaa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhY2U5MGUwYTY2MTZhNTA5MTQxZjFjMzEwZDI4MDUzNDI1ODJkYTUxMTUzNTUyYmM5YjNhNjJlOTkyMDIyNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyY2U0YjdhNzE1MDNmNjc5MTc5MmJiMDdlNjkwOWM0YjRmMTk5OTk5NTIwNDg1YzFmMjI3MWExOGQ1YTk4MGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c1837c2c983245c683234d567abc59f5",
+      "statement": "The remembered trainer's Debug output is the fixed text RememberedTrainer(<redacted>) and a malformed settings file's error text names only a line and column, so neither the trainer's Bluetooth id nor its name can reach a diagnostics line.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L104-L116",
+          "version": "repo-lines-v1:sha256:607cb790591913f6236383f2ae38f8b4dda21c5287f8e55b407e3f1b8186773e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhNDAxODVmMDNkOTZkYzhhNDkzOTBiNjg4NTViYTVhYTQxNDY4OWMwYWU0MjY0MzE2MDJmMDRmYjAyNTI0OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzY2E1ZThiMzRhYTQ5NTg0OThkYjYxZmEwZjc2YTUxZDhmMTEzNzkyZWY4YzFhM2M4ODg5YTEzOWZiOGM3NjYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L159-L172",
+          "version": "repo-lines-v1:sha256:bae40ae77e8e7075061744b237af88aa77bde248548334680e5962fcdaad4596:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNzFhMDFmNGE2YjljNzYxZWY5NGI0MGNjODJhMjAzZGI1MDJlYzdlNTUzZjU0YTlkZTA4MzU2ZmViYjk0NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/settings.rs#L186-L195",
+          "version": "repo-lines-v1:sha256:656b9f07db378196b591da8d8228c78d93b93ee72e08ec81c7c0dd03a6ca637b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkM2RmOTVkNGFhOGEwYzI0MTU0NzIzMjgzNGU1NjhjMGIzZTRjZDhlNGE2YjIzZGVjY2RhMGNlYTYwZDBiYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmOTg2MTQ1ZTY4M2JlODcwZjc3ZDRhN2RjOWI5ZGRhMjcyZDdjMjZiMDkwNzM0YjgzN2U5OGI1MzA4ODBiNTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_74423338e47b4facb4d29d00944b0d46",
+      "statement": "SettingsStore::load returns either valid settings or NoValidSettings with a cause that is Missing, Unreadable, Malformed or NewerVersion.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs#L159-L172",
+          "version": "repo-lines-v1:sha256:bae40ae77e8e7075061744b237af88aa77bde248548334680e5962fcdaad4596:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNzFhMDFmNGE2YjljNzYxZWY5NGI0MGNjODJhMjAzZGI1MDJlYzdlNTUzZjU0YTlkZTA4MzU2ZmViYjk0NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/store.rs#L9-L47",
+          "version": "repo-lines-v1:sha256:3900bcb98e85c1d6453fba9cf7e35b9378c3a773ecee98790b91edb6c485a0c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYzc0NTJlMzFmZTI5NmI0ZWQwNmVmY2UzZTA5MDBlOGVkZThmZmFjMDBhZDIwOGJiOTUyODJkOGRhZWJlZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYzlhMGQ5NmNiZmFkM2ZkZGRjODY5MjcyMzg4MzgyOTBmMzE3NzQxNjUwOGM5M2M0YWMyY2ZkNzY3ZTk3OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjExYjFkMjdiNTNlYjRhN2FmZTQwMzZjMTg5ZDBmYTJlYjk2MTUyZjYwYTljN2Q4YmZkZmIwMDlkNDU2NTNkNGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a038b2787694e01ae8886052828ff0b",
+      "statement": "On launch any settings file without valid settings makes the app log a warning and ask for an FTP at the first-launch prompt, but only a newer file clears the permission to write, so a missing, unreadable or corrupt file is replaced once the rider enters an FTP and a newer file is never overwritten.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L141-L149",
+          "version": "repo-lines-v1:sha256:54c747aebf2f87fa6a203f11e69439d0564a8a4c10e656693403224001fd3bae:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQyMThjYmRmYTA0MGM2ZjAyZGRkZjY4OTFmYjJlYjY0MzdkNzkzNDMzMzVjMTE1ODRiMTkxZWU5ZTdiYmYyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzVjZGVmODA4NWFlNzRhYjYzNmQ2NDU5ZjVjNmQ1ZmJmYjBkYjI2NGYxYjBkNzViYWM1MTljOWIzZjY3MTdhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTMwOTE0OTI5OWUyODMxZTA2ZTZkOTk1Y2U3ZTU1OTA2ODAyZTM1YTAwMjI2ZmJkNzAxNjJhODQ5ZTMyMTFiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE1NDg3YWZkZjcwZjU0NjU0MTAwNjBhMzUwODkyMWNkMDFkMTNhZDE4YTMxNWZhOTUzZGViODAzZTE4OGNjMSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L361-L374",
+          "version": "repo-lines-v1:sha256:e0f092e686d32c0aaa6db62c78a0dd79269eef506c273c5327098df4d014973f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMjNkMmQwMWIwYmMwYWEyZDE2MzcwOWFlMjZiNGI3NDRjMjZkMjdlMzQ0ZjEwMzdkNTEzZmZiZWJmMTg3YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3MGY1NGJiMTM1MjU3YTk2YTI5OTJhMTk1OGVkYTdlNzc2YzMwNjE3NmEzZTZkNDZhN2JiZmM4YjQ3OGJmODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1MTlkYzNiNzM5ZmY2Y2RjMDdmYTA4YjMzNzIxMGRjYWQ0MmE4N2MzMDk4NjBhMmM4ZTZhMjM0ZmUwNzk5YTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_ui.rs#L203-L265",
+          "version": "repo-lines-v1:sha256:f2f31ba538764cdfbe901fd8f9ea94fd711cde36f3cf4ef1ff92a17f44345c5e:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1N2Q0MThjYjI2OWU1YWM5YzcwYmVjZDIwYzNhMDE1MzlmYzQzOTliNTU4NDY5NWE2NzFlMGEwZTI4YTE0ZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4ZTU3N2VkMmE3ZDg1ZjZmMTM5NzZhYjZmMzI1ZDNkMjBmZDY2NTQxODI4NTgxMGYwNjZlMTdiODNjZmFiOGEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/window_size_ui.rs#L182-L225",
+          "version": "repo-lines-v1:sha256:184fcf3c1687d1ac22c3dba09d15ce69a3579b74542eb9e9d8ef52502a786c6d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4OGVmZmNiMjY4ZTRkZTVlMDRjMTY3ZTRiMzA3YTEwMTYzZjBlOTQyZGNhOWM1NDlhOGYxODZiOTQyZDA3YjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4MTExZDZhMTdhYzc5ZmQ1NTYxZGU2MDYzMDFhZDBhOWM5NGY3NmRjOTMzOTVkYmQ4MTdkZDFlYWFlZWIxMjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b26ac2dd5e140118ad8cbe5b79b767c",
+      "statement": "FTP, remembered trainer and window size changes all update one in-memory Settings value and write the whole file through a single save method; a trainer or window size that arrives before any settings exist is dropped with a warning, and a failed settings write is only logged while the settings stay in memory.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L312-L328",
+          "version": "repo-lines-v1:sha256:44430b53458afbdb7f76a829540ac0d147f2a6523c15a9f7a229b8d4626c8ce2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyOWEzNDc1YmZiNDQwZmRjMzI3ZWQ5ZjIxNWZhMzU5ZmNhZTY5N2JjOWM1YjQ4YzhmYjBlNDllZmI4OGUxZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5MDVjNzE0ZWRjNWVhNmUwNmM2MTk3M2IzM2EzOWFkOTFiZDdmOGZjMjdkNzQyMGIzOGVlMjc4MmJjZmQ0NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhOGJkZjczYjRlNzg1OGJkODY5NzU0MDZlNTg1NDQ3MjU1MGEwMTYyNGRmOGY1Y2M5Nzg2NDY5NjEyYTRmN2IifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L361-L374",
+          "version": "repo-lines-v1:sha256:e0f092e686d32c0aaa6db62c78a0dd79269eef506c273c5327098df4d014973f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMjNkMmQwMWIwYmMwYWEyZDE2MzcwOWFlMjZiNGI3NDRjMjZkMjdlMzQ0ZjEwMzdkNTEzZmZiZWJmMTg3YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3MGY1NGJiMTM1MjU3YTk2YTI5OTJhMTk1OGVkYTdlNzc2YzMwNjE3NmEzZTZkNDZhN2JiZmM4YjQ3OGJmODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1MTlkYzNiNzM5ZmY2Y2RjMDdmYTA4YjMzNzIxMGRjYWQ0MmE4N2MzMDk4NjBhMmM4ZTZhMjM0ZmUwNzk5YTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_935fcab0b65e495391331c538b00071b",
+      "statement": "Both stores save atomically: the JSON is written to a temporary file beside the target, synced, then renamed over the real file, and on any failure the temporary file is removed, so a crash or a failed save leaves either the old file or the new one and no stray temporary file.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/store.rs#L49-L73",
+          "version": "repo-lines-v1:sha256:cf0864f3ed9f12ebb194b17d3036a6171637565946d8db91c212164ffa01c67e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NTc3ZDAzZDkxNzg1MTAzOTU4NTZkYjU1MzYxY2YxZTZhZTZiZWUwYWFjZmY5N2UyMjMyMzVjNzMwYjAzZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L85-L99",
+          "version": "repo-lines-v1:sha256:8e4f7da1500ff981fd8b7ad1d8706aea59949106aacd5c9adc40230d582349b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkNGQ1M2YzYTc1N2ZkM2Q5ZGE5MjFhNDJlYmEyMDJjNWM1Yjc3ZDI0NjNlYzhkYzVkMzQ2MTYwMzg5MWM3NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5YmFmMzRjNzE4OTIyNTA1ZTk4YmI2YjExN2UzZThjYWFkNDJjYmZhZmFhNzJhODhlZmU3NjhjNzYwODMyMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhZDA1MDJiZWYzZTE1ZmM5YTM3MzQyODViM2MyYWVhNDhhNTU1NDFhZmM2MjQ5MzkxZWQ1MTRhYTE0NTRlNzUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/store_failures.rs#L29-L50",
+          "version": "repo-lines-v1:sha256:c2d6352a6fa81c739ca83937b4ad2e439996ca5c79f4d52fa6382fb2aeb56c2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5ZWFjZmI1YWM5MWE2MjFjODhhNDA1MGViYmNmODBlMzQxN2I1NjBiNzMyNDhlZWZkM2JkZGFkM2U4MzI1N2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmZTBjNzQ1MDZhNjJjZDU0YzI5ZTRjM2VkODgzNTI5YjcxYzRjYWZmMzMxNDQxZTUwM2U1ZDY0NjdjYjRiYmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1db0c8843e87459c98d1bd13bca4985b",
+      "statement": "A WorkoutStore keeps one JSON file per workout named by its id, and a file's inner id must match its name so saving or deleting one workout can never touch another file.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L115-L126",
+          "version": "repo-lines-v1:sha256:039a69aaf2020e08084663b325938688c2d83a54097e6b8ebe09f6e971013588:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZTZlNDU4Y2FkNjQ2ZGNhMTBjYjBjZDM0NWU4NmJjZGFmNGI4ZDJiYzZkNmQ1ODFlOTNkNjU5MzgwNTdkNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L14-L18",
+          "version": "repo-lines-v1:sha256:afbbdc4873f8d5735df48863915adcc255d3d0401e3bf94d9e43f260d0557e94:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGM0NmNmNWI0YTRlNzg4MDViM2U2NzFjM2RjNTZmNDZiOTQ1MTg0MGU2Zjc5MTM4Nzg1ZjM5MmFlMDM1MjY3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTAxNjQyY2Q0MDc5MWM5MTI5OTBkN2E5MmQzZThmZWYzYTIxZjM3NTdmNzY2MzJlNjQ0NjcwMTY2OGI2ZTc3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTgwOWU5OGEzNmFlYjZlNTllNzBiNDVmOTEzODZlYjA3YjQzZjdjZTNkYmE3Nzg0YThlMTg1MGI0ZjE4ZmY4OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d6e2c551dd464b05bdaa94f50080296a",
+      "statement": "WorkoutStore::load_all treats a missing folder as an empty library, ignores non-JSON files, directories and temporary files, and returns any other failure to read the folder as an error.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L51-L83",
+          "version": "repo-lines-v1:sha256:e3d370f5a866396d626d322c1ae16bf6c3b3b8ec99b3058a20391380306ec4e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0YWIxMGZjNzA2NmU1ZGU2MTAwMTM1ODk2MzA3NGM1MzA1MzBkMjhkZmRlYmQ3ZjE0ZmQ1MmQzMjNjNDhkYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxMDg3MDQwYmMwNzgxYzdlZmExYzhkMGJhOGFlMTVlMjYyNTc3NDU3NGI1NWYxNzYwOTE5MGExYjM0YWQ0ZjIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/store_failures.rs#L52-L59",
+          "version": "repo-lines-v1:sha256:ecbccafc16cf0a6e08c835f525552da9338438dac1cd0e2880adf33fb9d7de0d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMyMmQ1MjcxMjYyYjlhOTc3YWYwZTA3ZDExZGMyODMzNTFiNWNlMmEyMmU1ZGFhMmQyNWRiYTkzNDE2M2M1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y5YWQ0NjNiZTcxYzVmNDIwOTQ2YWZiZjA3ZDBmZTlmNWYxMWRhODJmMWU5NDkwM2NjMzM5NWQ4YzFhMGIzOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDliNzcxNzU1MjNmNDdiY2ZiMmYwZTBlMWE2M2JlMjE4MTNhODk3ZTk3YWRjMWZiODYwOTBhMjYzMWNiZjllZSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/workout_store.rs#L295-L303",
+          "version": "repo-lines-v1:sha256:50de5901ecb5aba8baf673530799910fc1765e5113e317ec09b3a79859461f51:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMwMmExOTljNjYzODI0ZWI4OWIyYmJlODQ3YmZkMWZhZDdhYzMwMDdiYzA1N2Q0ZmIyOWE2MGQ5NGNlMDM2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDJjZDRkYjQ4YTM1MGU4ZjBiNDc5NDRjNDZlM2ZmZGJiYTEzMmQyMjkwYTkxZDcwMTJiNTZlYjQ2YzhhYjRmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y5YWQ0NjNiZTcxYzVmNDIwOTQ2YWZiZjA3ZDBmZTlmNWYxMWRhODJmMWU5NDkwM2NjMzM5NWQ4YzFhMGIzOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODUyNjQyMmNkY2RhNmU1YmVlNzAwZWM1NmMzMDYxODMxYzNhZjk2OWZhN2ZmYTg3NjY4MjIzNjI2OWUzZWM1YSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/workout_store.rs#L452-L464",
+          "version": "repo-lines-v1:sha256:b0b57709efe2cb6fd797b5463c121e6193a8aa5d307af6a5842302d13bc0add2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNGQwNTBmYzNkNjE1NGViMDI3MDY2YmRkOTJlNDdjNDM1NDlmY2RmNTlkZjhmOGM3NWEzOWE0ZGRhNGFhMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1N2Y5N2U3Nzc5ZGZkMWY2Y2UwMTYwOGUwMDFjYjllYmIxNmE1OGQ3OTFhNTlmZGMzMDUwOTE3MDVjODcwZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8e4af7157c4c4b3797be585f49abc2a9",
+      "statement": "A workout file that is corrupt, from a newer version, over the limits or whose id does not match its file name is skipped and reported with its cause, never modified, while the valid workouts still load sorted by name.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L20-L32",
+          "version": "repo-lines-v1:sha256:cb409c3ad28a9aeb22700e9485c983927f4ff8cc2db6250b4186821c8be3325c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YWY0YWExMmYxYmM3N2JjYjk4NjhkOTBiMjlmMjY1YjY4ZjMzMjVmMmFlZDFhNzNiODA0ZWQ4ZTg2ZTM4NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyZDBiZTcyMzA1NDIzNmRlYzJmYzgxNjU0YWM4NTA4ZDJkNmExMmEwMDY2YTEwZGY1NTUzMDlkNTQxZGM0M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmOTc1ZDE2NDE0ZTNhMjRlZDI3Zjc1Zjg3N2E1MDQwM2U3YzVmNGZiYjRjNjExZjE0Zjk3Njc2MWEwYjFhNTMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L64-L83",
+          "version": "repo-lines-v1:sha256:02b383819b7bc5bcf4008ba40adb1e82f9886f32742c2c8d0412b0c8bea483ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhODM0YTI1YjI1NTQ2ZjNlYjRiNjViYTJmOTcwMzRiMmU2NzY3Y2QyNzMzMWQwOGI4MzBkZTNjZjkyMWRmNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiNmEwYWMxYmQzZTZmNWQ1YzU4MTA2NGI0NmRkMjFkYWNiMjkyOTc3YTRjNWRmYzRkNGJiZDYxNDAwMzAyM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxMDg3MDQwYmMwNzgxYzdlZmExYzhkMGJhOGFlMTVlMjYyNTc3NDU3NGI1NWYxNzYwOTE5MGExYjM0YWQ0ZjIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/workout_store.rs#L367-L450",
+          "version": "repo-lines-v1:sha256:00b8a064963d98ef7cb837ee9449bbb06077e4319f267d5c1eead3c62a780a9c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5YmIxY2IxZDExMzE4YjAxMzc5YWIxYmQ2NzNkMzQ0NWMyNDQ3YTdiZDhlMDZiNzI2YjdhZWE4ZjZmZDgwZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2ZjRiN2FmY2YxOTBiZjJkOTdhY2NlMWRhOTY5MjAwNDYyODZiZDZiNzNkZWRhZmNmOGNiYzVjM2FmNzhmNzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b1277e265f64378b400c4d05b843205",
+      "statement": "WorkoutStore::save validates the workout first so an invalid workout writes nothing, and delete treats an already missing file as success while a file that cannot be removed is an error.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L34-L41",
+          "version": "repo-lines-v1:sha256:95ae7c2aea1db03f11e482066877171dc30a6ea29dacd5eb82d66c06ad4bf0b1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMwNDEwNWI2YjVmNzlhYzIxYWFhNDU4MTk0NmUyODI1MDVkMDE5YzA5Y2MzMDAwMDc1MzIxMzY5YTVhZTcyMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2UwOGZiOTUzNzA1MGZhZTEwZjY3MjQzNWU1MTc5NjcxNmY0YjlhMDUwZjZmMDQ3MmI2NDI3MWFiZWJjZjFmMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmQ3OTI5MmRjMjk0Y2VhNThiNzEzMjhlOWM4MDkyNWU5MDgyMTYxMjFhYTFiNTdkOTU1NTYxNDcyYWI2MzZjMyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs#L85-L108",
+          "version": "repo-lines-v1:sha256:7065743900fb4359266817ce92e074389eb5b15339e6a519eb656ba1895f78a7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkNGQ1M2YzYTc1N2ZkM2Q5ZGE5MjFhNDJlYmEyMDJjNWM1Yjc3ZDI0NjNlYzhkYzVkMzQ2MTYwMzg5MWM3NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5YmFmMzRjNzE4OTIyNTA1ZTk4YmI2YjExN2UzZThjYWFkNDJjYmZhZmFhNzJhODhlZmU3NjhjNzYwODMyMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiNGFmNmNiN2U1ZDg0ZjljYTY0ZDhhMzYwMTc1OWZhMzUwMTg3MTQ2OTVjNzcxNmZiZWY2YmQ2MmFiOGVhNmIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/store_failures.rs#L61-L75",
+          "version": "repo-lines-v1:sha256:7e3afb28b99e51ce8102eb1a64c47605d44ba6576eb80d62a30f53eeda99d36b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllZmRkYzA0OGY1M2ZiYmU2NGVhZGRkNTE3YzU1YWQ2MzJhZTBmODEwNzc4YmRmNGI1ODU2NWU5NzhiNzY1OTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/workout_store.rs#L335-L365",
+          "version": "repo-lines-v1:sha256:8024d047969320cf9403151bf70cfdcc6ddfbefefb3620bb69bc6d9f7f3bbb6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MWZkOTRiMDkwMzYyM2Q1MDA5Y2YwOTUyNzMzOWIzYzA3ODYxMzBlNWZkYmQzZTE3ODhiMDI0NDg2YjE2NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzMjZkMjE5ZTY4ZThmMWJmZTAyOTY0MTM3MjE1MmIwNmRhOWM5NGI5NzdiZjUzZjFlN2RmMjM2YTgyMzc4M2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_395863d8e61246b8a32897e939d8363f",
+      "statement": "The workspace reloads the workouts folder after each change and shows the library only the count of skipped files as a line such as 1 workout file could not be read, while an unreadable folder or a failed save shows a toast.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/library.rs#L66-L72",
+          "version": "repo-lines-v1:sha256:5cbe5d68d434755227c030dac4ef30a61aec8e38e42756be1ad805b85fd12112:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZiZGQ1MDM1ZWFlYjViMWVjZWY0OWFiMDI4YWE0NzE4NGU2OTQ5M2M5ZmNjYzIxOWNlYjZkMzllOGYwZmRkMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU3MDVkMThkYTFjMzM3NThlOTRmNTBmNDM1YjAzN2ExNjQ0ZTAwYTlkMjUyZWVhNThmZTJhNGIwYWRmOGQxYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDA4MWJkN2RiOGY0YWY5Mjg4Y2I1MDZjYWJhZDJjODYxNjA0NjIyOTA0ODZhNDZjZmJiNjY0OWVhNjc1NWI5ZSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L141-L157",
+          "version": "repo-lines-v1:sha256:4c3af6d64f72e908adaeea7d1fa8c5ce7e57f47c301cee424336932b989ae516:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjZTA0ZTk3N2VkZWM2YTRiNGI3YTRlYTA4MDdkZmZjZTY1M2M0M2UyOGQ3M2E2YWM2MGRjNmRkY2VjM2QwMTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1MTliZDBiMjY4ZDk3ZWM3NTIzNTI5OGY1NjYzMjYzNTA2NGY1OTgyZDg3NzZkM2ZlNTUzMGU4OGYyMTc1ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5MGRkMjRmODA2NDAzMDJkNzVjODkzMTUyYjRjYzc5ODNhM2UwODdiNTlhYjc3MmYzMDNlMjI5ZTJlZWU5YWYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L232-L235",
+          "version": "repo-lines-v1:sha256:158625381a1c25e6a4b67f39a32020bf8e9e9c9d3e781ea3f92948f108305b89:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjAzYzMwZjJlOTcxMDA0NGMwNjMxYTM3OWYwZmVjMTM4NWE4YWNjZmI2MjkxYmUzZjA0ODNiNjdmMTc5NDAzMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDA5M2RjZTAyZmEzZTVjMGI4YzFjODZhYzY3ZTg3NjNlM2EyNDlhYWFkMDFmOWE4ZWRlMmQ2NzI3MTUwYmQ3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjQ0MjM5MDNkYWYzNzBkMTg3Zjg4YjgzMzAzMzIzOWRhZmRlOTkxNDZhYTVkMWYxMzAzNGY1NGMyMmM4NDQ1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjYyMGM4NjMyMzkxNTdiM2VkOTNkZGI4Yzg5ZTlmYTBhNTAwODRkODRmZDczMTY2MDBhNGQ5MTFiNjRhOWQxZSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/library_ui.rs#L73-L118",
+          "version": "repo-lines-v1:sha256:41466b958c69750f9d0b7fe4aa92c5c6aa148926b2e69d9966c204975fc8f427:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OWJlM2E2OGVmMjAzMDUwZTAxMTQ1MGVlZWU4Mzc2NWY1MzBkYjk5ODc1ZWJjZjg1MDcwNjg0MDFiYTZiYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5YjI5Mzk3ODliMmExNWQ4YmY5YWMzZGM1OWM5NWM0ZTNmYmFmN2NmN2IwNzgyZDI2NzRiYmI3N2FiNTQ1NjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b4daf5d54b384f15beb20b652a771cbf",
+      "statement": "A test checks that the desktop entry, the metainfo and the compiled icon resource all carry the application ID from APP_ID, that the metainfo's project URLs are HTTPS and not placeholders, and that the application is not NON_UNIQUE so a second launch reaches the running instance.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/app_data.rs#L13-L97",
+          "version": "repo-lines-v1:sha256:b19c2f70013388ca4aacc2d0de60429425eb764feac1380091f96ebbec943174:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ZTVlOWYwYjNkMmY5MTM1MTBkY2U0MDAzZmM4YzI4Y2FlNmU0N2IwNzI5NzY5MmY4NTU3ZTJjYTNlMGRkMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkZWFlNjgyNzljNGEyMGMwZTU2MmM3M2Q5ZmVhNDhjMjJjZjFkZWUzODA2YzhmNjIyYTNhZjYzNDU0NmE5MTcifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

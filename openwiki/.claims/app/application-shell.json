@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:76f24ee470e8d56f47fd20914338ad671ddf231b598b9a4bcc1bd90f3f4cf3ca",
+  "claims": [
+    {
+      "id": "claim_054afe7a608143308412b58b96804816",
+      "statement": "run() starts the app from RunOptions built with the real dependencies: the BlueZ trainer backend, a monotonic ride clock, settings.json under a flywheel folder in the user config dir and workouts under flywheel/workouts in the user data dir; it installs the stderr logger first.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L509-L522",
+          "version": "repo-lines-v1:sha256:563324f50892762622ae2dce056960eed374f57414e6d405bd3329d02fbee79d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5NGQ0MDQ4MGJlY2Q5ZmNmODRiNWJlMmJhMTk5YjJmODhkN2ZkNzE4MmVmY2U5MzczMGQxMzc5MTNhMGRmNmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_434c2cf6f5014c289317ef1195c4d120",
+      "statement": "MainWindow is launched from the application's startup handler via ComponentBuilder instead of relm4's run, so that a second (remote) launch forwards activation to the running instance and returns rather than blocking on an empty main loop.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L487-L507",
+          "version": "repo-lines-v1:sha256:a3bcfa9539a4cf131a33b497986731a70b9e13a51344f354cb57f1834b920355:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZTU4MGY1MWQ0MjE4NzhmOWVkOWYxM2MyNTk5MjAyN2VmYzU1NWUwOTIyOWJmNmQ2NWU2ODk3NmJmZTRmNjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1NDVjYjFjYmM4MTY5YjMzNjNmMmI0NmIxMjJhZDFjMDUyZDZjNGEzM2NhNWI3YmJmMThiZjBhODEwM2I1NmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMmUyNDE3MmQ5MDJlZDU1ZTYxMTE4NDIwNDkwYmM1NWMxMWNhZjYxN2QyZjc2ZWY0MDhhYjRhZjVhM2E1YTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f46a377a983246959c9032027e484ae5",
+      "statement": "Every outside dependency of the main window (trainer backend, ride clock, screen keeper, settings path, workouts folder) is injected through MainWindowInit as a trait object or path, so UI tests build the real window with fakes and temporary folders.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L53-L65",
+          "version": "repo-lines-v1:sha256:ad04263889a98091aef1462566670889bf06481e3491628cd71b990a8510f416:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZWYxNzU0MzFkYzYzMTE0NTRkYWU4YmZlMzE1MWViOTQ1OTQ5MzlmMDdiZmM4N2M3MWM4MmZjOGNjZGFmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZmNmMmM1NGM3N2VkYmFhOTBkMDBhMmE1NTNlZTZiYzMzZThiN2MxMjFmNjIwMjlkZjdkNWVkOWFmNjc5MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4YTA0M2VlMDZjNGJjMTVhZDQ5NzRlZjNlY2VjZDNiNWMzZmM0NDNkYzA5ZmMxMDViMWI5MGQ1ZDI4ODE2ZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_942082cf194d4d0d96c352ffd1bf6603",
+      "statement": "When settings cannot be loaded the window asks for the FTP on a first-launch prompt; if the cause is a newer file version, the file is never overwritten for the rest of the run and settings stay in memory only.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L141-L149",
+          "version": "repo-lines-v1:sha256:54c747aebf2f87fa6a203f11e69439d0564a8a4c10e656693403224001fd3bae:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQyMThjYmRmYTA0MGM2ZjAyZGRkZjY4OTFmYjJlYjY0MzdkNzkzNDMzMzVjMTE1ODRiMTkxZWU5ZTdiYmYyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzVjZGVmODA4NWFlNzRhYjYzNmQ2NDU5ZjVjNmQ1ZmJmYjBkYjI2NGYxYjBkNzViYWM1MTljOWIzZjY3MTdhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTMwOTE0OTI5OWUyODMxZTA2ZTZkOTk1Y2U3ZTU1OTA2ODAyZTM1YTAwMjI2ZmJkNzAxNjJhODQ5ZTMyMTFiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE1NDg3YWZkZjcwZjU0NjU0MTAwNjBhMzUwODkyMWNkMDFkMTNhZDE4YTMxNWZhOTUzZGViODAzZTE4OGNjMSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L361-L373",
+          "version": "repo-lines-v1:sha256:82d04b2e7f9f8bc93b1e4f13f1b2c40568f9be610c1e5e0ef9a136a7c5173b9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMjNkMmQwMWIwYmMwYWEyZDE2MzcwOWFlMjZiNGI3NDRjMjZkMjdlMzQ0ZjEwMzdkNTEzZmZiZWJmMTg3YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3MGY1NGJiMTM1MjU3YTk2YTI5OTJhMTk1OGVkYTdlNzc2YzMwNjE3NmEzZTZkNDZhN2JiZmM4YjQ3OGJmODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMTlkYWM1ZWM1NmI5NjkyNzAzMWQwOGVlZTA4ZWI4MzU0NjIwYzc1YTExYWMyZThhMzAxZWIwNWU4YWUzZmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_45be2368b8a24f57b8408cfa2d8ccfd7",
+      "statement": "The first-launch prompt prefills 200 W and cannot be dismissed until the FTP is valid.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/prompt.rs#L1-L18",
+          "version": "repo-lines-v1:sha256:46277e11015f800733dee58132fa6069f0424ceb083035e4a407b498c383628b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMjEwMjA5M2NiNzRjMTRmNjk2NTEwYTE0NDcxOTExNjFkZjYyZjZkNjZiM2JmZmYzZDQxYjgzMjRlY2I5NWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2ZDRjYzQ1NjBjYTFmMTZhYjJhNWE2YTdlYjUzMTc4ZWU2YjJkNTEzYTgzNjQwYzMyMzQzNDljOTg1ODc4ZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d4debdf82ac496b899ce17a9f64957f",
+      "statement": "MainWindow keeps the whole Settings in memory and writes it whole on every change, so changing the FTP preserves the remembered trainer and window size; a failed write only logs and the in-memory value stays.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L312-L328",
+          "version": "repo-lines-v1:sha256:44430b53458afbdb7f76a829540ac0d147f2a6523c15a9f7a229b8d4626c8ce2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyOWEzNDc1YmZiNDQwZmRjMzI3ZWQ5ZjIxNWZhMzU5ZmNhZTY5N2JjOWM1YjQ4YzhmYjBlNDllZmI4OGUxZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5MDVjNzE0ZWRjNWVhNmUwNmM2MTk3M2IzM2EzOWFkOTFiZDdmOGZjMjdkNzQyMGIzOGVlMjc4MmJjZmQ0NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhOGJkZjczYjRlNzg1OGJkODY5NzU0MDZlNTg1NDQ3MjU1MGEwMTYyNGRmOGY1Y2M5Nzg2NDY5NjEyYTRmN2IifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L361-L373",
+          "version": "repo-lines-v1:sha256:82d04b2e7f9f8bc93b1e4f13f1b2c40568f9be610c1e5e0ef9a136a7c5173b9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMjNkMmQwMWIwYmMwYWEyZDE2MzcwOWFlMjZiNGI3NDRjMjZkMjdlMzQ0ZjEwMzdkNTEzZmZiZWJmMTg3YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3MGY1NGJiMTM1MjU3YTk2YTI5OTJhMTk1OGVkYTdlNzc2YzMwNjE3NmEzZTZkNDZhN2JiZmM4YjQ3OGJmODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMTlkYWM1ZWM1NmI5NjkyNzAzMWQwOGVlZTA4ZWI4MzU0NjIwYzc1YTExYWMyZThhMzAxZWIwNWU4YWUzZmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_11053b6f62544293b612ed5f3a85e0e8",
+      "statement": "Closing the window is a handshake: the first close request is always vetoed and sent to the workspace as Close with a oneshot sender; the window closes (after remembering its size) only when the ride has stopped the trainer or there is no ride, and stays open if the rider keeps riding.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L205-L213",
+          "version": "repo-lines-v1:sha256:dcf8ee1048404b4d2a72d16f34e9786d4e4c237bbf09b1d03c4b977e26c9d64b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZkYzBkZjU5ODMwMTNhZjBmMzc1NTgwOTU2NTE1N2Q5ZDQ3ZGViNjkxNGI5MGYyZDlmMGIwNjkyYTI4ZTYyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTljMTM1OTA2NjU2MzIzZDFjNWVhNDE2NTRlZTY2YWZiNTg1YWNkY2ZhZWFjYTEyMWQ1ZTMwYmYxOTNlZWRkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDYzZGVhODFkZTQ1YmUzMDFmNThlZWZlNzFmZDYwZmE3NzE3ZDJmM2FmMGY4N2M2MmFhNWU0YTA5NWMyYmQ2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjI5Y2ZhMDI2MDIwOTY2ZmY4N2E5NzJmZmYyMmRkZTNmMTYyYzI2YzZiOTgzZDgxNGM4NzlhMzc0YTY5NDRlOSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L287-L301",
+          "version": "repo-lines-v1:sha256:cd7b28ee163a89090554d7f39a99e3195939114f67b46b857d3c267d81080f2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkMWQ1ZWIyYjRjMjc2MTkyY2ZkNGZiZGVlZTc5Y2M4N2NjODE4YWVkNzY0MTk3NjAzZGYzM2Y2ODQ0OWVlMDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxNzUwM2RlNGY3NmNkN2VkZWU2NzkxMzFmZGMyMGIzNzllN2ZkY2RmODdlOWNiNDFiNTBmZmM5MTA3ZTI2ZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0YTM2NWE5MGVjMTFlOTA0MzI3NTJjZjkzNzZlYzVlZDM2YjgwYmE1ZThlNjg1NGZjZjk4OTcwZDMwNDQ0NjkifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L560-L565",
+          "version": "repo-lines-v1:sha256:35e3e1f9b8d6cb636407973e778216ede5b757193f5a2675deaa6587a9de9006:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZiNTQ3MDhiMTIzZjYyNWVjMzljYTQzODlhNWJlZTFjNGVjOTJlOTRlMTJmZDcyYTJkNmMyY2Y0ODU1OTE3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDA5M2RjZTAyZmEzZTVjMGI4YzFjODZhYzY3ZTg3NjNlM2EyNDlhYWFkMDFmOWE4ZWRlMmQ2NzI3MTUwYmQ3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Y5ZTFmODhlMGM5ZjU2NTdhMWY3ZGQwMzZlMDk2NzBhOTczOTAwNzE1YjViOTI3ZTc1MjIwMTc2NDMxMDIxNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDgzOWIzMmQwNTZkZDQyOTQwOGFkNDc1NTk0ZjNlNzRjM2M3YThmYTAxZDY2ZjMwMjEwMGUxYzUxMzViNzEzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce78a95dc3fc4a7f97fcc1811a0f97ca",
+      "statement": "The window's remembered size is only written when it differs from what settings already hold and a size too small to count is not remembered, so closing an unresized window leaves the settings file unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L330-L351",
+          "version": "repo-lines-v1:sha256:83c7748afa9c136fb75e14eed9d4a8373e6513ce27572201217c6094fcc3e1e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3YTcwZThkYzBjNWRhNWFlZDEzYTBmNzFiZmY0ZjcwOTJmMjgzOWFhNjQ1ODE4MGU3NjdkZTgxOGY5M2U4MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2N2U4NGRjNDE1Y2Y3ZTEzMTY5ZmY2MzVlNWM4MjkzMmNkZDFmZjAxZDdmMDdlMjI1NjUyNTRjMWY1ODRlNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMWI4YTg2NzljZjRiNWQ0NTQyZTg3NzZmNjFhYzZkYzVlMWJkYzZhMjY2OTNiOWRlMDY2ZGYyYWU0MDRmOTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_082c46bfaab744dd8f00c509704345c9",
+      "statement": "MainWindow routes between TrainerStatus and Workspace: TrainerStatus outputs (remember, connected, disconnected, lost, reconnect failed) are persisted or forwarded to the workspace, and the workspace's reconnect request is turned back into a TrainerStatus reconnect while a finished FTP test's score is saved as an FTP change.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L161-L185",
+          "version": "repo-lines-v1:sha256:d15f211c528da945dc2ebdb1692c32869f8da7fc8810e8e4af06e68328d0aa27:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwN2FhN2MzZDZlZmFhYzM2M2RkMTg0YTU4YTg1MDljMTUzMGJiOTc4MjU3NzRjZjhmN2Q5ZGFhZjMwYjYzZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNDYyYmQ4NWVhMzUyMjgyMmE5YWQzZWIyNDA5OWIwMzJhMWI2MjdiZWNmZDdjNTgzMWU5OTI3ZDRiYWM0MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwZDIzZTM4OTEyNTIyYzU5NGRmN2QwZTI0MWVhZTYzNjk4YzA0NmIxNWIzOTdmZDE2Yjc0N2EzOTBmN2I4ZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhMjM3MzJjZDc2ZjFlY2Q0MjQyMGU5NjIxZGY1ZjU5MjNkM2JiMTNmNzg0ODc0Y2JmNjlhYTRmMjE2OGIzZTQifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L236-L286",
+          "version": "repo-lines-v1:sha256:ec9c323aed06778aacfba8e905ef835c43ba8753ca3cc06ca53ac140a7517190:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MTdmYjAzMjMzNDhmNGI3OWVmMDQ3NzM1YWNlNDA0NWIyMGY2ZWM1MDc5YTQ4Yzk0NTRhMGJiNTI1MGNjYzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5MDFiZGQ1NDk3MmM4OGQ3OWI0NmYxOTU2MTY1YzkxNDM2YzRiNTNiNTZiYjIzZGI0OWQ2MzQ3MGM4NDNhZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkMTdiZmE4YWM1YjljNzliYzY5MGRmZWQyZTY2ZGIyOGI5Yzc4MzU3MWQyMzM5NDc1ZTRjMTQ3Yjc2MjI1NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_75a200269dc243dd87be4007587b4255",
+      "statement": "Workspace owns the workout store, the sorted in-memory workout list, and the navigation stack; reload re-reads the files and refreshes the library after saves, deletes, restores, imports and every page pop, so files on disk are the source of truth.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L107-L156",
+          "version": "repo-lines-v1:sha256:aebd0086a091b92cfacf316eb0793e870575f1870d768572fb668819529bd9d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzZGZjYzdiMjQwYjk4ZDY2ODI0MDQ5Mjc4ZGFmY2FkNmM5ZTc0MjkzNzA3ZmU1ZDMwOWI3MGMwNjdmZmQzYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNDI1ZjY2OWY2NmJjNWUzNmI2OTcxMTFkMjc5ZGE2MTg4MTZjODVmNDhmZjViNTBhZWJlMDZmOTMzNjA2MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4ZDIxNDc5MTY2YWJlMjNiM2E3YmE1ODYxNGZmZmU0ZmQwMjY4Yzc3Yjk2YmFmZDY4OGY3NmU1MWVjMDZjYzQifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L501-L517",
+          "version": "repo-lines-v1:sha256:70af8354a7536df7ba640825e68c46f0e66450d67d2022ac5fb60beef146ac59:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NjllM2E0MjEwZmU2NWMxMjY3NmZmMTFhMTdhN2NmMzUwODM5M2M5MmIxOWYwNDdjNDE4OGY5YzgxYWVhOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwNGExMTEzNzQxNTI3Y2VhMjg2NDI0NDRkZTVmMThlMjljNzkyNWVmOGJhYzhkODFhNWZhNGRmOWRhOTRmMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4MGU4NjViYzMxMzMwOTg1OTZjZjdjMzA3ODg2YjhmYjhkYWExY2E0N2E5MWM3NGQ4NDdkMTM0Mzk2Yzg3NjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_761f9cad6aff4f15990094d0e7d44f00",
+      "statement": "start_ride refuses when a ride already exists or blocked_reason gives a reason (shown as a toast); otherwise it builds Ride::test for a built-in FTP test or Ride::new, launches RideScreen and pushes its page, and dropping the ride controller on page pop stops the ride.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L116-L117",
+          "version": "repo-lines-v1:sha256:be61c820ac460e7682a8ab3a997a316e6c8df58215f091325db801a6392c088e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTc5MmMwMGM5OWY2OWUwOWQzNDc3ZjExNjI0MTU0NTZjZDA4OWNjOWI3Y2ZiMjMwNjhhMzYxZGVlODVjOGU0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjY5MDJhYWQyYjE5NWQyOGVlOGFhNWVlZWU5Mzk1NTBiZDliMTgxMTRjOTc5YmNlNGVlYjRmNjMwYmZmNGYwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDViNTMyNTM2YTAzNGMyMjQ4ZTk1ZDNjZTVhOWMwZWVhNjIwNTcyMGZjNDliODZiZjU2ZmNhZjVjMzhiMGE2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjlkNWYyODhkMjgxNDUyNTMzY2NkNjUzMzQ3YWJhMWI5Y2NmNWY4ZGEwZjRmNmJiZDQ0NDI4NjRlODM2ZmYyNSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L175-L215",
+          "version": "repo-lines-v1:sha256:abcc5c72625eac5df9edf2a5b3c2081079a9f13f9fb48b8dbc7674c735545fea:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxNTI2MzQyNDAyNDk2N2Q3ZTUyNTA5OTg3Zjg3MDgxZTIyODg4M2JhZjM0Yzk2YTRiNzhmNTQ3MDU1MDIxYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3NmU4ZjViZWZmMjBlOGIwYWZmMWNkNDM2M2EzYjkwNDkxYTc2NDcxMDg4YjNjZTJiYTY4MzU2NWUxNTZjNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1ZDRkZWQzOWJiYmNlNDc5ODQ2ODU5OGRjY2UzZGEwMzM0N2JkN2JlNWQzNTNkZjVlNWVlYTRkZTU3ZDExNzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a691ce9f4a124ae39fedf433fed59637",
+      "statement": "Importing derives the format from the file extension (an unknown extension is reported), converts with the current FTP, and makes each workout name unique against saved workouts and names taken earlier in the same batch; export is refused before any file chooser when the format cannot hold the workout.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L266-L336",
+          "version": "repo-lines-v1:sha256:a70badb57ac7f45d755df19138fdef1826d590136553fc0687cdb33b572beaec:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZDJiYjg0NDVjMjc3ZTZjZTdiMjA3NWViZmU1MDg0M2YwODcxZTE2NDRlMWIyOWUzMWUzZTE5MTZhNjMwOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkYjU4NWM5MmEyOGMxODdkZmE2ZjdhMzlkOGVkYWJiYzYyYzI3YTBlMGJjNGU5NjQ5NWZjMzE0MDQxYmYyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmZDFlOGRlNWE5ZmQ1M2ViYTljNzNhZGUwYTc4NjZiODY0ZjIwYWM3NWQ4ZmE2ZjgwMjU5NzIzZDU3NzgwNzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8adc39c4adfd40408cfe60cc0293cfb7",
+      "statement": "A rider-ended trainer link pauses a running ride without reconnecting, while a dropped link pauses it and asks for a reconnect to the same device; both clear the cached trainer and disable Ride buttons.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs#L532-L545",
+          "version": "repo-lines-v1:sha256:233be69fdf62e4928bd221f894936abc4d7d7c785750310c4c7bcd4b29bcdd5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4ZjhkZTVmZDk1MTVhZDgzMDhkZTVkNDM0OTEwNjAzZThiMjA0NDc3MjM3OGJmZmVjZmZkMjU2MThkM2Y5OTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMTEwZWQ1Njg1M2VlODFiMTc2M2I1NDdlYTNiYTkyNzM4MmEwYWFmNGJiNTUyMWZiNTUyM2E1Yjg0YjhmNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYmVjNGI3OTVkYWQzZGZiYTUxNTgxNWRiZDM0MmMxYzE3M2YyZjAzNzhmM2FhZjU1OTQ2NDBjZDAxZjJkZWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8e93f209661d452290168e027e977133",
+      "statement": "The diagnostics logger writes one `flywheel: <message>` line per record to stderr and accepts only Info-or-above records whose target's first segment is flywheel, flywheel_core or flywheel_trainer, dropping dependency records such as bluer's.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/diagnostics.rs#L1-L66",
+          "version": "repo-lines-v1:sha256:95b11270273043169218164b83ff01e47af1c84eccfe7bb3a04b448c2ee9a42a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0OTI5YjM4NDg3ZGY5MWZmYjQ1YWU1ZjJhMTdmYzIxNWY1ZGRmMmI3YWQyMzgwNmEyNWQyYmI1YzM3NGM2MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NGIwNjJlM2NjNjRiMzVhOWMxZTIyN2U0OTVlNDBmMWQwZWQwNzkzNmYwNWE1YWM3YjhkOTAwNTNjYzI3YTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3fc0b4050e814146a42422d79eae3564",
+      "statement": "The app icons are compiled by build.rs through glib-compile-resources from data/flywheel.gresource.xml, and the build panics with an explanatory message if that tool is missing.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/build.rs",
+          "version": "repo-file-v1:sha256:942411eccc6e774a5e2938e9a09d39fad1f2dc3a228d95a0f45c7f3707a13a67"
+        },
+        {
+          "resource": "repo://data/flywheel.gresource.xml",
+          "version": "repo-file-v1:sha256:6a82b02baf4860d61e3ecd5528fb5def45952992f52c15506431eb75e17490ed"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}
