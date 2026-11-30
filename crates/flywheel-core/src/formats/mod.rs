@@ -258,12 +258,8 @@ fn imported_name(given: &str, fallback: &str, notes: &mut Vec<ImportNote>) -> St
 pub enum ExportError {
     #[error("This format cannot preserve the stepped ramp's settings.")]
     SteppedRamp,
-    #[error("This format cannot preserve the block's purpose.")]
-    Purpose,
     #[error("This format cannot preserve the repeat block's settings.")]
     Repeat,
-    #[error("This format cannot preserve the step's name or notes.")]
-    StepDetails,
     #[error("This format cannot preserve the workout description.")]
     WorkoutDescription,
     #[error("This format cannot preserve an open-ended step.")]
@@ -326,12 +322,57 @@ impl Format {
     }
 }
 
-/// Writes `workout` as text in `format`. `ftp` is the rider's current FTP, which the formats that give power in watts need to convert percent of FTP to watts. A workout that a format cannot hold is refused.
+/// A workout written as text in a format, with what the format could not hold and so left out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportedWorkout {
+    /// The text of the file.
+    pub text: String,
+    /// What was left out. A note is only given for a kind that was left out at least once.
+    pub left_out: Vec<ExportNote>,
+}
+
+/// What a format could not hold, so the file was written without it. Each count is how many steps it covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportNote {
+    /// Step names that the file does not give back when it is read.
+    StepNamesLeftOut(usize),
+    /// Step notes, which no format has a place for.
+    StepNotesLeftOut(usize),
+}
+
+impl fmt::Display for ExportNote {
+    /// The line that tells the rider what was left out, with its count.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::StepNamesLeftOut(count) => {
+                write!(f, "{} left out.", counted(count, "step name", "step names"))
+            }
+            Self::StepNotesLeftOut(count) => {
+                write!(f, "{} left out.", counted(count, "step note", "step notes"))
+            }
+        }
+    }
+}
+
+/// Whether reading a file that `format` wrote from `step` gives the step's name back. A name that comes back is not left out, so the rider is not told about it.
+fn name_comes_back(format: Format, step: &WorkoutStep) -> bool {
+    match step.target {
+        StepTarget::Power { .. } => step.name == "Step",
+        StepTarget::Ramp { .. } => {
+            step.name == "Ramp"
+                || (format == Format::Zwo && matches!(step.name.as_str(), "Warm-up" | "Cool-down"))
+        }
+        StepTarget::FreeRide => format == Format::Zwo && step.name == "Free ride",
+        _ => false,
+    }
+}
+
+/// Writes `workout` as text in `format`. `ftp` is the rider's current FTP, which the formats that give power in watts need to convert percent of FTP to watts. A workout that a format cannot hold is refused, except for what does not change how it rides, such as a step's name, which is left out of the file and reported in `left_out`.
 pub fn export_workout(
     format: Format,
     workout: &Workout,
     ftp: Option<Ftp>,
-) -> Result<String, ExportError> {
+) -> Result<ExportedWorkout, ExportError> {
     if format != Format::Zwo && !workout.description.is_empty() {
         return Err(ExportError::WorkoutDescription);
     }
@@ -341,19 +382,6 @@ pub fn export_workout(
         .any(|block| matches!(block, Block::SteppedRamp { .. }))
     {
         return Err(ExportError::SteppedRamp);
-    }
-    if workout.blocks.iter().any(|block| {
-        block.purpose().is_some()
-            && !(format == Format::Zwo
-                && matches!(
-                    block,
-                    Block::Ramp {
-                        purpose: Some(crate::Purpose::WarmUp | crate::Purpose::CoolDown),
-                        ..
-                    }
-                ))
-    }) {
-        return Err(ExportError::Purpose);
     }
     if workout.blocks.iter().any(|block| {
         matches!(block, Block::Pattern { .. })
@@ -370,7 +398,21 @@ pub fn export_workout(
     }) {
         return Err(ExportError::InvalidCadence);
     }
+    let mut names_left_out = 0;
+    let mut notes_left_out = 0;
     for block in &workout.blocks {
+        // A legacy block's purpose is the name its step gets when the block is converted, so it is left out like a name. A ZWO file writes a warm-up or cool-down ramp as the element that gives the purpose back.
+        let purpose_comes_back = format == Format::Zwo
+            && matches!(
+                block,
+                Block::Ramp {
+                    purpose: Some(crate::Purpose::WarmUp | crate::Purpose::CoolDown),
+                    ..
+                }
+            );
+        if block.purpose().is_some() && !purpose_comes_back {
+            names_left_out += 1;
+        }
         if let Block::Repeat { steps, .. } = block {
             if format != Format::Zwo || steps.len() != 2 {
                 return Err(ExportError::Repeat);
@@ -380,8 +422,11 @@ pub fn export_workout(
                     return Err(ExportError::OpenEnded);
                 }
                 let implied_name = if index == 0 { "Work" } else { "Recovery" };
-                if step.name != implied_name || !step.notes.is_empty() {
-                    return Err(ExportError::StepDetails);
+                if step.name != implied_name {
+                    names_left_out += 1;
+                }
+                if !step.notes.is_empty() {
+                    notes_left_out += 1;
                 }
                 if step.cadence_target.is_some() {
                     return Err(ExportError::Cadence);
@@ -402,23 +447,11 @@ pub fn export_workout(
             if format != Format::Zwo && matches!(step.target, StepTarget::FreeRide) {
                 return Err(ExportError::FreeRideBlock);
             }
-            let named_ramp = matches!(step.target, StepTarget::Ramp { .. })
-                && (step.name == "Ramp"
-                    || (format == Format::Zwo
-                        && matches!(step.name.as_str(), "Warm-up" | "Cool-down")));
-            let named_steady =
-                matches!(step.target, StepTarget::Power { .. }) && step.name == "Step";
-            let named_free_ride = format == Format::Zwo
-                && matches!(step.target, StepTarget::FreeRide)
-                && step.name == "Free ride";
-            if format == Format::Zwo
-                && matches!(step.target, StepTarget::FreeRide)
-                && !named_free_ride
-            {
-                return Err(ExportError::StepDetails);
+            if !name_comes_back(format, step) {
+                names_left_out += 1;
             }
-            if !named_steady && !named_ramp && !named_free_ride || !step.notes.is_empty() {
-                return Err(ExportError::StepDetails);
+            if !step.notes.is_empty() {
+                notes_left_out += 1;
             }
             if step.cadence_target.is_some() && format != Format::Zwo {
                 return Err(ExportError::Cadence);
@@ -434,9 +467,17 @@ pub fn export_workout(
             }
         }
     }
-    match format {
-        Format::Zwo => Ok(zwo::write(workout)),
-        Format::Mrc => points::write(workout, Format::Mrc, points::Power::Percent),
-        Format::Erg => points::write(workout, Format::Erg, points::Power::Watts(ftp)),
+    let text = match format {
+        Format::Zwo => zwo::write(workout),
+        Format::Mrc => points::write(workout, Format::Mrc, points::Power::Percent)?,
+        Format::Erg => points::write(workout, Format::Erg, points::Power::Watts(ftp))?,
+    };
+    let mut left_out = Vec::new();
+    if names_left_out > 0 {
+        left_out.push(ExportNote::StepNamesLeftOut(names_left_out));
     }
+    if notes_left_out > 0 {
+        left_out.push(ExportNote::StepNotesLeftOut(notes_left_out));
+    }
+    Ok(ExportedWorkout { text, left_out })
 }

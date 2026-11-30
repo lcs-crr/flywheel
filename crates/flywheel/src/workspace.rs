@@ -346,9 +346,7 @@ impl Workspace {
         match error {
             ExportError::FreeRideBlock
             | ExportError::SteppedRamp
-            | ExportError::Purpose
             | ExportError::Repeat
-            | ExportError::StepDetails
             | ExportError::WorkoutDescription
             | ExportError::OpenEnded
             | ExportError::PowerRange
@@ -370,20 +368,27 @@ impl Workspace {
         }
     }
 
-    /// Writes the workout as a file of `format` at `path`, and says so in a toast. A workout that the format cannot hold is refused without a file being written. A file that cannot be written says so in a toast too, and no folder is made for it.
+    /// Writes the workout as a file of `format` at `path`, and says so in a toast, with a line for each kind of thing the file leaves out. A workout that the format cannot hold is refused without a file being written. A file that cannot be written says so in a toast too, and no folder is made for it, and it is not said to have left anything out.
     fn export(&self, id: Uuid, format: Format, path: &Path) {
         let Some(workout) = self.workouts.iter().find(|workout| workout.id == id) else {
             return;
         };
-        let text = match export_workout(format, workout, self.ftp) {
-            Ok(text) => text,
+        let exported = match export_workout(format, workout, self.ftp) {
+            Ok(exported) => exported,
             Err(error) => {
                 self.refuse_export(error);
                 return;
             }
         };
-        match fs::write(path, text) {
-            Ok(()) => self.toast(&format!("Exported \"{}\".", workout.name)),
+        match fs::write(path, &exported.text) {
+            Ok(()) => {
+                let mut message = format!("Exported \"{}\".", workout.name);
+                for note in &exported.left_out {
+                    message.push(' ');
+                    message.push_str(&note.to_string());
+                }
+                self.toast(&message);
+            }
             Err(error) => {
                 log::warn!("the export could not be written: {error}");
                 self.toast("Could not write the file.");

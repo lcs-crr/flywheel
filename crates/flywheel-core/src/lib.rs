@@ -31,8 +31,8 @@ pub use builtin::{
 };
 pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use formats::{
-    ExportError, Format, ImportError, ImportNote, ImportedWorkout, MAX_FILE_BYTES, export_workout,
-    import_workout, unique_name,
+    ExportError, ExportNote, ExportedWorkout, Format, ImportError, ImportNote, ImportedWorkout,
+    MAX_FILE_BYTES, export_workout, import_workout, unique_name,
 };
 pub use ftp::{Ftp, FtpError};
 pub use ftp_test::{
