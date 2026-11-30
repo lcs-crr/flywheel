@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7a4f27ec431a482cc8987e58d46dfc88579eb0bb3e5a1375f572468ad1c5d455",
+  "claims": [
+    {
+      "id": "claim_e56fabff1f42419cafd5bf711b697e5d",
+      "statement": "The ride logic is pure: time is pushed into a Ride as durations, and every call that changes it returns the RideCommands the trainer must be sent, so the state machine is tested without a clock or a trainer.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L1-L1",
+          "version": "repo-lines-v1:sha256:9adc6d26b21bc5f2674c7dcd84597351c97a0e9cb8961c157cb69a5b5841dec8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWFkYzZkMjZiMjFiYzVmMjY3NGM3ZGNkODQ1OTczNTFjOTdhMGU5Y2I4OTYxYzE1N2NiNjlhNWI1ODQxZGVjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWFkYzZkMjZiMjFiYzVmMjY3NGM3ZGNkODQ1OTczNTFjOTdhMGU5Y2I4OTYxYzE1N2NiNjlhNWI1ODQxZGVjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDY4OTliYTNlNmJhZTljMTA1ODI2OWExMmI0ZTI2MjJkYjE1MDI0YjliNDE4ODI1MjExYTBjZTQ2ZWZjNmRhMiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L298-L308",
+          "version": "repo-lines-v1:sha256:cf21fce75bb5f3abc22e5a538d39a507db525eb16115908bfab3ebfbcd981f8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3Yzk5ZGJjNWFmNzliZWQzMzM0ZWU1ZjQ4MjBhZjNiNGFkNGIyYzE1NWE0NzYyYzcyMTEzMWE2Njc3YTBmMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZDRiMWFhOTQ3N2JiOWNjZTRkMGY4YTkxMmQ4NmFkZWZmZmQ3MzU1ZWE3ZmMwY2U3OTg5MzAwMmRkMGZjZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0MDFhZDYwYzY4NWY4MTJhZTA3ZTA1Y2ZjMmJkNDNhYzVlM2E2NDBhYjM4MzM1ZWRmMDgxYTlkNWEwY2Q3MmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e3ada7a60514781b2d7b6ca4aec18c8",
+      "statement": "plan turns a workout into planned blocks of parts whose target is Hold, Ramp or Free (free-ride blocks have no target), expands intervals into a work and rest part per repetition (a 0 s rest left out) and patterns into every part per repetition with labels, fails only on a workout with no blocks, and reports whether the ride needs simulation mode.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L123-L129",
+          "version": "repo-lines-v1:sha256:8a16b263ec8b27f97d0cf09e9cd7ce0ca53579a0ef86e39c2cb3d2b896be793e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWJiMWIxZDgwZGVlODVmNWRjZTY2ZTUzNTZhZTYxZDhiZmYzZjYwNzA2NDU1MTZmNjY5NWFhZWY1OTk3Y2E2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWVkMTRmMjlkMGQ1NTBjMzg2YTVjNzgyM2M0MzQ1MjYxYjViNmMzNGY4MTBiZWFkNDNmZDJhZGFjOTU4MTZlOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODViMDNjZDVlN2Q5MWM4MDkzMzRlZjNmYWViMTc5NGE2YWY0YzdjMGYwYTIyY2UxYTQ2OWZiYWNhMzdjNTczZCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L147-L296",
+          "version": "repo-lines-v1:sha256:7c2c3c3b7793d24af9a85d1a1210fc179bc59ca575a7a9d229843f5fd45c6ad0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1Njg1MGUwMDU0YzA0YjdhYWM0ZWNhZDY5N2NiYTMxNDIyMGQyZjdiMDM5ODkyMWNhYWI0MTJhZDgxODA0YjJiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZTVjYWFjODNlYTBiNmIwODQwZDhlZDlmY2RiY2ZiMTg2MDhlZmE4NmYxYTBlOGNiNzcyYWMwNTEyNDU1M2ZlIn0"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L61-L67",
+          "version": "repo-lines-v1:sha256:ed8681c2c465aef7dc1996a980f64cd03eabd2016309a229df7636a19ed3dbbc:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4NDk2ZWQyYjBlODIwZTU2NGI0YjM1ZGI2NjQ4YzFlODFkM2NhNDg5ZWYwNGFmNjkzMzRhOTMwYzdkZjQ1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjk5NGQzNDAzZmI1NmIyM2M4NTE3ZTgzYTA1OWZjNzNlNmJlZGUwMTRjMTkxZDgyZjQ3YWVhY2JjNjk1Mzk2YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3ef70aef963049fcb536cf5b64148c7b",
+      "statement": "A ride starts with a 5 second countdown and only the clock-moving advance call moves time, and only while running, so paused time and the countdown never count toward elapsed or position; one large advance crosses any number of part boundaries and emits their commands in order, ending with a single Stop when the plan completes.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L409-L481",
+          "version": "repo-lines-v1:sha256:0d5f5a0d93e20351598987eb224fa0e71a46c9a14d4f0f0fb21536e51870fa40:eyJzZWxlY3RlZExpbmVDb3VudCI6NzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYTdiMTgzM2Y4NDgxMWZkMzhhNmEwNTY0NmFiNDUyOGNmNDA1ZmUwZGUyYWY3MWIxZDM3NGIzN2EwMjQyODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YWZkYWM5OTE4ODhlNjIwMGRiMTc5ZmNlZDJkMGI4N2RjNmIxZmM1YWI4OGE0ZjAzZjk0MzJkNDlkZDkzZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlODJmOTYwN2E2YTFjYjQyYzJiYjIwYmRhMzg2YmE4MjA4MjkwOWJiOWU1ZWFjYzFmYWE1NjNiNmUyZGUzNTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L717-L744",
+          "version": "repo-lines-v1:sha256:c49a66551fcea544b37b3ea97e59519d5b73cbeb8a6b62d577d6f850ca82541e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlODVmOWNlM2M2NzBjZTJhNDcyNjQyNDJjOWU1MjA1ZjVhY2FiNTYxOGJlMTk0MTE0YjM5MzE4NGYyYzYyMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmMDk3MGMxZDRmYzZmZTVjNWJhMTU1ZDY4YjczOTZlMDIxNGVjMjRmNTMzNDg4NDhmYWFiOGEwMjgxMWRlMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMWQwMzAzNzQxM2I4MDAwMDA0NGQ0MGIwZTc5YzMwOGM1YWRjYWU5M2FmZjQxOTc3MGMzYTM1ZGM1ZGQzMWEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L8-L9",
+          "version": "repo-lines-v1:sha256:6e3b880b105107a4d3dc7a76be74a3b17bbebf053a0cf02d78b9f636c7efab6f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzdiMTJhMmQ4YTVjN2Q1YWY1N2RkYzc5MWRjNzc3MjE4MWZjMmVjYWMyY2E1NTg2ODhiYjgyN2ZiM2MyOTVlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDE4ODg5Y2ZiZTQ5MWYxM2VkZTMyODlmYzhhYzM3NWRmYTJiNDU4M2Q5ZjNhNTUxNjdmMDc0MTlmZmMwZGQ1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWJlMmVlNzMwMzUzNWQzZjliOThiNTFjNDJmZmRjMzY5ZTIxYWJiYTEwMWY3NWMxYzUzNzE2YjY5ZWIzZGYwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWU4OGRhMjdhZTdhMjVlMzlkOTIyMjY2ZjMyMDFmOTMyZjEyYzFhMTM5ZDAzNDkwMjYxZjgzODBmYmQzYWFmNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_34f61127d7494f088626e1a401b1b05e",
+      "statement": "Pause, resume, stop and start are inert when called out of turn, returning no commands and keeping the ride's place; resume sends Resume followed by the current part's target again because the trainer may have lost it, and stopping a ride that never started moves it to Stopped without telling the trainer.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L483-L523",
+          "version": "repo-lines-v1:sha256:36e3c3a988c25c324ceb8896869990e4204a14d931e6e4ecd8eae8014fd80b70:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1YzUzOTNlMGQwYzJmNjZjYzc1MzE4OGI1NWUwMGIxODY1YTZmYTllNTA0ZDBmOTY5ZDFjZDU5OTU2NjY2YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2YmQ4YzAxZDUzYWMwMDhlOWZkZGU3NTI5YWQ3Y2IzYzIyNmRjNWM2MTFhNjExZTNmN2UyNmRkZWIyY2RiNzgifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/ride_out_of_turn.rs#L16-L54",
+          "version": "repo-lines-v1:sha256:2970ba8521293df87699d214d9150ef7e5a72cd71e2b5a336a05a540376705ea:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NmY4Y2IwODNmYTgwMGE0ZGNkMjk2OTcyMmQ3YjkyNjg2YWRkOWViZTM2NTU0OTJmYTY3MmIxYTdjZWQyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwNTQ2ZWZlYTA5YzY3NzgxY2Q5Mjk3OGVjNTc1YmUxOWM4MWFjNzAxMDIwYmEwN2IxODU1YzhmZWMwOWUwNTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5ed2f67b92e64519beed21bcd16fcd36",
+      "statement": "Every target the ride sends or shows goes through one resolve function that applies the ride-wide intensity, computing watts from FTP, target percent and intensity in integer arithmetic rounded half up, interpolating a ramp linearly, and keeping the displayed percent unscaled by intensity.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L343-L348",
+          "version": "repo-lines-v1:sha256:13942a0c7e495d0ea0810d5e71a23e10a0fc9381298f1bb25453554d595d2bf8:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjYzNjg3OGRhYTIyMmFjYTA5NTZlZTcwYjgzZTQ1NTcwNmExN2EwYWJlNTdkZTU3MGRiMmU5M2I5Y2QwNGY1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQwN2RkMTc0ZmM2ZDI5MDg4MjI1ZmQzMjg3MGE0YjRjOGVjOTYzYjQzOTkwOGRiN2YxOWFjNDhkZDNiMDBjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc3ZjQ3NzgzOTkzNGJlM2FjZWJkODdmZTJhMzllNWFkYzIzZTFmZTAwZWRmOTk3M2JlNDA1OTliN2Q5NmFlYyJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L876-L912",
+          "version": "repo-lines-v1:sha256:57c4dcca2825148495104b7ee5c0c0ec5925b54c05e7fc837a79a9a8458a5112:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyOTJiMjNmZTY0ZmYwN2MzNmM0NjliZDU5YWVlNmIyNDczMWY5Yzk2ZWE1NzA2ZjQxYTdjZjcwMzZkMjg4MGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0N2FiZmVhNmVjY2Y2ZjU2ZDIyZWRhYTlhNmJjMWU0YzY0MGNjZDI3ZWNhNmVkZjQzZTVkZWJkY2QzNjQ0MjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8de1172615a74b82ac1959fde1fe8e3e",
+      "statement": "A ramp part sends a new target watts command at every whole second into the part, while a hold or free part sends once on entry.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L446-L481",
+          "version": "repo-lines-v1:sha256:a3a6100b1b8528879d0223b48ac92fbf9c2e88f2800ed0349e51a8d1bdd40a63:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3YTU1ZmZmYmVkNTRjNzhmOThkYTE0Y2Q3Y2I2NzZjYjBjZDBmMzY4Nzk4ZGY2Njk0ZTEwNTY4MjZkMzdmNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmODkwMDkwZDFkNGNiNGZiZTVmYjEzNGZhODJkN2ZmYzVlYTE1ZDFlMzZiNWMwMzNlYWE5NWEzYTg5MTRlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlODJmOTYwN2E2YTFjYjQyYzJiYjIwYmRhMzg2YmE4MjA4MjkwOWJiOWU1ZWFjYzFmYWE1NjNiNmUyZGUzNTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e49574d0a1f84c2cb24933421b1d94f8",
+      "statement": "Intensity starts at 100% and moves in steps of 5 within 50 to 150; it is refused in a free-ride part, after the ride is over and always in an FTP test; it resends the active target only while running (a countdown or pause waits for the resume); and each change is recorded in an intensity history with strictly increasing positions, a change at the same position replacing the last.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L11-L21",
+          "version": "repo-lines-v1:sha256:8809ab1ac1b4798803d04eed0f7c9c4c8a68e5f81a77ee75e8a4dd48b2e3d61f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2NDdiYWMxZGIxZDE0ZjA0MjhhZmE4NjA1M2MyNGY3YWIyMmNlMzEwMmQ5N2FiZjZhYWEwNjM3MDNhM2IwMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmYjA1YjA3MTE1MGNiNTZjYWNhNzNmMmM1OWQxZTRjOTRiMTlmMTY1OThjNDc3ZDhlY2JkMzUwN2Q0YTQwNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2YjVkZTM0NDE1MGMzNTc2MzI4ZGY5NTQwNjNiNzdjZjQ0OWQ0ZGFkMTBkZDliNzcyNzY3ZDllZjYyMDAzYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2OWY4ZWFlZTJlNDFiZGJjMjI2MzdhZjAwODVlYWUxNGEwYzk2YmRkM2E2NzdkMTY0NTk0NzNkOWQ4MWJjNGMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L746-L817",
+          "version": "repo-lines-v1:sha256:cac253db8c9eb3ab00a71c2c14389e0b432a415b485042e2dbf6834bb54abdd2:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNjJlYTA2ZGY3ZjU5MjRhMzJhNWU4OGI1NzZkMGRkNDYxYzY0OTczYTI2Y2VjMjZhYmE5NGU0NWUzYTYzODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3MzI0MTUxMDg5ZmQxMzViNjkwYTU4MDU4MDRlZDlmNmIzMGNiNDExMzYwZTFlNGVjOTk3ODEzODQ0MzJmOTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ebbcaef60f4c42d2b8b4a28373d0d644",
+      "statement": "Grade applies only inside a free-ride part, from -10 to +20 percent in steps of 1; every free ride starts at grade 0, and a grade change is sent as a simulation grade command only while running, a paused change waiting for the resume.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L23-L25",
+          "version": "repo-lines-v1:sha256:6632be2143ed3353d17ff9d4ec33f91a396f68f18c331b8de7ec6462f740db0f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y0NmY5OTFjM2I2ZGI2NWY2ZjU5OTc3NmJjOWE5MjYyNWY1ZDAxNmIyY2ZmOGZkYzA4Y2UyNWY5N2M3YmE4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU0YmI5ZTNiZDYzYzg3OTZkMWZjNmI5ZjFmNDY3NGVmMDYzNzZjNWQyZjY5ZTUwZmVjNDllNGZjYWMzMjZmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2FmYjljY2I5NmYzOTQ5MGM5YjA5YTc4Y2ExMDg0ZTUwNDc2ODc0OTgwMjI4YTczZWFmZTdkYjM2YTQ5NmQxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWU1YWMxZTBlMWFkZWY5NzlhYWY4ZGM5OWMxMGE3YmNhZTg0ZDIzYzE2YTFmNzA0MzQyYzY0MTQyNmJmYmE3NCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L670-L709",
+          "version": "repo-lines-v1:sha256:28179aefa65ea8516899a75f7eb2cadf39600ba8924483166c0a2b628414cbc0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwNmVhNDU3Y2NkOGFlNGEwZTAxMzhiNmZjNzgxMWEwOGJiZDM2NzU0OTUwMjQ4MTk4ZjRhMzk4ZDQwYjhhMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhM2Y3NzZhZGQ2YWFhZWYwNDc4M2ZkNDg5Yzk5ODllMDVkOWY2Y2JiYTBkZmYxNzFhZWY0MThjOTdjNTk5YWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhNGMyNDEzN2M3MmU0ZDBhNjNhYzJiN2E2YjZkYTZmODY1NzQ3MTAwMjMzOGM1OWVhNThiOTVhZjRlOTYzNjMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L866-L883",
+          "version": "repo-lines-v1:sha256:a045fa68415169c1673cebdaf486fe58b3fb44e50e7abf4369c1c227aabae04c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5ZjMxNTIzYjQ0YmQ0ZTI4ZWQ1OTRkMTc4YTg5MTNiZDliZmQ3OGU1M2I0NmI3MmMxMzQxYmEwYTE4ZjRiZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzMGQ0MWYzYTI5YmY0MWQ5NDcxNGExNjYxNGEzNmQzZWI2MzFiNGFlMGY2ZjZkOGU2Yjc5YTE1YTkyYmM0YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5e451a93923400cbc0adcfa267d7ad2",
+      "statement": "skip_block jumps to the start of the next block past any remaining intervals parts, sends the new target at once only while running, sends nothing while paused, ends the ride with a Stop when the last block is skipped, and is never allowed in an FTP test or outside a block.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L766-L769",
+          "version": "repo-lines-v1:sha256:6a73fc7f2de7e9069e9dec581dac166a6796f2b6c6facd4793d0f5f9a00a19eb:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjgzNzNlNmEyYjRmODU2MTBlMWE3MjA0NzNkNDJkOTBhYjYzM2E4YzQxOWM2ZWU5ZTM3NDNiZDg2MTMxMWY5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjE2ZjE0NTU5NWViM2Y1Njk1ODFhYzY1ZTlkYWMzZGU5ZWI3MzMxNDg2ZmEyNjJlYzU2MGI5M2UzNTY1YTdmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWNmYzM1YWRmM2Y1MDZiMGViM2ZjNTM1OTg5OTY3NDc3ZDkyZTMzYWJkNWZmNThjYTM5OWJjNDhlODBmODM2OSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L819-L847",
+          "version": "repo-lines-v1:sha256:556967848ec3660a359aa502557c6db2fe13f8d2fd1b76cc0913ccd0095ce934:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3MjIxYjkyOWZlOTdkZDI4NWI2MWFkZWQ1NmRlYWNkZmJmNDE1NTM5YjU3MTZhNGQzMmNiNTRiNTQ1YmY2OTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyZmY3ZjU1ODlhNGVjN2MzZGZmNGQ3ZjY0Nzg0YTRjYTY5Y2JkYTQ4NzM2M2QyMzRlMzU1OGE2MWE2ODVhOWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6be4883ab09e4e1c94b2d0e2673714d6",
+      "statement": "A ride test (Ride::test) is built locked so the plan is ridden as written, which refuses intensity changes and skipping.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs#L357-L397",
+          "version": "repo-lines-v1:sha256:45b427155a247f3c60dc2212b7915fd345c36621dd562349273f71fd4e1ad2ee:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjMzU2NzcwNmUyYTQzYzlhYzQ2YjIyMDMxNTliODljOGM5NGNiZjg1NjUyOTg2Njg3YTkyN2JiZmVlN2U2NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5NzRjYmUzZjBlOTMzZmUwZGI0NzI3M2JjYmNmNDE5Njc1MzE5NWVkNjM1Mzk1M2Y1YTA2NmJkOGE0OTRlODQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlMDljYThhMzg1OTFiMmQ5NjgzMWJiOWY0NWM2Y2RjYTg2YmUwZDc2ZGQzYzJjMzZhNjNkZWY0MjI2NmQxYmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d55d27e1abd4c309a1a79ec7f3e2dae",
+      "statement": "Live power is the mean of the samples in the last 3 seconds rounded half up in integer arithmetic, older samples are dropped so the buffer stays bounded, and cadence and heart rate are the latest values that go stale after 5 seconds, with heart rate shown only once the trainer has ever reported one.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/readings.rs#L1-L10",
+          "version": "repo-lines-v1:sha256:ea769896a8c4d628c95b14db4854f01b72157dc5614274361d91aa3fbd83b096:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlZTcxY2Q0N2E1NzEwMDc4Mjg5MDVlZWViNGNlOWE4OGFiNzA0OWM5YjA5NWI3MzA4ZWZkYzYyNDI1MzlkNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOWZkNzkxOTI1OTllZTAwMDBkMzY3MmNkM2UwNWQ2ODMzMmRkNThhNmM1MTRiNDViMThjZjBiZmYzZWMwYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmFlNzI0N2QwMjk0MzU4NzVlMmEwODMwMDU3OGMwMTIyMmJmNmMyMzgwMzhiNTY4OTI4ODUwYTg2ZDc2YzUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/readings.rs#L20-L83",
+          "version": "repo-lines-v1:sha256:3e11152ce8df013ace64191035169eb3d90f2c4e0be60d5d875105665d8df6b1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDhjYTFkOTUyYmE1ZWM2YmJlNGQ2NDljYzAwY2FlMjdkMjQzMDNkZmZkNDJiZTQ2MTc0YzJkZjk0MWFlY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYzVmOGVkN2VhYzgzZDJhMTU5OTI2MDAwYzM3YzYyOTVlYmUzNzU0NDE3ZGJjY2ZlOTQ2Y2E4OTlhOGM4OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9d61e3bc19ad4791992813da03b67160",
+      "statement": "The reconnect wait after a trainer drop is 1, 2, 4 and 8 seconds and then 10 seconds for every later attempt, however large the attempt count.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/reconnect.rs#L1-L12",
+          "version": "repo-lines-v1:sha256:e670fe25b53a1552d6676de21d87398ee8fc0d5d2b13bd1c9774e9ac2b5aca6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllZmRmODg1MzVjMTIxZWFjM2YxN2ZlYjNjNTA4MzM5Y2IyMTE3NjM0NDMwOTllMTU3Yzk0YzU1ZmEyYWZlNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/reconnect.rs#L7-L35",
+          "version": "repo-lines-v1:sha256:0a1d28cb60e2bd8ded5a002698b8372aa61fd7db95dad609f905b35e86aa5bbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0NmVlODcxMDhlOGI4MDM0MjlhODViMWU3NGI2ODBkNTE1ZTRlZjBmMTFhYWUxM2IwMWI1YjA5ZTRiZDM3NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_beae0a4e739045b4811ea462fa7e3520",
+      "statement": "The power trace records only while the ride is Riding and a power average exists, ends the open run on any other sample, joins a point to the open run only within 2 seconds of its last point, replaces a point in the same whole second, and is explicitly ended by the page at pause, resume and skip so a gap is never drawn as a line.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/power_trace.rs#L27-L47",
+          "version": "repo-lines-v1:sha256:759206e49188caa4f857e3b478b16c4c0edf713c1f4740baea38fa637437526c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0ZDkyOGQ1M2RiNWU0NmViOTQ0YjQ4MTQ2NTJiNGEyMTI1OTJkNDdkMjIwZDNmNDk3ODE2NTAzMzZmNWIwZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1NTRjOTk4YWY2NTUzOWYwYTQzNGJhMmMwYWYwNGVjNzQ0NTNmNzk2NzAwZDQ5MzNhMzM2MzNjNGQ5NjdkZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjZWRjOGNjYzU4YWIxZTEzN2IwNGI5MmJjYWYxNjAxZTU5OTE3MGE0MmM5MjRmNzc3OTA2MGUyMzNkMTMwNmIifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/power_trace.rs#L54-L81",
+          "version": "repo-lines-v1:sha256:bb492b6022b648940f0edda7dcb0c1ca0e8f231516f5edc44be454c7617c5cba:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWFlNDczMDFjYjRhYTI0MjcwNTU5YjBjYjg5ZTAyODc2YzFhZGQwODI1ZWI4N2NmY2UwN2I4NjljOWQ1NDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1MDBkNzdhNTMwOWU0MGE5ODA3OGJlN2QwNTQyODE2MzQ1MDU0YTcxZjU0ZGQwMmQ2ZGNjNmJlODY1NzFjZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/power_trace.rs#L7-L8",
+          "version": "repo-lines-v1:sha256:1bc0a36d2307fc9452ade641483fbb7f3d4850139c83eaa14a55889dd2d3a4d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTYyMmEyYmQ4NzMwYWYxZTEzZGU4Y2NmN2I2N2E3MTdkZmYzZjI3YWY3YWJiNDRhODE5ZGM4MzZiOTgwMDM2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFhZTRlZWM3MmUzZWQzNzQzMTZhNzI2MzRhN2UxODIwMzZjNThhYTY2Y2JlY2E2NTU0MjY3YzY3ZTQxZWY5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWEwZjdjYmU2MWU4YzAyNDQyMWJmOGIyNGVkMmFkNTY1NGFmMmMyZjljYTY5ZjM3OGEyMjQ0ZGZkNmYxZTFhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWY5MGJiODdiMTQ4MjQ1NjY2OGMxYmRlYjI0MmNiMzA1NTE0YzlkYjE3M2NmMTFkNTI2MjJlZGU2NDZjYTBjZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_11d7cb2e0ad7409097f3977394f45ca4",
+      "statement": "The viewport is 600 seconds wide with the Now marker a quarter (150 seconds) after its start, held inside the workout, and a workout of 600 seconds or less shows whole; it returns to following the ride 10 seconds after the last scroll, counted on ride-clock times that keep running through a pause.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/viewport.rs#L1-L50",
+          "version": "repo-lines-v1:sha256:e8a9e81be504eea4434fc10a1cc55d0af1519109bcc0d12244400801da178d7f:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3Nzc0Y2EwNTAzMTIxMDI3NzA1OGY4YTNhODc4NGE4NmI5ZmI5MmJhNzIzYjI5Y2JhMTEyOGU2NjJjMTBlYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MGY5YmQzNzgyODY2ZGQ2MWFiMTY5YzNlZjI5NGUwZDU1ZWZkZTBiZjE5MjhjMjM1MWExZDVkMTZhYzYxNTMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/viewport.rs#L61-L138",
+          "version": "repo-lines-v1:sha256:923e084d34ac14507b5b935cf38652492d55cacc54f53d072c282afda36d8e25:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMmQ5MDM3NGU4NTk4MzQ5NzAzY2Y1YTFiYTU1YjQ2NTYwNGZlYThkMGU5YTg4M2UzOTk1Y2FlZDc1YjA2ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3Y2QyY2RhMDA2YzI1YTUzNGYwZjY3MTg5MmNjYjA0MGViMTFiMzBmZWI5NDZlOGJkMTFmZDk2ZDAwMzFhNzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b43079046ea24159b429bb0c5523a3b2",
+      "statement": "A scroll that would leave a following view where it was does nothing, an away view stays away with each scroll restarting its wait, a NaN start is treated as the start of the workout, and a plot with no width converts pixels to zero seconds rather than dividing by zero.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/viewport.rs#L140-L147",
+          "version": "repo-lines-v1:sha256:cd979d5f781b1af307b284d58c81b0da9139817f29e9278232a548ba70b223d6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNkY2E5OGZkNjFlMzVhNDMyNDBmMTMxM2FlOTdmNWMxMDU5NjQ0NmU2MzgyZTUxMmI0OWMzNjE3OTg3MmYxZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/viewport.rs#L52-L58",
+          "version": "repo-lines-v1:sha256:52a7bc4e500edfa738a965c28a9903f304e65371f7083ad2eaa5e7361b94287c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M4NTM1NmRkNWU1MGM2OWNhOWFhYjM3MTM2MTVhODEzOWJlYmU3MDFhNTc2ODdiZTY2NDBmN2I5ZDE0NzJiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTk5YmRlZmVlYWNhNjM0MGUwMjkwZGM4NmU4ODljODlkNWUxODlhYTViYTQ0YjU4NWIzYjcwNzM0ZjRhNjJkOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1NDdmZjJlMmMzYzE5MzFhNjlmMjhhNTNmNmE1N2EyMTA4NjhmMjRmMjFmYTEzZmY2MWMxOWI3ZTM3NTVjMSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/viewport.rs#L99-L127",
+          "version": "repo-lines-v1:sha256:9b9aff85128aac81c8ad947b5a6f01650cbd69c504a86029a05689af380545bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MWJmZDA1MDgwNjk3OTNiYWU1Yzg5MDViNWIxOGRmYWRhNGM5ODlkOTRjYTdmMTBlNDI4MTEzZWJmZGM2MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwMmIwYTY2ZDcxZjIyNjM2NzNjYzllMTU1NjdhZTVjMmViMWVjYWYwYTFiYWY1MmYwZGZkMzcxOTAwMzk0OGYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

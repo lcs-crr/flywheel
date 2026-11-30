@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:305f32d5fb90cda34d4aeedc7617e20f648edef93b804150cc01b2432cb4f116",
+  "claims": [
+    {
+      "id": "claim_9878f2bf42bc47728b48604edca01626",
+      "statement": "Flywheel is a Cargo workspace of three crates: flywheel-core holds the pure workout, ride and FTP logic with no GTK and no Bluetooth dependency, flywheel-trainer holds the FTMS client over BlueZ and the fake and replay trainers, and flywheel is the GTK 4 and libadwaita app.",
+      "evidence": [
+        {
+          "resource": "repo://Cargo.toml#L1-L3",
+          "version": "repo-lines-v1:sha256:3a8c696f189cb08a0ba99669d724255c3f825e3ceacf5ee7ed06c9b7596c9c93:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0ZTEwMmM4NjFmOTk0ZDJhYWNlOTExNGQzOTJkYmMxNjIxOTBlMDBiZThmZTM1N2Q0NzIxNTBjYTQzOTYxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNiMTAzMjhkZDUyNTUzODJkNTAzYWNkZmJlNDFmYTFjMzVlODc1MWI5MGMwOTVjMmYwNGM4ZmQ3NzM5ZDc4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWUzZmUzZGFmNjQzZmQ0NjUxMGEwZWQyOGZlNzc0ZDA4OGQzNTdjYTg4MDYwNjA0Njc3YjQxY2ZlZDVkY2FiNyJ9"
+        },
+        {
+          "resource": "repo://README.md#L22-L28",
+          "version": "repo-lines-v1:sha256:86ba557242c764080c13d4537fd398ab85972b587d0117344e0343ca9c6b93b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTJhMjczOGQyNTA0NmJhN2VlOTMwNjU3YzFmYzkxN2RjYjdkMWQ4NGE5NWRhNDVmYzQ0OTk4MzdjMWRkMjFjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM1ZDJjZmYyMzkxMDg2NmI3ZmNmNzVlNDNhOTQ4ZTM3M2I1NzU2MjgxODM5ZTVlZDVhYjMxNGNkZmNkNTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU3ZjI4ZmI3NjRlM2U3YWNiZTc4NTI5N2QwODk4ZDg5NmU4MWE5ZGI1ZWZkNTEyMjEwNmM2MWM5MzM2MTgyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmIzYmZmMjYyYzNlYTViODdjMjFkMjAwN2FkM2IxMjk3YjFiYWViZWZhMmI0NjE1ZjcxYjZmZWQ2Nzg0MTFkYiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/lib.rs#L1-L1",
+          "version": "repo-lines-v1:sha256:e74e22960cd5f00f666c35c12573af1871a5019b3992327e25d5df77c8252673:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTc0ZTIyOTYwY2Q1ZjAwZjY2NmMzNWMxMjU3M2FmMTg3MWE1MDE5YjM5OTIzMjdlMjVkNWRmNzdjODI1MjY3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTc0ZTIyOTYwY2Q1ZjAwZjY2NmMzNWMxMjU3M2FmMTg3MWE1MDE5YjM5OTIzMjdlMjVkNWRmNzdjODI1MjY3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2U3MzA4NGYzYjJkNWIyNDc1MGRiZTYwZTMxZDBmNmU3YjJjNmFlOWViNjM0N2Y5NWZjMTFmZTg4ZGZlN2VmMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2687cbc63efa45599dfab9869782d4b8",
+      "statement": "The app crate's binary does nothing but call flywheel::run(), so everything the app does, including which trainer backend it uses, is decided inside the library crate.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L509-L528",
+          "version": "repo-lines-v1:sha256:aa5f9fccd6bf577880add5092fc96a05d04a5404da2cea9d87cd555ed27870a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/main.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:143d4b930a70cb1167c69747ebb30dec232c6950e550a55d878feb951e114543:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBiOWVlZTkxYmMwYjFhNzdiNWYyMjRmZDY5NDVmM2RlYzIzNGU1NTk2Yjk0NzVjOTBjNWFlYzllNmFlMjBiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9d9513c8da4047a9abb5b09306001288",
+      "statement": "The app composes workouts from blocks whose power targets are all a percent of the rider's FTP, keeps a library, rides a workout on a Bluetooth trainer, runs FTP tests, and imports and exports workouts as MRC, ERG and ZWO files.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L1-L3",
+          "version": "repo-lines-v1:sha256:afec3b7a34b6a782848a2b993074e78117dd197ac9ef3986a18f9c00c6c46f0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM0ZDQyMWMxYThkYTY5MGVkZmJjY2E0ZDllYmEzMTgxYWMxN2MzZDZjMzFmNDAxMGQzOWY5OGM0ZWVhNWVmOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM1NDQ4YTk3ZTRhYWUxZWM2ZjA1ODE5NGQyMGFhYzc2YjQ1M2YyMjY3NTgzZmNiZTMwNGM4ODJhMTEwMDY4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmU0NzBlYzU2MmQ1NGMyYzcwZDNkODhjNWE3MmI5NzA5M2I1ZDI0N2IxN2UwOTk1ZDI5Y2I4MGJkZDRkOTg3ZSJ9"
+        },
+        {
+          "resource": "repo://README.md#L1-L16",
+          "version": "repo-lines-v1:sha256:bd57e4b1f18ffdf4aeb8e65d9ada530353c4e228ca4a47cbe615170abbf173f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkOTNkNjNhOTZhMjE3NDAyZjQ3NGViMDk2MDg2NGQzNmRlMmYwYTY4MGVjYzZhYjM1NGUzYmU1MzhjODM1NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MDc2OGZkMGJjOTJlMjVhZjIzMTA1YjMyZmNlOTZiMzQwYmRkZjk2ZTUyMWI3NTZkMjM5ZGQ2MWQ3OTcwOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMTM0ODZjNTRjMGY3YjBlYzhjMTc3YzlmNDc3YTZhN2NmMmMyZmQwZjc1NDJlYmJhYzZhMzczMGRkYzQ3NmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_06c53283a3384ffe8d261af530c0db8a",
+      "statement": "The checks that gate a change are cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings and cargo test --locked, and cargo test runs each test binary through dev/test-run.sh so tests never touch the developer's own data.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L39-L50",
+          "version": "repo-lines-v1:sha256:395a2b0cbbbcbc254dbebcc6bc8dfb62c8cdf6f0ecac1e7efa81e981493932b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNDdmMmExZTVkMDM2M2UxMWI4YzBkOGUyMWM0MTQ3MDdlYTFkMzM4ODQxNDEwMWI5YzQxYmJlYjdiOGM4YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YzA0ZDlhYjRmYjQ2M2ZkY2VlMWEzNTNjZDY5Y2RhYTdlZWNmNzRjZGZkYjcyY2UzN2NlY2M0ZTI0ZDU3MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZjBlZmYxZjA0OWQwOWMxOWE3YTIwZTdmMjhkNTZmYTE0NDcyZDM3N2E2MWRmZmU4MWM1ZjExNGJhYzdlYTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1eeb1dbd5c124f439447645e81cd3a56",
+      "statement": "The design decisions are recorded in three ADRs under docs/adr, and the project's vocabulary is defined in GLOSSARY.md.",
+      "evidence": [
+        {
+          "resource": "repo://GLOSSARY.md#L1-L5",
+          "version": "repo-lines-v1:sha256:73c975d6e6c1e094b631d8780508160a74a50ad5bacb5280b4d780bbe32a0bdf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM0ZDQyMWMxYThkYTY5MGVkZmJjY2E0ZDllYmEzMTgxYWMxN2MzZDZjMzFmNDAxMGQzOWY5OGM0ZWVhNWVmOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQzODk1YmMwODY1ZTljYzk2MTAyMGI1N2ZlOWVlNjY3Y2JhNGY1MmEwZWQyMzZiOWQwNjNmNWIyMWIwZDQxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzIwNTQ0MzRiOTVmNzE1YzVhMWJkOWI0ZmQ5YTg1ODgwOWI1ZGQ3MTM0M2YzYjhhMWMwMmY3MjJjM2JmYzRiMSJ9"
+        },
+        {
+          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L1-L15",
+          "version": "repo-lines-v1:sha256:a04a786cd46cf7a9f4a6c3287f833f3355d47c771e5c998ccad15196e9b20456:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YzU4N2RhYTMxYTk4NzNjYjQ3YjcxZmMzM2M3YmQ0NWYzMzViZDYzNmNjMTdlMDA0MDFjMjdmYjgzNGEyYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0002-trainer-control-through-ftms-only.md#L1-L14",
+          "version": "repo-lines-v1:sha256:d619654da9cae29dacaeac9e9226b186b93336f2720c9a82fee4f118e32d055a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwNGFjNDczMGE4MzlkNDdmMzcwZmUwMTAwOGUzNTQ1ZDk5YzVmZjVmOWJiMzg1Y2U5ZjcxNmI2MTdkYWYwY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OThhNjhmZGJiYTcwNTE5OTBlZmUwOWM1MjQ2M2NlMTAxMTczMThjMDBmZWY4MzJjNzQxNjdlZmI0NmJjZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md#L1-L10",
+          "version": "repo-lines-v1:sha256:5e08cf6e24b0d8986b51b18d14ea8e5cb685c904a01d60fa9bf3abc25c3e8c2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OGZiMTViYWZhMTJiMmVkNTg5YjkwNzU4YWFmYTgyMjVmN2FlODRhMTMyNDg5N2FlOGRiYTE5YWVjZTliNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1NWEyZDVhM2I2YWNhMDk5MzEzOTZlMDZkZGRiMzBiZTdiOWMwMzVlNzQ4NjIxMTIwNjZjNmY4ODE5NmE5YjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

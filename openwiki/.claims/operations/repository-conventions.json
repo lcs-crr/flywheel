@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8b188013d8b739caaa1f7503d2057690b93f4befd8f1882c96d05b025d1251c1",
+  "claims": [
+    {
+      "id": "claim_8a352260bbda4ce58c6feb9814c24484",
+      "statement": "The repository is public, so anything committed or filed uses placeholders for personal data and test fixtures use synthetic or anonymised data (no real names, emails, user IDs, hostnames, IP addresses, tokens, or Bluetooth device addresses and serial numbers); real hosts and credentials stay in the local environment.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L5-L9",
+          "version": "repo-lines-v1:sha256:d61ae5a6c464cdaaae3ef3140da8f549737e0ae4e259997ae0eb21ccf72a59ec:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Q1OGE1YmMxZGIzZjZjNTAwNWUxZjc3YTc5MWM3MWI4ZTFjMzQ2YjJlYTE5ODNkYTQ2Y2IxMzYzZDhhNWY2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3OWQ3NzI1ZTdhYjk1Yzg2OTIyYzgxMWU2ZjEzOGJlZWY1ZDkyOGM1MTYwY2Q5MzdkMTU0OTc5NDZjYzgyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTNlM2RlNGVhYzgyYmEzNmY1NzZlYTUwZGNmZTE3OTA4NjM5MWI1ODc5ZjJiMzM5NDM2MTJkOTY2NWYzZTE5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTQ3ZTc2ZGU4MTVkZjU1N2E4N2IwMTM5NTcyZjc4ZDlmNTg3MGM3ODliN2VmYmY0ZWQ2MWVmMjQ2NGFkODM2YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea6172cf4c47411884f480f71b6a1ee9",
+      "statement": "Every agent-written commit carries a Co-Authored-By trailer so AI involvement stays traceable from history.",
+      "evidence": [
+        {
+          "resource": "repo://.coderabbit.yaml#L24-L36",
+          "version": "repo-lines-v1:sha256:642e27b8e28ca6107b9dee64fb6778b63fdad96c41b94d99102130d42d63ef29:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhNjk2Yzc3NWJkYjRjYTVlNDk5OTI4Mjk2NDBmYTc1YmU5OTYwZTFjZjYwZWY2MTlkNzRhZTM1NGQxYjZkMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxOTc0NzhmZTljZWZkMmE4YmIxNjMzNDlmYmRlMGM1NjliZTM5NjFkNzNkN2Q5YzIwYTU4ZjEwZGQ1N2FjMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhNGZhMTBjNjA5ZjkwOWJhNGRhZWIxMjljYWJiYzVmNDc2Y2VmYjllNjAzY2QxMjAwZGY5N2E5NDk3M2Y4NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5MDI4NTkzNTc2ODQ2NmZkMjNmNjIwZmU1YTcwOTQwZjcwYmM1YThmYmEyMTljZDk0OWMyMmM1NWQ2ODk1ZTkifQ"
+        },
+        {
+          "resource": "repo://AGENTS.md#L9-L9",
+          "version": "repo-lines-v1:sha256:6e79d7725e7ab95c86922c811e6f138beef5d928c5160cd937d15497946cc82a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3OWQ3NzI1ZTdhYjk1Yzg2OTIyYzgxMWU2ZjEzOGJlZWY1ZDkyOGM1MTYwY2Q5MzdkMTU0OTc5NDZjYzgyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3OWQ3NzI1ZTdhYjk1Yzg2OTIyYzgxMWU2ZjEzOGJlZWY1ZDkyOGM1MTYwY2Q5MzdkMTU0OTc5NDZjYzgyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWE1ZGYwYTc4NzVmYmVjNTA2OGVkOWIyZThiMzUwYTY1ZGY0YmQ1YmVmMDQ5Yjc0NTc0N2E0YTc0ZGE2MzViZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTQ3ZTc2ZGU4MTVkZjU1N2E4N2IwMTM5NTcyZjc4ZDlmNTg3MGM3ODliN2VmYmY0ZWQ2MWVmMjQ2NGFkODM2YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4bb6b90c83874bfbb9fceeed2413b66d",
+      "statement": "Under the project's reading of Flathub's generative-AI policy, the Flatpak manifest and the Flathub submission are human-written (agents may research, explain and debug them), and AI-generated code and docs are disclosed at submission, traced through the Co-Authored-By trailer.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L11-L16",
+          "version": "repo-lines-v1:sha256:a67aeeac82078efd1be1781b0eabb4f396c5f8a0f69a69b1c7683be005f6fa86:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU0MjJjNmYyNWU2MzdiOWYxMjcwMjE1Y2ZlMjVlMzVmMzU3MzFlOGVmNjRhNGMwODA3MjQ2ZDU3NjQ0ODFjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTE1OTkzY2M2Nzg4Zjk0MGZiZDliMWE1NmU4YWJkMjQzNjIxYmQxN2IyM2M1YTJiNWU5MjlkOTAyYTQ0Mjc4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzE1NzRkNTExMjViYjY1NWNmMzdlZTQzZmM1ZGViMGVmOGNkMmIxOTkyZTc5NGE3OWQ3ZDc5ZmY0YWM0MTg5ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkNjI4M2VmZTExODA3ODAwMDE5MDVhY2QzOTNmZDRkZGJiNTM3NWYxMzU0ZDcyZmI2NjkxODJjMThlODcxOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8cf41b87e5934415a11d4d0856eecd8b",
+      "statement": "Every pull request and every push straight to main gets exactly one version bump, made before committing with dev/version.py: minor for a new feature or a change to what a user keeps, patch for everything else including docs, tests and CI.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L18-L23",
+          "version": "repo-lines-v1:sha256:3c21408042a943101fa216c9a0156492245f000ca7dfa8cc376379546199973d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE1OWU5MTdhZmYxNjIxYmU2YWI3ZDk3ZjA4ZjMzMDA2NDEzZDE1MDNjYTZjZGYxNWViMGQzMDRhMzE3YjI4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ1OTk4NWFkMzkwZDRmMzMwYWMxYWJjMDY0Yzg2NDUxYjBlZTBjODk5MjlmZWUyMWQ2MWJlZDBkN2QyZGMxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c591b89d16f24a79b5851ad21f626e33",
+      "statement": "Renovate pull requests are bumped by the maintainer, in the same push that regenerates cargo-sources.json when Cargo.lock changes and in a push of its own when only a workflow file changes.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L23-L23",
+          "version": "repo-lines-v1:sha256:457b76256b7d42ad5dd65b19aa409b3dc03bc09b44103206b07fc84d6ada04a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU3Yjc2MjU2YjdkNDJhZDVkZDY1YjE5YWE0MDliM2RjMDNiYzA5YjQ0MTAzMjA2YjA3ZmM4NGQ2YWRhMDRhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBmYWY4N2EyMTIyYjMxMWRlNDEwZTA3ZDZlOGIxN2UxNWY1MmU1ODM1ZmViODc1NDgyZmMyYWJiNzI0ZWRkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwNTRjMzZmMDUyNzU1YjgxNzRkYTgwNjI2MjM3YjkwYmM5MzQzNTJjYjIzZTJiMDhhMTYyOTA3MmE0ZGQ4OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0a5bfe4d19e546539371130955ad32d6",
+      "statement": "CodeRabbit only comments and never pushes commits: autofix, unit tests, simplify, CI fix and merge-conflict resolution are disabled, drafts and Renovate pull requests are not reviewed, and the human-written manifest, the generated lock files and the vendored agent skills are excluded from review.",
+      "evidence": [
+        {
+          "resource": "repo://.coderabbit.yaml#L3-L40",
+          "version": "repo-lines-v1:sha256:3ea2ffb19273a9e03f4cbd82c402febbe81b29cd3e25755a2e58fce5dda0e7a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2YzYxZDQyOGMyMGVmMmVhMWY2MzFhZDI5NzNiYjU1ZWMzYzNlZGVhMGQxOWFlMmI2YmRiMWEyYzdjOThhZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5ZDJhMjBhNGU2YjkwNmZlMGY4MTkwNWVjZTVmNGU0YjgzMjM5OWJhNGI5ODhhYzY1YWU1ZTBkNmVlMzUyOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3NzZjNjc1M2E5YzhmMjYzZTA2ZWNmZTNiMTVhNmVjNWU2YmRmYjRmNzdlN2ZmMmU4MDM4N2JmMzlkNDdlMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZTljYTM2NWZiYzAwMjM1OWQ3OTdlYzQ0YzA4YjI0ZWQ5MTliMDhlODY3YmZmNmRlMDc2YmJjMmRhYWYzMmQifQ"
+        },
+        {
+          "resource": "repo://AGENTS.md#L25-L27",
+          "version": "repo-lines-v1:sha256:b5b82af7835b5476394e8ebc78d457377d454716756af12ed77254a6da496fb7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQyYTFmYWJkZWY3NzZhNTU0NDcwOTRiM2IwNTFjZTAzZDhkY2IyZmI0ZjU5ODc5NmFlOWZlN2NhNzkxMGQwMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzFjMjI2YTMyNjIxNTUwMDQ1ZTM1NTY3YzFkZTQ5MWQ3YjNmNTE4ODdhOTA2YzUwNTBkYjQzMGNmNjM2YzJkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWU0NGNlZTlkYjAzZDRiZTQwZGRhMDQzNjg1NmQ0NDRmNDUxNmJiNWE1MTkwYTc4YzJjMjU1ZTA5ZTQ4ZTQ3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjIwMmRkZWY5MmU1MjllNjU1N2EyNDQwODdkMDJlZTExZTQyNDY4MWRkNjMzM2M3YmJhODIxMWUwMmNkMzljYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6848346ca3a04484ac0ee687583f7499",
+      "statement": "CodeRabbit is given a per-crate review brief that mirrors the architecture: core stays free of GTK and Bluetooth and treats files and imports as untrusted, the trainer crate is FTMS-only behind the Trainer trait with checks on notification parsing and control-point ordering, and the app crate is checked for reference cycles, main-thread rules and timers outliving components, with Broadway tests for behaviour changes.",
+      "evidence": [
+        {
+          "resource": "repo://.coderabbit.yaml#L42-L62",
+          "version": "repo-lines-v1:sha256:6219c93d39ae43daffb28676e0f2acee5bb2b227749169ebf70fcd4d5ab23c0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmOGNmMDY3MGE5MGYyZGE4OGIyZTBiZDdlNjA1MTVmMmM3OThhNjVhYTFmZDVjMDVkMGU3NDY2N2Q3NmQxYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MWE5YmNiN2I2OTYyM2Q2ZGM0NzU3OGZlNWY0ZTE0NmRjMjc0NjRmMmI1N2ViNGYwOTFjMmQ3NzRjNjhkNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0NWNiYzA0ZjJjYTBkNDRiMjgwN2VhMWU1ZWU0ZjFkZGE0NTlmZjkyMzBlYWVkZjYzOWM2MDIwMGYxMzZhODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5N2QzNTJlMmQzNDdjMzhhMjQzNTBmNWVlZWM3MDlmYzlhMGY1NDAwN2JiNDUxYzY0NmU4YzBlNmYwZThhMTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c0a2a88cf445427cb17ee34663c0100f",
+      "statement": "AGENTS.md, GLOSSARY.md and the ADRs are registered with CodeRabbit as code guidelines.",
+      "evidence": [
+        {
+          "resource": "repo://.coderabbit.yaml#L64-L69",
+          "version": "repo-lines-v1:sha256:424472754587e8920d40d0d1ad9d5b0444e12a6a2fd4baa401d2a530003af7bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODI3YzMwZDY1NmJjN2YxZDVlNmUxOWEzNTk4ZmEwMjgzOGMxZTJhNWE0MmY0ZmI3M2M2YTEwMDIwMDhhOTk3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNhMTIzNWM0OWU0ZjA0MDA2NmE2NTQxNWIwZTUxYWUwMTI5MjVlODg5ZDYxODBjZmMxNDgwMjFmYmJhYmZkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNjZDMwZjU2ZmJkMDI2MDVjMjcyZGY5YTM1M2VkZDcwNTFhMDhiMWU4ZWMwZjg4YzUxODhlOTJkMTRiOTA4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7edf8eeb524d44c6a4da76adf97b00cb",
+      "statement": "GLOSSARY.md defines the project's vocabulary in three groups (Language, Workouts, Riding) and lists synonyms to avoid for each term, such as Rider instead of user or athlete, Workout instead of session or plan, and Power trace (the drawn line) versus Power log (the raw samples kept for FTP scoring).",
+      "evidence": [
+        {
+          "resource": "repo://GLOSSARY.md#L1-L139",
+          "version": "repo-lines-v1:sha256:d32be1bc6fbdd68cc421af39df2a0f5173865f8c9302152984c6375347b08484:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYzRkNDIxYzFhOGRhNjkwZWRmYmNjYTRkOWViYTMxODFhYzE3YzNkNmMzMWY0MDEwZDM5Zjk4YzRlZWE1ZWY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNTg3ODk5OTExODNhNWUxNjhjZWZhODMzNGM3OWE4ZTZkY2FjM2ViM2UxYjIyY2RkZjQzMTQ0YzgxZTQwNjMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_c77f5862f518461faff10cae360c810c",
+      "statement": "docs/adr holds three decision records, the first being that power targets are stored as a whole percent of FTP and never as absolute watts, with ERG imports converted at the FTP current at import time and free-ride blocks the one kind outside the rule.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L39-L41",
+          "version": "repo-lines-v1:sha256:3c70a5e83582907427ebef57171d581aab6eab50bd4ddd9c7e7bbeb2e3d78022:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIzNWRjZGQ1N2RiMzA5OWQ1MmQ0MTg5NDlmOTFjNGNhMTJlN2MyNmRmN2E4OTQ2NmJiZGM1NWRhMDIxNzU4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzcwZjgyYjI1MDc3MzkwNjViNjg2YzhkMDZjOGIwYjU1MTMxMDNjMTJhYWE2MmE0MDM3MDRhM2RhZjdiYWY2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTgzZGZkNWQ5YjJmMWFmNmI4MGEzOGNjMjMyMThhNjcyNWMwN2NjYzFhNzQyZjUzMDVlM2VjNTdkYTE1OWJmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWIxYmM1YmM0YTIzN2Y1NzhlNmFmNGE0MTVkMDY0N2Y5OTEwYjAzYjM2NGUxZTI3YzFmMWRiYWE3NDNkMDNiYSJ9"
+        },
+        {
+          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L1-L15",
+          "version": "repo-lines-v1:sha256:a04a786cd46cf7a9f4a6c3287f833f3355d47c771e5c998ccad15196e9b20456:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YzU4N2RhYTMxYTk4NzNjYjQ3YjcxZmMzM2M3YmQ0NWYzMzViZDYzNmNjMTdlMDA0MDFjMjdmYjgzNGEyYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad36d32c014d4660aeb605c600fc686f",
+      "statement": "Agent skills are told to read the glossary and any ADR that touches the area before exploring, to proceed silently when those files do not exist, to use the glossary's vocabulary in their output, and to flag explicitly any output that contradicts an ADR.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/domain.md#L41-L51",
+          "version": "repo-lines-v1:sha256:44e91d801c1383687af9ea7218528478c22d45c3e7214d778fda3a096c01f47e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmNjI2NDE1ODg2MTQ4NGJkMDJjMTY5ZTFhYjVlN2JkZDE0MDBiM2ZhYTE4NzBmOWFkZjNhYjM2N2VlYTBhZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NzFlMTFlOTE4MTY3Y2IwNWY2YTAwNDdlZTFiYzIxNGUzMGE5ODJhYTIyOWIxNDJhMjg2NzdkYTYyMTc2ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4NjJhNmVjNDcwMzk1NDlhZGZkY2ZjMTdhMmVmNDAzNDJjN2MzYzE2MWMzOWI4ZGEyYzAwYjBmNmUyYTMxOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/agents/domain.md#L5-L11",
+          "version": "repo-lines-v1:sha256:ca74a50d3e409f9cd699b276b28d6c9595bbfc82bf5b2a7e07b846a9a33dd429:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkZjY5ODY3MzdhMTRiN2IyYzNhYWMwMmI3MGU2MTY3OTQzYzIyNzFhZWEyYWI1N2YyZDhiMTA5MmI3ZGQ0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgxZWJhN2MzYTEzN2EwNDlmZmEwM2M0YmZiZTJlN2EwNjNjNjU4NDY4NTNkNjBjYzBmMmU4NWFiYWQxYTg2NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdkODVhMmVmZWIyODlhZTc2ZmFiMjZlOWFkMTFiODk5Mzg4YWI5MjU4YmZlNDhjODkxYjdlYjc5NGY4ZmZhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWEzNjA0MjNiMDY3ZTg0Y2JhMWEzZDkzN2Y5OWE5NDg3NDQ1NzIwM2E0ZTg0ZTI0MzExMThmMzVjMTYxMDJhZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d9cbe781b9534b2fbf74d18343faa6e2",
+      "statement": "Issues live on GitHub in the repository behind origin and are handled with the gh CLI, filed only into this repository, with the token never printed and a missing-scope error reported to the user instead of retried.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L29-L33",
+          "version": "repo-lines-v1:sha256:7423f6885ffc791c89ae3e022ba843847d990d4ea42fa072f35699bd908de6b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU2MWVhMjgyYzJmM2ZkZjJjMzNkYmQxYWQ1NmM1ZWI1NDcwYjY5Zjc1YWNmOTEyYzZhODM4NjdmZTBiNWFhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2E0NjY4OTE5NWY4OGNhZTBiNjhlMWUwMzA0MGQ4ZmFlYTgyZjRjYTA3ZGQwYTUyMjgxZWY0NTBmOTgwM2Y5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzczMDI3OGI0MmExMTM4NjFmOWVlOWI0OTA1NDUxMmQ3NmNiZDAxOThhOGZmM2M3NTUxYTdjMzM4ODk4MWRlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTg3MTAzZjdkZWViY2E0ODRiM2VjMDI5NTE5YTBiNWVmYWQ0M2RmOWZiZWYyOTdiYzNhMWYzZjE1NTllM2IyNSJ9"
+        },
+        {
+          "resource": "repo://docs/agents/issue-tracker.md#L1-L9",
+          "version": "repo-lines-v1:sha256:69a8b883a1b7c565fa79a22c0ab6bd0bc10000e8958a4487d3a7c2573e5284a1:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODFmNDVjOWEzOWI5Mzk3N2YzNDJiYmU4ODI1OTk2ZjMwMTc4MzE3Yzg2NzFjYjI4ZDA4YTgxYTNlNzk1MTgwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVhMzY5NmZjYTE1OTRlNjVlN2JiMGExOTJmYzY5OGM3MWFkN2IyYzEyMzJiNjc3ZjAwNWNmYTJlZmRmNzliNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdmYzQ1Mjg3ZjcwYmI1NWNkNTA0ZjUxYWE1ODIxOGVhNTBjNzkwZGU4NmFjNGEzZmE3MDlhN2QzODg3YmZmZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_aa6f7617ba004ff6a1d6600e6371bdc0",
+      "statement": "A commit or pull request refers to a ticket as For #number and never with a closing keyword, because a keyword would close the ticket on merge before its completion comment exists; the completion comment names the commit ID shown on origin/main after the rebase-merge.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/issue-tracker.md#L22-L24",
+          "version": "repo-lines-v1:sha256:ef75c70ba55fdbb883b13600f48972ae0b37506ed7c465d3bfe0b8cc4350d883:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTEzYzE5NmYxM2Q0MGU5NTUyODI5Y2UzMjI3MjRhNTI2NDg5NzdhNGY4ZDBlMzIwMzFhMDEzMmY2MzczMzcyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY2NmFjZjBiOThmY2RmOTQ5NzgyNzZiM2E1YWJkMGQ2MGY3NGQ5ZWQ5YzIwNmU3MjcwYTg1ZGE4YmIxYWY4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzEwZDg3ZDZmZDNlMTA3YTcyZjdiZjEyMTZlZmVkYjUyNzdkMjcwMmUwM2EyNGRlOTE1N2I3NTkxMDM0NjFjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzlkNzdmNzQ5MDc0ZjliYTExNzA5ZTlhN2QyMzY2ZDU5ZDU3NTMwZWQyM2RiOGRjNDhmNzJlYjhjNDMzYzUyNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f9cdad2f6a84fd98b018f27e640de5e",
+      "statement": "Renovate's Dependency Dashboard issue belongs to Renovate and must not be triaged, edited, commented on or closed, and external pull requests are not treated as a triage surface.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/issue-tracker.md#L25-L29",
+          "version": "repo-lines-v1:sha256:12f25ad7d0e7b715cca5e2909082f7fdc5dd40be288dec3bb53ee59dcf210d27:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNmODRhNTcyMGQ0ZGJiNDcwMjEwOWI4ODA3MzM1MWI3Zjc0ODliN2RjZWJjNTU0OWRiYTg2NGQ0NTY2MmM0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFjMGM4ZmQyMmM4Zjg5Mjg2OGEwNDM2OTMzZWU2M2E0MWJhNTBhYmRhYmZmNmJkZTQzYjg0MTZkOWJmNDlhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWY3NWM3MGJhNTVmZGJiODgzYjEzNjAwZjQ4OTcyYWUwYjM3NTA2ZWQ3YzQ2NWQzYmZlMGI4Y2M0MzUwZDg4MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTNmY2Y1OTIwMmVlYjE4ZWY2MThkYWE3ZTg1NTZkMmViYzZlYTU0YTUzYjU2Njk2MWZkN2JhY2E0ZTNkZmQ1MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2872b91faead4136a297ce4a7df7af5e",
+      "statement": "Triage uses the five default labels needs-triage, needs-info, ready-for-agent, ready-for-human and wontfix, mapped one-to-one to the triage roles.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L35-L37",
+          "version": "repo-lines-v1:sha256:012357c3a8363b15fe3c3bfcd1fc53ee9ce7d07b47ab5260ab42cd4a778b2ee4:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM1Y2NhODI1NTA0ODc5NDAxODI5NzZlYTRlNTI1YjQ2MjAxYmM5NGQ1ZjljZThhNDExYWUyNzdlYTE2MzdmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY2NjFhNGY3MGEwNzZhOWU0NzQ2OTFmYWY3YzFlZjk4YTMzMjYzMjQwOGFiM2MzYjhjOWM2MDJlZDVkZjUyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTBhMWM4NmE5YWQzMTI2MWM1ODQ4OTY5YWYwOTM0OWIxODA0M2RhMDRhYjhkNzc0NDM2M2FjY2QwMjMxNDI3OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM4OTYyOGQzNDc2NDkwNDhiOTBmNjAxZTk1ODE3NGQ3MTM2ZmZhY2NkNmY0ZjY4Y2I1YmM3YmVmZDM3ZDE5YyJ9"
+        },
+        {
+          "resource": "repo://docs/agents/triage-labels.md#L1-L13",
+          "version": "repo-lines-v1:sha256:c261f1293e5850ad85bea2508e82e0e8f4dffd4b69802299e84fe371b0149a08:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MjdmYmU4OTllMWZiN2MzMzZjM2NkMjVlNGM0ZTA5YjAzY2ViMmRkMjIzODQ4Njc3NmJlMDg0MGI4ZTQzOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZTc2MjA0MGI5M2Y1ODcyZjgwMDQzNWY2ODQ3NDNlZGM1OTUwMjM2Y2ZkZGM3NzNiZTY2ODRjZWU1NGE0N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0ZjlkMWUxNmUwODUxNzhmMDRlZGFjZWI2NzYxMTg5MTM3OWM4ZTczOTRjMjkyZmU1NWMyMWUxNzE3ZDZjY2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f7169f9512d04e418a937a3d4830ed13",
+      "statement": "Agent skills are vendored under .agents/skills at pinned upstream commits recorded with hashes in skills-lock.json and linked into .claude/skills.",
+      "evidence": [
+        {
+          "resource": "repo://.coderabbit.yaml#L7-L14",
+          "version": "repo-lines-v1:sha256:e4b07b6c3ea0eb15fb2228d8861c8455fc94f067c34c2726ad0e5b75f10cd0fa:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ3ZWFkZGM0M2QzOGZiM2NhYTYzNTI5MDIwMmU0NmVmOTIxY2M5NDM3ZDc2ZDgxYWY2OTIxNjQ4Nzg1NTI2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlkZjlmMTNlNjU1NjQxODA5MTBhYjIzODI2MjAzNTFmZjAyOGJkZTQ4ZTkwMzRhZTFjMDY5MTI4OTUxMmE2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmY1MDk4YzgyNDJlNjAxZjZhMTY1MmI0MjIyYzg2YTQyM2Q3NmRkMTNhMTE1NjM0OTg4MTE4YTM0NGI0NDRhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDQ1ZWM3NGM3ODIxOTMwZTE5MjU5MGI0M2Q3ODY0MDA2M2I4ZGUwOTA1ZDE3ZTg3NTllZjUxNDQxODZlZTMyMCJ9"
+        },
+        {
+          "resource": "repo://skills-lock.json#L1-L9",
+          "version": "repo-lines-v1:sha256:639c91c7acaea943a0455c3bcaf01353fbb0cf0a31452b947bc29ae120446c4f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg4NWE3NDU2OTAwNGZiZjUwZjZlOTM5MmMwNGMwYzkyNThkMWM3NTAyZGMzZGU5YjFkOTZhYjlkZjUzZDYyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDBmMjZlMmI3YjhlMDA2MjgxZGRiOTdkYWU2OWVmYjIxMzQ0ODExNTdiNzdmNDMzMmZlYTkzYWNmYTkwZGYwMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_aecda690bd3544de9b6b1edf74ed11da",
+      "statement": "AGENTS.md carries a section between OPENWIKI markers telling agents the generated openwiki index is optional just-in-time context, that source code and tests stay authoritative, and that generated pages are refreshed by the documented process rather than edited by hand.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L43-L58",
+          "version": "repo-lines-v1:sha256:3f65427f27766385406120665601b3866f854937467101977cfcd5ab695bd575:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMTgwZjljMTI2OTAzYmNjMzMxYWE5NTQ1NmU0OTQ0NGE3ZDRkMDExZThhMmE4M2Y1ZGM4NzAyMzkxODEyZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5Zjc4NzE0ODkzYWE3Nzk0MmNlYTFjNGEyZTAyMzFkYmI3ZmEyYTQxYTcwYzgxNDYwYTNjNjc1NjJkYTNhYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjYzI1MjVmNWFjYzM4NDczMDk4ZjY4YWVhYzczOTIyMDUwOTUwZmQxNzA0NTk2YzA5NjVlZGRlYzVjMGQ5ZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_968db11c73554a5aadbe2b5e3ad545e9",
+      "statement": "Cargo runs every Unix binary it builds through dev/test-run.sh so test binaries get temporary data, cache and config folders and never touch the developer's own data, and coverage is measured only locally against a ratchet value in coverage-ratchet.txt that CI does not enforce.",
+      "evidence": [
+        {
+          "resource": "repo://.cargo/config.toml#L1-L3",
+          "version": "repo-lines-v1:sha256:60265671239bc4d1e88d22413d497aef25b9ff5f452f91d17c78002d6027777d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZiY2VjMmM2MmY5Yjc1M2FmYmI0ODM2OWE1YWJlNjk0MDUzMDc0OWY5MDY4NzI0YmI1ZmQyODYzNGZhZWY4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhmMGY2YzVkMmI4OWE0ZDc2YTIxMzhkMzBjMGJlNWY4NmQyYTdiOGRlZjIxMDNjNDU3NTQxZjBjNjFlNDU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://coverage-ratchet.txt#L1-L2",
+          "version": "repo-lines-v1:sha256:d0ed941e9a2743429ff519d809cb1462738a5dff5cc58f34c150e4933bd44dea:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhZWMxMzUwN2NlZGM4NDE1MWExODc3YWQ1YzQzYjJiNzZjMWZiNmU3NzFlNDRkYjlkNWViNzYwZDBlZTFiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ5ODcxZWExMWZmZDZiMzMzYWFlMzIyZGNkNGEzNmVkNDRlMTY2NmExZGQxOGRlMDA4ZDE1NmE1ZjNjYzRkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://tarpaulin.toml#L1-L12",
+          "version": "repo-lines-v1:sha256:f3bc0be3b7c51c92baf23374b451b96dccebdd3fd8e0034e22d707312eb4809c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3M2NiNjgxODI5YWU1NmU0MDQ3MDRmMjIzNzdiZGU5NTFkMWQxZTY3ZTZjYzJmMjRkODNlZTIzYWE2NjA3OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2NmZjNTYzODI5NzAwOTJkZjkyMzdhNjJlZmVkOTRkYTg3ODZlMzliYjc2OTkwMWI1OWJiN2I3NjJiYTg2YWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzN2IzMWYwNmNmZDEzNDc4MmJkZmUxYjc2NmI4OTllNDQyYjFhMzdkYmI2MTJiODk0YjAyYzljYzkyYWE0ZjEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

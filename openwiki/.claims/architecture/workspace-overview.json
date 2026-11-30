@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:285dd8cc9b7e3d978404b12eed8ffa56548600b2b6e71d84b008811458739e19",
+  "claims": [
+    {
+      "id": "claim_4a268bc2faa947cd9e0e7e43639bac03",
+      "statement": "The repository is one Cargo workspace of three crates (flywheel-core, flywheel-trainer, flywheel) whose edition, minimum Rust version, licence and version are set once at workspace level so they release together.",
+      "evidence": [
+        {
+          "resource": "repo://Cargo.toml#L1-L9",
+          "version": "repo-lines-v1:sha256:a50f98fc3ef349eacdf145e52398d36805bd0e17151b1b17312d9620285c2664:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0ZTEwMmM4NjFmOTk0ZDJhYWNlOTExNGQzOTJkYmMxNjIxOTBlMDBiZThmZTM1N2Q0NzIxNTBjYTQzOTYxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIwZDBkMWQxMDkwMzY3ZGQ5MGUxMjFmY2YyOTQyZTZmNTY5MjA5NmVjMDJkYTM5ZmViYTMwMWE2OGZlZmY5ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU2ZTZiYzhhZDhlNTc1YWRiNjFkYmJmMTYyYTBiNjQ1ZTgzZTc4N2JjZGJkNDU3ODMwNzUyNjM5YjEyZTIyNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fa60402a125f4cc68584d3e5610b543e",
+      "statement": "flywheel-core is the pure-logic crate: its documentation says it has no GTK and no Bluetooth dependency so it is tested without widgets, and its manifest depends only on quick-xml, serde, serde_json, thiserror and uuid.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/Cargo.toml#L10-L15",
+          "version": "repo-lines-v1:sha256:c4a24e5a59e0fd9eae6f25275f448b3d0faf374c39c9bd3f144023819fcc644e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJkZjZjNzE0Yzk5NGQwOGRjODVhYWZmZTYxZWM2NGUwMjU1YmUyYjhiZjZjY2FjNzU2ZjE3OTBhYzk5NDBjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M1NWRkYjY0MzliODQ2NWRhNDc2ODI3NmQ5ZjMwNjU3NDc1MmYyMDQxNDI1ZDJlYzg5YTMyOTA3ZDM3ODdiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTgxMDU1MTNkNTIwZTQ5NmIwZDRmNzEyN2ZjYzIxOWRiMGU1Njg5OTMzZTg5OGI4MmNiZDJlMjE0N2IxMGUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWZkNmM1N2M2ZjBhN2FmZDJjNDllZmQ4ZGNkYjM0YWJjNzcyNmEzYzlkYWY1NDY0OTM0MzVmOTViOGI4NmUzMSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/lib.rs#L1-L22",
+          "version": "repo-lines-v1:sha256:2837872e3a5ce1337ad621ec4c1d367f0fbdcdfd1d3390e5cb8b56b3e3f3aa56:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3NGUyMjk2MGNkNWYwMGY2NjZjMzVjMTI1NzNhZjE4NzFhNTAxOWIzOTkyMzI3ZTI1ZDVkZjc3YzgyNTI2NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTMxMmNkNzdkNWYxZDcyNGZiYmQ3NGMwNzNmZjM0ODI0NzI3ZDUzODc2MmZlZWU3OTUwZDZlMjJjOWIxNWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYWNjM2M2Nzk2ZjI2MTY5ZGNiMmI0YjY5ZmMyNzIzNjBmOTczN2JjYTdmM2FiZDA3NzY3YWQ2OWU1NjlmZTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ebd9a141ac364d60bf98e7138e110829",
+      "statement": "flywheel-trainer owns control of a Bluetooth trainer behind the TrainerBackend and Trainer traits, with BlueZ, fake and replay backends, and depends on bluer, async-trait, futures, tokio and log but on neither GTK nor flywheel-core.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/Cargo.toml#L10-L18",
+          "version": "repo-lines-v1:sha256:9d866d34a27c0f01d03ed88cf0ee022f8db156191fa2b27e32e0e83cfe62c3d8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJkZjZjNzE0Yzk5NGQwOGRjODVhYWZmZTYxZWM2NGUwMjU1YmUyYjhiZjZjY2FjNzU2ZjE3OTBhYzk5NDBjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlmY2Y2NDc3YjJhYTA1NWMyMjcwZDRhNDAxZGM5MmQ0ZTRkMWUxN2I1Y2ViNDkzZmM3OGVjYTQ0NmZiZTdiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTgxMDU1MTNkNTIwZTQ5NmIwZDRmNzEyN2ZjYzIxOWRiMGU1Njg5OTMzZTg5OGI4MmNiZDJlMjE0N2IxMGUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjRiZTFjYzViY2U3ODY1YTA4NTMyYjBjYTU1YTRhN2NiZWZjOGE3N2Q0NTA5YjMyZGExZDBjNTg3ODliYTQyOCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/lib.rs#L1-L12",
+          "version": "repo-lines-v1:sha256:c1a12d34e7ffa2294c582dfda5a36d7d7e5f1604f5a4f4a18b162b973445ae2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlNGZhZDFiOGQ4NTFmMWY3YmQ1ZjMxM2Y1YzAzMWY3NDhkYTFmYzU2OGViODU2MWYwY2ViNzljN2VmMTgzZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiZjRjNTU1NzE4YmIzNTJmMmRhMmYxYmQ4MTcxOTdlNDFhNDI2NjhmYThkNDM3OWYzNjY2YzU5MzhkNDhhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNzQ5OGU4MGE2OGI5MTA5OGQ4YzIwZmQ0OWYyMDRjMmQ5YTYxNTdkYTBhMGJiMTI5ODQ1NTAyODA3MzViZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_929f24ef8cdc4b0589f52b4147c093d4",
+      "statement": "The flywheel crate is the only one that depends on both sibling crates, together with adw, gtk and relm4, and its library holds the relm4 components and the entry point that the binary starts.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/Cargo.toml#L10-L17",
+          "version": "repo-lines-v1:sha256:715b22330b3a5b43d6f5265196c6c629b624ce782863deb2b2982626e1329f67:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJkZjZjNzE0Yzk5NGQwOGRjODVhYWZmZTYxZWM2NGUwMjU1YmUyYjhiZjZjY2FjNzU2ZjE3OTBhYzk5NDBjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWViYjRhZjMxMTU0ZDRkMTkwYTdjZGE5ZTlhZmU3ZjA0YmFiZjM5ODMzNDIxNmY4MDRiOGY0NWZiMGM0ODE0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTgxMDU1MTNkNTIwZTQ5NmIwZDRmNzEyN2ZjYzIxOWRiMGU1Njg5OTMzZTg5OGI4MmNiZDJlMjE0N2IxMGUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMThjODliYTI2MTI2NzYzZDE1YjVlMzY3YzU2YjUyNmYyNTlkYTkyY2M4Y2FkNGY5ZTY3OWMxOGZhZmNjMTFmZiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L1-L18",
+          "version": "repo-lines-v1:sha256:132429feac576a0408995434d59fe6a3a5d047dcabb1dab0a16c424fe0a6b352:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1YTU2NzkzOTc3OTc0MDRjYWM0NTkzNjEzYTZlMTVmMWUzNmJmNmZiZjhlYmY2NDI2MmQ1MWNjZTA1MjA1ZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5ZDk5NDJhNWFhMWE3OTQ5NzVkNDMyMWQ0YTY4MzhhNTdlNDY4YWEyMWU2ODRiYzc0OWQ1MzkwYmUwNjc5ZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkZGU0Yjk5YTdiMTI0ODBkODA0ZWNiYmU3ZGI2Y2VlZGFmMGUxODdhNjkwZTcwMDcwZGNkYTFmMWJiNGU5OTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4800ebba12c541e5833220132eb77865",
+      "statement": "The app crate is the seam between logic and hardware: core's Ride emits abstract RideCommands, and the app's send_command maps each to a Trainer trait call, so flywheel-core and flywheel-trainer never reference each other.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs#L97-L110",
+          "version": "repo-lines-v1:sha256:a6d706b47cac7bde899d21d18a1b716ae5a0746d9f521685335ac565463ebcfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNmQ0ZTM3NWYwYTdkNjAwZjFlYjRjNzY4Mjg3YTVjYThlMjRjNDZkNDM0MTE0NjI5Y2ZmNjkxMTNlOGZjMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2NTY1MGYyOGE3NjAwOTQxMDYyY2E2ZDU1YzI3MzhhODFlN2ExZDM1M2I2NDMwNTY3ZWEwOWM4NGU5NDY5ZjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7fe84f9e9a9d423eaba71d5516c9e8cb",
+      "statement": "The binary's entry point is a single call to flywheel::run, which builds the application with real dependencies and starts it.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L509-L522",
+          "version": "repo-lines-v1:sha256:563324f50892762622ae2dce056960eed374f57414e6d405bd3329d02fbee79d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5NGQ0MDQ4MGJlY2Q5ZmNmODRiNWJlMmJhMTk5YjJmODhkN2ZkNzE4MmVmY2U5MzczMGQxMzc5MTNhMGRmNmMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/main.rs",
+          "version": "repo-file-v1:sha256:143d4b930a70cb1167c69747ebb30dec232c6950e550a55d878feb951e114543"
+        }
+      ]
+    },
+    {
+      "id": "claim_4e81e58bf0504577af124fddadc7ad0c",
+      "statement": "ADR 0001 stores every power target as a whole percent of FTP and works out watts only when a ride needs them, so workouts rescale when FTP changes; ERG import converts watts to percent at the current FTP, export converts back, FTP is never empty, and free-ride blocks are the only block kind without a target.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L3-L15",
+          "version": "repo-lines-v1:sha256:757db6ee78d57cd6a325f9c214cfdbff09a372b9814e2b3b4972de4b4b5ef072:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0OWQwMjQyZDRjNmQxNDQ0NmNkNTFmMzYwMGJkZDM0ZDgwZTNmYzRjZmNmODlmZGVlNjg1Y2U1NjdjZmFiYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5N2Y1MGQwOWQ3ZjFiZjkyZWY5NzVhMzViZjMwMTRiMGUzM2JiNWM0NGRkNDZhNzZhM2IwZTk5YzhmZDI2MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f60df66d460d420b8ba33ea9cb6e8a55",
+      "statement": "ADR 0002 controls trainers only through the standard FTMS service, rejecting Wahoo's proprietary protocol, Cycling Power Service and ANT+; trainers without FTMS are unsupported, the Fitness Machine Feature characteristic is read at connect so missing features are reported before a ride, and the FTMS client sits behind a Trainer trait so a fake can stand in.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0002-trainer-control-through-ftms-only.md#L3-L14",
+          "version": "repo-lines-v1:sha256:57528f0aed2a7eddfa9cf6110ab5d787b3c42b970ec7e616df90008174e73a36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OTZmYzRlMTViODJiMzAxZWUzYTQ2ZGVjYzVkZWNlZGVjM2E3MzlmZTQ5NjQzYjM3NDE2NjkzZjBlZGFlODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OThhNjhmZGJiYTcwNTE5OTBlZmUwOWM1MjQ2M2NlMTAxMTczMThjMDBmZWY4MzJjNzQxNjdlZmI0NmJjZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4YjBhMjM0YjhkMzI2MzA1YzZmM2IzODZiODA2Njg1YTRmOGY3MTZiNWEwMTQ4NzdhZTAwZWY1YzNlMjg3OTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e50726afe91540d5aef599f78318afef",
+      "statement": "ADR 0003 tests the interface by building the real relm4 components under a Broadway display and driving them through their widgets with a scripted fake trainer, while logic that needs no widgets lives in flywheel-core and is tested there, and real Bluetooth behaviour is checked by hand.",
+      "evidence": [
+        {
+          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md#L3-L5",
+          "version": "repo-lines-v1:sha256:d090cd87f2b90dc9c51333b05f25a5630564ba02df386ccceed4af437b58c9e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWJmZGZhOTA1ZGZkOTZmMGYwOWNlMWI0ODMxNDljYjU1NDNiNzI3NjZmYjJlNWZmMmEyMGY0Y2NjZTQ1NzY0OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTQ2NGQwNzUzYTZiYTcwNWQ2NjAyNGJhNDcwZTE0ZjQ5NDM0NmY5ODFkYTIxNTRmZDQ4YWNkZGE0ZDVjZDA2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmJiYmFiOWZmOGQ4NTBmZDViMTI5MzFlMTVkNzgxZWIxNzQ1MGE1OWJhZWQ2MTM4Nzg5NWIxYzkyN2ZmZTMwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQ1OTY0YTg4Y2IwYTIyNzkwZjkyYzQ0MmY5ZDFlMGZlZjdkNjIzNGM2Yzc3NmZmMTMwYmZmMTRlMzVhNmY2MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_22e6d457a1804da3a0715a11c4af6464",
+      "statement": "The dev profile keeps only line tables because each integration test in crates/flywheel/tests links the whole app library with GTK, libadwaita and relm4 into its own binary, so dropping variable and type information saves a lot of size.",
+      "evidence": [
+        {
+          "resource": "repo://Cargo.toml#L24-L26",
+          "version": "repo-lines-v1:sha256:ebc70af8b16cafe901544281ebf81d87459b4a855b2d7a89147dc4c779e21f71:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmExMmZjYTBhYzdjNTI3YmJkODk3MDdlOTY1NmI4ZGZiYWU4MmJkOTNlN2ZmZDliN2QxMjk0OGIxMDVlNjk1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE5MzY0MTU4Mjc4NjM3MjRlY2M0YTEzMWFjODJjNTNhMDczNzQyN2RiYjEyNjBmNjBiOGM4YjgzNzU5YzQ5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ3NzRiZWE4MjIwNjJmOWE3M2NmODQ0NDAzOTBjNGE5NWIzMTIzNGE2NWUxYWY4Yzk2NWE2OTk3NjYzZThhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}

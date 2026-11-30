@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:dbd79c780f55411e00ba240d318c616b409cd0fca49990d5a9543e8ade6b7979",
+  "claims": [
+    {
+      "id": "claim_39c0b7e6969d4149938c172204f1a515",
+      "statement": "CI runs on a push to main, on every pull request and on demand, with a read-only token for the whole workflow, and only the release job gets write access to contents; third-party actions are pinned to full commit SHAs.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L115-L126",
+          "version": "repo-lines-v1:sha256:a4ed7964cb031bbbe1bbbef2a6bf606a5f9d8b49c0b0a943d689f628abd236c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYWFmYmQyOTczN2U1ZDQ2ZDBmZGI4MTI4ZmZjNDlkNDQwMDczOWE2ZTcxMjc3ZTRjZDIwYjhlODY3M2I1MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MWYxMDA4MGMzNjZmZTFjMmFlNjFiMzJmZWY4MjM1M2U1NmY4MTIyNzBmYTIzMTNjOWI0M2Q4YmYyNWY3ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0YTE0Nzc3MzBlNTVlYTQ2ZTdjNGU5MDQ3OTE5MWI0ZmI5OTQzY2Q4OGMzZjVkZTU5NDA2NmNkYTViNjNmNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjZDM0MzllNDFjNTJhYmRlZTkwYjEyMGEyMjkyNTU1NGU1YTg4ZmE4Y2M2YzM4ZjU0YjczOTFkM2NiZGRjYmYifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/ci.yml#L3-L13",
+          "version": "repo-lines-v1:sha256:d4852edd5662a665cb6378b8c6ac35a32176a5c697d180abdda437a19b5ebf9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NmRjNDgxNDlmNWE4M2QxZWQ2ZGJiMzliYmM3ZTJiOTAyYWEzZDM0ZDZiZDVhZTRiMjkxYjY4ZGYwY2E3OWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5ZWNlZGMxOGVjYWYxZGFmOWU3YmVmYjlmZDc5ZTJjM2NmMTU1OTllNTNlNzljZGJkOTAxZWU2ZTJjOTc5ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiY2I0NDM0MjI1ZDljMjU4Y2UxOTUxM2Y4MTUyYmM4YWQ5Y2MxMTMxNzM3ZjI3NWYwMzAzZThlNDIwNjMzYjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxNzVkNzI1Y2U3MDg1YTdiNjhmOTUzYWI3OTFhY2M0MTdhNWNjNTdhOWYxOTA2ZTJjZWJiMTM1NDQ5NzcwZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1cee68dfa06d4562874ef2e8c3a5ca79",
+      "statement": "The checks job installs GTK 4, libadwaita, gtk4-broadwayd and dbus-daemon from apt and runs cargo fmt --check, cargo clippy --locked --all-targets with warnings denied, and cargo test --locked --no-fail-fast with two jobs, using non-incremental builds and no sudo for the cargo steps because of disk, memory and file-permission constraints on the runner.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L16-L44",
+          "version": "repo-lines-v1:sha256:01341e3cd8db75d199d699ca5a6159f38bac1c2b2e5dbb2017f560e218b189e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyMTJjMDM0ZDQzNjQ4ZDFiMGUzZWNkYjE3ZmQ1ZDJjMjNhYjNkYjRmOTZmNDE0NDBmMjJkY2FiY2FiYmJkOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1NWYzODM1M2FhMzBhY2IxNmRkYWUxMDRlNDVjNTcxMmVhZGRmYjNhNDgxOGJmYjE4NjVhMDRiM2IxNzgzM2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZGRhZTRlN2E2MzZjMjBmNTUwYWNiNmE1NGYyNzA5YWUyY2I0Y2RhNDE1ZDNhN2U1MjQxZTM3MTg1Njg5MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkYzU5ZGRjN2ZlODg3N2I3M2YwOWE2NTY2NjBkZWQ3NWFmODczZmI0ODM2Yzg1MDg1NTk5YjhmNjQ1ZmJlNTUifQ"
+        },
+        {
+          "resource": "repo://Cargo.toml#L24-L26",
+          "version": "repo-lines-v1:sha256:ebc70af8b16cafe901544281ebf81d87459b4a855b2d7a89147dc4c779e21f71:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmExMmZjYTBhYzdjNTI3YmJkODk3MDdlOTY1NmI4ZGZiYWU4MmJkOTNlN2ZmZDliN2QxMjk0OGIxMDVlNjk1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE5MzY0MTU4Mjc4NjM3MjRlY2M0YTEzMWFjODJjNTNhMDczNzQyN2RiYjEyNjBmNjBiOGM4YjgzNzU5YzQ5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ3NzRiZWE4MjIwNjJmOWE3M2NmODQ0NDAzOTBjNGE5NWIzMTIzNGE2NWUxYWY4Yzk2NWE2OTk3NjYzZThhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_13df3971ecd44c2fb1f179d759215662",
+      "statement": "The version job runs the version script's unit tests and its consistency check, and on a pull request also requires the version to be higher than the base branch's; it is advisory until the main ruleset requires it.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L46-L65",
+          "version": "repo-lines-v1:sha256:f161aaf1ec34a7e2126315328691b86e4499c432b7164fbb2552d84ad66c9214:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZDAzZWJiZmNiMWNhNDVkMjYzMGU0ZTY0N2Y3OGRkZDRjZmE2ZmE4OTkwNWUxZjM0NmQ2ODY2NmYyNGNiMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyYjgwOGRjODZhMDZhZmIzMzdhZjU3ODAyZTdjMmI0NTJlYjgwNmMzZmU5Zjc3YWNkMTFkMDJlNzRlYjNjYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyMmYxY2U2ZDdkY2FjZmJmMGY3YjIwYWI5YjQ2Y2JkM2VmMmU2YzA3YzI4Mzk0YjEwZmMyZDU3OTEyNmY0MDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMzJlY2Q3OGRiMDE3YzU4MmJlYjk2MmY0YTU0MWRmYWFkYTYxN2UyMjQwODYxY2MyNjZkYTEyOWY3YTc4NGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_40fb91d4539e47fd9190c2e2c9ff9d91",
+      "statement": "The cargo-sources job regenerates cargo-sources.json from Cargo.lock with the flatpak-builder-tools generator pinned to one upstream commit and package version ranges, and fails when the committed list differs, which catches a crate left in the list after Cargo.lock dropped it as well as a missing one.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L67-L88",
+          "version": "repo-lines-v1:sha256:193a89d3c77eae94e49144b00715b793f6c6cb0f3f717d51124e17182643d7d0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYWE3YjYwNWUyZWQyODZhMjQwMTEwYTE2ZTJmNmE1ZWQzMjI2OTIyOGYzYTg2Y2NmODIyOWYzODU1ZDk1ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmNTU5NzljZTczMDIwMzNlNmIyZmQ3ZDg4ZjUzN2EzYjhlMDkxZWEzMDVjODExZmZhMTI3NGJmNTc2NGVhNWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxMGVhYTAzMzNkODQ1NjQzODIyN2Q0NDljZjkzNmNjNzAxZDU0ZmY2YzU2YTQ4OWE4YjUwNGMwY2NiZmM0MmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmODk2NWEwY2QwZTZlMWNkMWFhODVhYzlkYzEyOWQ4YzQwNzAxNjk1MzhiNzUzYjdkM2FiZmUxODJkMzdlYjUifQ"
+        },
+        {
+          "resource": "repo://README.md#L133-L150",
+          "version": "repo-lines-v1:sha256:159b823619ec36a0eac95d8b42c253cd5c19b2eeb4d726cd5b555ba20c192fe8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZWM2NDczZmIyMjI0MzY2NzM0NjdlNGE4Mzk2ZWVjZjc3NTExNzdhNTdkY2MzNmZiZGZmZDVkOThlZjJkYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmYmIyOTA0N2Q0YmVkY2UwMDdhMjU0NGQ2NzA4NGE4ZWExYzA5M2FkZjBjZmQxMTIxYTM2NzdjMzQxMjEwY2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZjhiZGIzMDZkMjJiMTIyN2YyYzFiM2I0YmRmMjk3MDhlZTM3YTliYjE4ZDA4Y2ZjZDAyYmYxZjU5ZmRkMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3ZjQ1NTBmOTMyN2U1YjBhZDc5NzMxMDhhMGZmMTNhN2ViYjZlMDRiN2M3M2Q0YmNmODllY2ZhZjgyZTQzZjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d0a440bc05b440658e2d990c229cae10",
+      "statement": "The flatpak job builds the manifest offline inside Flathub's gnome-50 container with --privileged, bundles it as flywheel.flatpak and uploads it as the flywheel-flatpak artifact for the release job to reuse.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L90-L113",
+          "version": "repo-lines-v1:sha256:a8b65d8e09dd8923199ac2d032f901d451b4b33bec0fc2ee57ed2e390803d2cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiOTI2Mjg5OWRiNmZjMDc4ZjAzNTE1NTE2MTU3Mzk0MWU0N2Q2YzA0NDhlNGU2OGVmNDUzZDAxMmRjMTNmYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZGFmNWYyNTgxMmM3MDViOTA4MzIyNTczOWE1MzFjZmY5NmM4MDE3M2UyMTJmMzAzZWZjYjg5ZWU0MDc3NzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3ZGQ2MDMwOTYxYzY2ZWRhNmQ0NjE5MzJiOGFmNjEyNTZhZTI4M2ViNDNlZjZiOTkyZDQ1YWY4NDc5MmEwZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlMGFlMzJlNTkzZjliOWUxMjU5MTViODI2MzBiOTcyZWY2NTBmMmM3Njc1OGY4OTE1ZGI1ZDczMzcyMTZhODgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_af6a9e20b75b42c6a53d62e2d30226c3",
+      "statement": "The release job runs only on a push to main after the checks, cargo-sources and flatpak jobs pass; it reads the flywheel package version from cargo metadata, looks up the existing tag commit with git ls-remote handling annotated tags, asks release_plan.py what to do, and on create downloads the same run's bundle and runs gh release create with the tag, the pushed commit as target and generated notes.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L115-L154",
+          "version": "repo-lines-v1:sha256:c0f2eb65902f2a903cc0e2abed0c5abacff14f379cf8161f3ba8bbcf5d95920b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYWFmYmQyOTczN2U1ZDQ2ZDBmZGI4MTI4ZmZjNDlkNDQwMDczOWE2ZTcxMjc3ZTRjZDIwYjhlODY3M2I1MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5YjljYTMwNWQwNWRjZDQxYzlhZDQ5ZTIzMjMwNmQ0MmE5MjA1NTczM2Q3YWM5NDk3ODk1ODg3YmE5ZThlYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0YTE0Nzc3MzBlNTVlYTQ2ZTdjNGU5MDQ3OTE5MWI0ZmI5OTQzY2Q4OGMzZjVkZTU5NDA2NmNkYTViNjNmNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_53f457a02a0c4d2694019f2b3d45cf58",
+      "statement": "release_plan.py decides from its arguments alone, with no network or git: it prints create when no tag commit exists, skip when the tag already points at this commit (ignoring case and whitespace), and exits 1 naming both commits when the tag points at a different commit, meaning two changes landed with the same version.",
+      "evidence": [
+        {
+          "resource": "repo://dev/release_plan.py#L1-L33",
+          "version": "repo-lines-v1:sha256:4d35963885f089bd7fd40b6ea3082f0ee4a58411f70c0b5108f602115ff7fa0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ODJjYmRiNGM4YjA3NTE4YmY0ODZjNTg5OTBmYzM5MTc4M2FhMjBhOTE2YmZiMjdhZDIxMWViMWQ1YzM2NDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MzcyNmIwNWQzODllYjA5NzM5NTBhMDk0OWMzZTA4YjA5YWNmZjRiNjg4NzExYzA1YzIyMjMyMDg0YjJjNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://dev/test_release_plan.py#L21-L48",
+          "version": "repo-lines-v1:sha256:a9145359a14cc9e71ff4445931e3278c956c960123f88cfe194b1387acd2e909:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZDAwMzY2YmI2YjIxYjEyOGU2NTgzZjhmNzRlNDI5YjgzNGY2ZGIwNmExNjQxMmRlM2JjMjFlZGUzMDE0MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmZDg1NGNkMTM3ZDQ0NjZlN2E5ODRjMzcwNDE0YjVkNjEyYmE3MGZkM2Q2ZGJkOGEzOWE1ZWNkODM3NjU3YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3MTQ4ZWJmZjg3MTRlYjE4ZmYyOTIxMzlhODA0MWU3NGViN2IwMGI1MDFhNDZkOGUxYzUxNDA1MzJkZjc1MmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3f24aaefe6344a6d8944f7acc2820a8e",
+      "statement": "version.py bumps the workspace version in Cargo.toml, every workspace member's entry in Cargo.lock and the metainfo release's version and date together, by editing the exact text spans instead of re-serialising the files, and computes all new texts before writing so a validation error changes no file.",
+      "evidence": [
+        {
+          "resource": "repo://dev/version.py#L1-L4",
+          "version": "repo-lines-v1:sha256:401e2bcc68baecaac7192464f6092a7075376bbe92a88fde1a9a87bb6eeed170:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDY4MmNiZGI0YzhiMDc1MThiZjQ4NmM1ODk5MGZjMzkxNzgzYWEyMGE5MTZiZmIyN2FkMjExZWIxZDVjMzY0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNjMWViZWY2ZTVkYTRjYzRiNWI2NTMwZDU0OTY4OTdhOWJiNDJkOGNhYzNhOWE5ZjQyYjRhMjJlYWIyOWIwMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTkyYThmNWI3MWMzYTIyZTBiNzgzMjEyZGNhNTI3MTI2OGRkMmNlMjQzOGNkNDUxYTQzNzM4YWUxM2NlYzZmMSJ9"
+        },
+        {
+          "resource": "repo://dev/version.py#L143-L170",
+          "version": "repo-lines-v1:sha256:249b4a14cf2a1497603ce49e86ad87101ecc6e7891d7012595ae2cd0ade20b5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxOTRlYzNlNWZmNDY3NDg4OGE0YWQxZGM5OGJjNTAxZWQ4MDIyYjc4MTRmNzZhNzRmZGU3NWRhNTFkZDMwMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZTU4N2E3NmQwMDAyNmIwYmVkYTc4YWVhNDFkZWNlOGVhOTNjNjljNjYxNWZmY2ZkOTQwZjlkNWQ4NTI1M2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhMzk3YzI3NDllODVjNTY5NzlkMGJjMzkxNTNkNWU5ZmQxNjU1NzU5NzA4NThjZDdjZjQ3NjQ1NzFmMDI4YTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NTY3NDc5YmQzMzNlN2FlN2E4YzkyN2RlMTQ3NzA0ZGZkZTkyNzc3ZTA1MmEzYzExOWIzNjczMGQyMGM3ODgifQ"
+        },
+        {
+          "resource": "repo://dev/version.py#L39-L64",
+          "version": "repo-lines-v1:sha256:f543b23669111b1d633c15ea5d3ba61fb65cc348b32207f8bd5824fa50560565:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1NzQ5NGUyOGQyNTRlOTJmMzJmMzc1MTI5MTZhMDc0NjI1ZTY4NWFhZjMyOTkyNjlmYTBmYzE3MjdkZDRmMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5NDY2YjlhYTE5ZTBiODBhMDg4Njk4Zjg3ZjMxN2IzMGIzYTQ2NjQ1NmE1NTEwYzAwNmUzNzNhNDNjYmFhYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmODgxNjQ1ZjUzMjA4NzczZTE3ZWMxYjY0MzRjN2RiOTIxMjhhM2RmN2ExYzBlZjhkNjc0YmYxYThjYjU0MDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0YjZjOTRlYjExMGNmMjJiODI1MzI0OTdlMTg4ZTI3ZmMyNDZkOGVhNmVhMTU0Yjc1YmE2OTJhOTVmMmY4ZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e93aa9198e154ad198df0d4fde3e3dcb",
+      "statement": "A Cargo.lock entry is treated as a workspace member's only when it has no source line, and the metainfo must have exactly one release element, so version.py refuses to run on a lock with zero or several matching entries or a metainfo with another release count.",
+      "evidence": [
+        {
+          "resource": "repo://dev/version.py#L81-L112",
+          "version": "repo-lines-v1:sha256:aac5b8a01a3341d92ddfef58c232c3ef9f79ad924004328313ad52d827b13a8e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNWRmYjE2OTcxOTg5ZWJjNDRiZmQyZGM3ODI1OTFiYjJlZDJlZWZjMjUxOGZjMTU5YjU5MmE2NjhlOWI0YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYjRmZjFjYzQ2ZmI4OWUxMGI5NjQ0ODQ2ZWNjOTIzMTk2MmE5NWJkNGJiZjc4YzQyY2I1OGNhYTc4MmEyMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyMGJjMzhkOTFlMGJjMWM0NWJiMThjMzU1MzI3MTYzOWMzN2UwYTVkOGE5OWVmN2MwZTVjNTM5NzJmYmI3MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiMzU0NDU3ZmZmMGRhMTk5Y2RiODY3ZGY5ZjA1ZTg1ODQ1MTQ2MGE1MDAyMTJlNjQ5M2E4ZDNjNTBhMTc1ZDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8e3c54b6c8a240d587fa9fb8782be0b7",
+      "statement": "version.py accepts patch, minor or an exact X.Y.Z with no leading zeros as the new version, with patch raising the last part and minor raising the middle part and zeroing the patch, and takes an optional YYYY-MM-DD date that must be a real calendar date, defaulting to today.",
+      "evidence": [
+        {
+          "resource": "repo://dev/version.py#L115-L140",
+          "version": "repo-lines-v1:sha256:fdb03d36412c532194dd074b7c1bee90be1728ab66d4a3de6198d2a36c4e7da3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxMzkzNjkyYWM2MTI1Mjk0NTVjZGQ3ZTEyMmMyNTBlNjFlNjA0MTBlZTBkMTBhNWQ3MjFmNTBkOTk5YmIxOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MWFjNDczZGFiMTVmZmVjNmJlMTkxODcwMGYwYzFjMDg1YjQzYzZkZWNkMzFmYjViZGUzMzZlMzQ1NWJiNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5MmQxMjFmNDdhZjY5YWUyMjQ0MTg1ZTYzOWE2MDY2ZWU2MzQyN2EzNDM2OWEwNDViYTc1ZDVlNTM1ZjhjNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MTBjNTIwOTY3NjQ1YTdhZDk1MGY2ZGRhZTU3NjM4NmJmZjQ3MzI1MTYyYTZkZjZhZDQ4OWU4NTUzNjY0NmMifQ"
+        },
+        {
+          "resource": "repo://dev/version.py#L210-L221",
+          "version": "repo-lines-v1:sha256:170509e480796af1cca216f2a88075977db57ee2804a58c5ca3556aa288eb6c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzOGUwYWEyYjcyMmQyMzYwMTJlYmU1MmYxZjk1NWEzNjU5MGQ2ODU2NjA1ZWYxMzE1M2NlZGU4ZjdmN2I5Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0ZDMzM2JkZTlmMTgxNzI0YTliMGZlMjAyMWRhNGVjZjJiMTlhYTFkMDc1NDc4MGVhMmEyOWRlYWJkMDQzZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZDg2ZTlkM2RlNTYzMmQzMGU2MjI0MTcxOGJmY2QyMWJiNzcyNjkxMTkyODkwZDY0MmQyMjcwYWYyM2Y3OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwMGMxMzA4MmZhNjYxNjdhNDQ4N2E0ZDI5YTVjYjY4YTdhZDUwYjU0NzUyN2Q3MzAwMGUyYTMxNDljNTJmNTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_944e5620aa5b44ce9ebc1e509b6d16ba",
+      "statement": "version.py check fails and names every place that disagrees with the Cargo.toml version, and with --base it reads that git revision's Cargo.toml and requires the workspace version to be numerically higher, so 0.10.0 beats 0.9.0.",
+      "evidence": [
+        {
+          "resource": "repo://dev/test_version.py#L291-L326",
+          "version": "repo-lines-v1:sha256:b6e4c06c706055a25c82a9bddaec239cc2b663d51b5d89a01eb267e7888ee5c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4YjY1YjhmMTg3MzFlMGE3MGQ4YTM0ZTJlMmE0ODYzNzFlYjNkOWQwM2VkNjQ2OTMwNDNlNTI3ZTc4MTAxYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlOTNkODkzOTA2ZWVhZjJjYWRjYzY1NTg1OTdiZDkzMzBlMmViNjlkZmI2MGE5YzgxNzUyMTg1MjdlNzI2ODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5ZGJlY2QwMTMwYTViMzU3OTdkYTNiNmM3ODI4MmU3ZjU3M2I3MjQzYTY1ZDkwZGUwODZmM2UwNjI5ODQ3NGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://dev/version.py#L173-L207",
+          "version": "repo-lines-v1:sha256:502ef1c33b423b528096cef458e65a47d98f6241de888e2fad03a7edb87fc399:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlZGE0YTQzYTE1ZWYyNGQ0ODMzNzAwMjJlNjVkMDU4YTQyNWUwMzVjZDIzZjUzMWNhNzNhZWU4MmVhNjhkYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNmU4MzIxMTY0MGRmOWNiZDdjNjJlMWI1NmMxNmM1NDE3MjQwNDc3MjRiMDJjOWI5Y2NiZTNmMDQ0ZTYyNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiZGZjNzEzZWE0NTc3MGJlYzE4MWM2OTEyOTgyYTFiNDZjNmIzMDEyNDk1MDVmYjg1NzMxYmM2OTEzNmUyZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZDQ5ZmE1NjllYzE2NDhiOTFiMDMxZGQzZWQwOWQ0MzQzZDJjZjE3NWYzNGQ3Y2NkZTYyYzQxMjQzMDVhOGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e29c93d31234e32a4720b8be5ffb32f",
+      "statement": "The project rule is one version bump per pull request and per direct push to main, docs-only and CI-only changes included, with minor for a new feature or a change to what a user keeps and patch for everything else; the version job fails a pull request whose version is not higher than the base's or whose places disagree.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L51-L69",
+          "version": "repo-lines-v1:sha256:50af614a5ac63dde15b53fdc8226716579f621c9d7bb2d6ec66ee3f6c7905212:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNTllOTE3YWZmMTYyMWJlNmFiN2Q5N2YwOGYzMzAwNjQxM2QxNTAzY2E2Y2RmMTVlYjBkMzA0YTMxN2IyOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMjQ3ZTJiZmMxMWM0NDA2MGU5NDQ3ZWUwNzg5Mzk0Y2U4ZDZjNTNiNTFlMDAxZmY3N2NiYjZlNmNlM2I2YjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1ZjAwN2I5ZDVhOWFjYzRiN2I5MzAyODFhN2FlMjc0NjFhNTc1MzExMTE1N2EyNmYxZDQ4YzMyODlhYWE0YzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1NzU3MzExMzgyNWYwYmYwOGViODQyNmViYzc1MGJjNzcwMzdiMGVhNjM3NjE2MmYyOGRiMTFhYmY5ODlhODEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_03ca75fcca244ce6abf21512f59a7071",
+      "statement": "The version script's tests build fixture trees in a temporary directory and drive the script through its command line, covering bumps, bad arguments leaving files untouched, consistency checks and --base comparisons against a real temporary git repository.",
+      "evidence": [
+        {
+          "resource": "repo://dev/test_version.py#L106-L152",
+          "version": "repo-lines-v1:sha256:5bf940fca056c4ed70050419b877abb8b6878480fd05f5191fcf04b405d2ff5e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4Y2MzOTE0OWYxZWIyZjFkYjk2OTM3ZDM1Y2VjZDMzZWNjMTRjM2FjMWQ3ZGI2ZGViMDgzNzBiMjYwYTI3NmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0YmM0MGZkNDY0NTMxYmVkNGJmZDgwNDk3MzliMzFjMGJhZTRhZmRhYTY2Yjg4ZjliNzk0ZTc5N2Y2NWQ2NDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3OWVlZTMwOGM2NGIyM2Q3OTJmODhmOGEyNzMzOTZlMDQxMDU1MzkwOWVmNjRkNGM3YTBmNWU5NmI1OWMxNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0NGI2ZTE0YmI4OWZkMzE1MjE5YWM4MzliZDA0ODA1MmVkZmQ5NTllZjUyMzkyMWFiNWJhNjMzNTJlODQ3ODMifQ"
+        },
+        {
+          "resource": "repo://dev/test_version.py#L247-L326",
+          "version": "repo-lines-v1:sha256:a60c02bcc4ac8771712bb3a06208591f6535821a465507bf21f3fb372e7b830e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3OWI1MjJmMmYwZDhmYzM5Y2M3MDZmMmFhMzQzOTMwNDE0NjcyYzZlNzNjMTQwM2E3ZDMxNGRlYzRhMzcxOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlOTNkODkzOTA2ZWVhZjJjYWRjYzY1NTg1OTdiZDkzMzBlMmViNjlkZmI2MGE5YzgxNzUyMTg1MjdlNzI2ODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4ODAzMTlhMzc5ZjExNTNlNmU1NTQwYWViMWQ0MTJjZmQzNGM4ZmEyNWExMjgwYmQ4MGUwNGU2ZmM1ZmRmZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5e6063eefbb24fdaab325763de3bc046",
+      "statement": "The Flatpak manifest targets the GNOME 50 runtime and SDK with the rust-stable extension, grants only IPC, Wayland with an X11 fallback, GPU access and talk access to the system bus name org.bluez, and builds one module with cargo offline and locked from the repository directory plus cargo-sources.json, installing the binary, desktop file, metainfo and two icons.",
+      "evidence": [
+        {
+          "resource": "repo://io.github.lcs_crr.Flywheel.yml#L1-L40",
+          "version": "repo-lines-v1:sha256:6795948b8967ff89a4968e9d3951bad97505b0d662a29c2dca189cccb7f614f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZTdlZDVlMmFlOTYwOWE3MjIwZjZmNjZjZWJhZGMwZGEwOWYzMDA2ZGI0MWE0NTUzYTVmYjg1NGYzN2E3OTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e42e84542c4546d988367314e181514c",
+      "statement": "Flywheel is not on Flathub: the README states the manifest is a local build whose result is a bundle the user installs, and every release carries flywheel.flatpak so a user installs it after adding the Flathub remote for the GNOME 50 runtime.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L95-L131",
+          "version": "repo-lines-v1:sha256:79ae6ec5223c684c31e09541a6f890a548366293068179d326a3b9db3e5ab2b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYjllNjA5MjFiMDM4Zjg3NmNmZjVlZWM4MzE0ODA5MjU2ODU0ZmI0YzU0ZTNiMTc1ODY2YjlmNjg0YWM1ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNTAzOWUwYzEwOWQzMmRmMjhiMWE0MmRjOGJjMTFlZDRiM2NlNGE1Zjk5ZGVmZmI5YzI1YjQyYTRjODZiNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4YTA0NWY2YjhiOWQyNjgxNDkwYmEzZjVlNzc3MGY5MzdhN2RhMzMzNTQ2MWJkY2IyMGY0NDZmOGExYzM1NTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhNjZkZGNjYzVkNmRiM2QxNGE3ZThkOWI1ZTA1Y2ZjMzk4MjgxYzMzNTczNDU4NjIyMzljNjFlM2MyOGRkYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_26636c96d8b042549ed5e9c6a7197157",
+      "statement": "cargo-sources.json lists every crate in Cargo.lock with its URL, checksum and vendor destination so the sandboxed offline build can fetch them, and must be regenerated and committed together with any Cargo.lock change.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L133-L137",
+          "version": "repo-lines-v1:sha256:22b11d6d1088dd879de555744ebf794a6820ac48af5029b0ecf037c1d7e7d4b9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZlYzY0NzNmYjIyMjQzNjY3MzQ2N2U0YTgzOTZlZWNmNzc1MTE3N2E1N2RjYzM2ZmJkZmZkNWQ5OGVmMmRiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1NDRmNDZhZGMyZjUwZDM2Njg1YWYzMjFiYjZkODA5YTdkMGE5ZjMxMGFmZTlhOGQ4ZDc3MjI4MjYzZmQwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdmOGJkYjMwNmQyMmIxMjI3ZjJjMWIzYjRiZGYyOTcwOGVlMzdhOWJiMThkMDhjZmNkMDJiZjFmNTlmZGQxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjExYTFjOGE4YjEwZjFhYzM2MDYyNGQxNDE4YzUwZGUxZWViZjdmMDExODcwZTJkM2I0ZGNjODJhYWRjMjE0MiJ9"
+        },
+        {
+          "resource": "repo://cargo-sources.json#L1-L12",
+          "version": "repo-lines-v1:sha256:9173baaa8909c51e0c538bba4a379e356c2157c98b0e46c7000a982f9ab400a7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZDJiMTkzNDkzMTY5MTY2OWNjMzVhODc2MTk1MTgwMTUzMzYyMTNkZGEwYTYwZmUxYjA5ZjliOGUzZTk5M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3NmQyOTcyMmMyMGE0YmRlOWVlY2VlNzk5NDJjNTc1MTg2ZTdlNjYwODdmZjE4NjBmYTI4YjZiMTI3ODg1NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1ZjMwYTI1YTE1NDZhNTU2NTM0ZWIwMmY4NTkwYzIxM2Q1ZGZjZGE4YzNmOWEyOTU1MWM1NWFkMmE2YTkzYjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e1c19acd23024c8da2bb70b14746f9fa",
+      "statement": "The metainfo describes a desktop application with a CC0 metadata licence, a GPL-3.0-or-later project licence, the Sports category and one release element, and the desktop entry launches the flywheel binary in the GNOME, GTK and Sports categories, with both icons listed in a gresource file.",
+      "evidence": [
+        {
+          "resource": "repo://data/flywheel.gresource.xml#L1-L7",
+          "version": "repo-lines-v1:sha256:6a82b02baf4860d61e3ecd5528fb5def45952992f52c15506431eb75e17490ed:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGViNjQxZGNjZjEwNjBjZjgyODMxNzc4YWIwNGIyNzBiOTdiMjQ3ODBkMDg5NWQ1YjAwZDRlYjIxN2ZjOGExZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDdhM2I4OWJkZjQzYWJkZmFhNGZmYjk2MTJiMDZiMTMyY2U2MjUxNDE4Y2Y4N2I2MThjZWUzOWQwOWRiYWI4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://data/io.github.lcs_crr.Flywheel.desktop#L1-L9",
+          "version": "repo-lines-v1:sha256:bf32bdbe56c41353cc4ba88b757bd41acc4116f9b39188b6f8f9786dbf0ae89d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNjZTQ3YWU0MmZhOGQ5MTgzMzBkZGNmMWIzMzhiNjYzZTkzNDU0OWY1NThhOGFlZWMwODBjNWNkZmQ1Zjg0MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQwMTdmYWNiMjc5Mzg2ZjJkMjIxMTVkZjAzNjM0OWRmMzM3YTZjMWMzYzk5YTg0MWU4MmZjN2Y5MzgzYzFhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://data/io.github.lcs_crr.Flywheel.metainfo.xml#L1-L33",
+          "version": "repo-lines-v1:sha256:6a268264bd4253721f7d92d63e86b7176cd64567a9b48d0c5c4919e11677e05b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYjY0MWRjY2YxMDYwY2Y4MjgzMTc3OGFiMDRiMjcwYjk3YjI0NzgwZDA4OTVkNWIwMGQ0ZWIyMTdmYzhhMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkOTFmNjhlMmY4YjVlOWU2NjcyOTU2NzBiNWUzNTEzNmQ2ZDRhZDI0N2I5NjY3MDk2ZDBkZWE3ZTA5YmQxOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8fd281b4436643d9a9b3f3b4bc062cbe",
+      "statement": "Renovate manages only cargo and github-actions dependencies with a seven-day minimum release age and no automerge, groups minor and patch crate updates into one weekly pull request before 6 am UTC on Monday, gives major updates their own pull requests, and ignores the Flathub CI image because its tag must move with the manifest's runtime version by hand.",
+      "evidence": [
+        {
+          "resource": "repo://renovate.json#L1-L32",
+          "version": "repo-lines-v1:sha256:ba49915cd088fa5ea8a29b50f2f859b2e497fb67e7fd53a54e58774e51bb00a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b01901c41b44eeaaf76308e538ca1e4",
+      "statement": "Renovate does not regenerate cargo-sources.json or bump the version, so the maintainer pushes the regenerated list and the bump to a Renovate pull request that changes Cargo.lock, and a pull request that only changes a pinned action gets a push of just the bump.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L137-L137",
+          "version": "repo-lines-v1:sha256:c6544f46adc2f50d36685af321bb6d809a7d0a9f310afe9a8d8d77228263fd04:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1NDRmNDZhZGMyZjUwZDM2Njg1YWYzMjFiYjZkODA5YTdkMGE5ZjMxMGFmZTlhOGQ4ZDc3MjI4MjYzZmQwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY1NDRmNDZhZGMyZjUwZDM2Njg1YWYzMjFiYjZkODA5YTdkMGE5ZjMxMGFmZTlhOGQ4ZDc3MjI4MjYzZmQwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWQzZWZiMGIyMzljODVkMDFmYjIwZWJjOTA0NDk4MzRhOTJlN2JkMmNkNDQ5ODI1N2NhNTJlYjQxZDMzMjE1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjExYTFjOGE4YjEwZjFhYzM2MDYyNGQxNDE4YzUwZGUxZWViZjdmMDExODcwZTJkM2I0ZGNjODJhYWRjMjE0MiJ9"
+        },
+        {
+          "resource": "repo://README.md#L67-L69",
+          "version": "repo-lines-v1:sha256:999972011a2e9b91a4bc741c3b229d03bf1fa57e313ce8d984c206a217f0f34d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNlMWI2Y2ViYTBhMzA1MzVjZDVkMmNiMjU0YjAzYzJkM2Q5OWM0OTA3ZWRjNjAzNzU0YzQ4ZTBlYzU1ODRkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDAyNDdlMmJmYzExYzQ0MDYwZTk0NDdlZTA3ODkzOTRjZThkNmM1M2I1MWUwMDFmZjc3Y2JiNmU2Y2UzYjZiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTQyYjkwMjdlZGJiYzAyODE0MDg5NzdjMTgwN2IyMTczNzg2NjgzODlmYTJkMjVkNDJiOWZjNzI5NGE2N2Q3NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU3NTczMTEzODI1ZjBiZjA4ZWI4NDI2ZWJjNzUwYmM3NzAzN2IwZWE2Mzc2MTYyZjI4ZGIxMWFiZjk4OWE4MSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-29T20:44:04.858Z"
+  }
+}
