@@ -474,6 +474,26 @@ fn stop_drops_the_link_and_keeps_the_remembered_trainer_without_reconnecting() {
             json!("fake-trainer-1"),
             "Stop forgot the remembered trainer"
         );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A)
+                .is_some_and(|row| row.is_sensitive())),
+            "Stop removed the trainer from the selectable rows"
+        );
+        backend.set_system_connected("fake-trainer-1", false);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A)
+                .is_some_and(|row| !row.is_sensitive()
+                    && row
+                        .subtitle()
+                        .is_some_and(|subtitle| subtitle.as_str() == "Disconnected"))),
+            "the trainer does not become a disabled row when its system link drops"
+        );
+        backend.set_system_connected("fake-trainer-1", true);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A)
+                .is_some_and(|row| row.is_sensitive())),
+            "the trainer does not become selectable again when its system link returns"
+        );
         ui.pump_for(Duration::from_millis(700));
         assert_eq!(
             backend.connect_attempts(),
