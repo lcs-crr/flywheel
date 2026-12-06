@@ -216,7 +216,7 @@ impl SimpleComponent for TrainerStatus {
         if let Some(remembered) = &init.remembered
             && !history.iter().any(|entry| entry.id == remembered.id)
         {
-            history.push(remembered.clone());
+            history.insert(0, remembered.clone());
         }
         let mut model = TrainerStatus {
             backend: init.backend,
@@ -505,11 +505,8 @@ impl TrainerStatus {
                     self.tried_remembered = true;
                     self.remembered = Some(entry.clone());
                 }
-                if let Some(existing) = self.history.iter_mut().find(|saved| saved.id == entry.id) {
-                    *existing = entry;
-                } else {
-                    self.history.push(entry);
-                }
+                self.history.retain(|saved| saved.id != entry.id);
+                self.history.insert(0, entry);
                 self.save_choices(sender);
                 let connected = ConnectedTrainer(link.trainer.clone());
                 self.status = Status::Connected(device);
