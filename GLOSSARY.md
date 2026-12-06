@@ -29,6 +29,14 @@ _Avoid_: Setpoint, intensity, watts target
 **Power range**:
 A lower and upper power target, expressed as percentages of FTP, for an effort. Its midpoint is the target power sent to the trainer in ERG mode.
 
+**Power zone**:
+A named power range that a step can target.
+_Avoid_: Zone, training zone
+
+**Standard zones**:
+Six, seven or eight power zones offered ready-made in Preferences. Applying them replaces the current power zones, and the applied zones become ordinary power zones that the rider can edit.
+_Avoid_: Preset, zone template, zone profile, zone set
+
 **Cadence target**:
 A desired pedalling cadence for an effort, shown alongside the rider's actual cadence.
 
