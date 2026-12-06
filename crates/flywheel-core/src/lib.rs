@@ -23,10 +23,8 @@ pub use block::{
     target_watts,
 };
 pub use builtin::{
-    BuiltIn, EIGHT_EFFORT_SECS, EIGHT_MINUTE_TEST_ID, EIGHT_RECOVERY, EIGHT_ROUTINE, EIGHT_WARM_UP,
-    RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS, RAMP_WARM_UP_PERCENT,
-    RAMP_WARM_UP_SECS, TWENTY_EFFORT_SECS, TWENTY_MINUTE_TEST_ID, TWENTY_WARM_UP,
-    built_in_workouts,
+    BuiltIn, RAMP_END_PERCENT, RAMP_START_PERCENT, RAMP_STEP_PERCENT, RAMP_STEP_SECS,
+    RAMP_WARM_UP_PERCENT, RAMP_WARM_UP_SECS, built_in_workouts,
 };
 pub use duration::{MmSsError, format_mm_ss, format_total, parse_mm_ss};
 pub use formats::{
@@ -35,8 +33,7 @@ pub use formats::{
 };
 pub use ftp::{Ftp, FtpError};
 pub use ftp_test::{
-    Effort, FtpTest, SHORTFALL_RATIO_PERCENT, SHORTFALL_SECONDS, STEP_GRACE_SECONDS, Score,
-    Shortfall, TestOutcome,
+    FtpTest, SHORTFALL_RATIO_PERCENT, SHORTFALL_SECONDS, STEP_GRACE_SECONDS, Score, Shortfall,
 };
 pub use limits::{
     BLOCK_SECS_MAX, BLOCK_SECS_MIN, CUSTOM_STEP_SECS_MIN, LimitError, NAME_CHARS_MAX,

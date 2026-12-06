@@ -56,8 +56,6 @@ pub enum LimitError {
     InvalidPowerRange,
     #[error("A configured power zone needs a name.")]
     InvalidZoneName,
-    #[error("The 8- and 20-minute FTP tests cannot be duplicated.")]
-    BuiltInTestCannotBeCopied,
     #[error("A stepped ramp's planned duration must divide evenly across its steps.")]
     UnequalSteppedRampDuration,
     #[error("Cadence must be a whole number of revolutions per minute above zero, or empty.")]
