@@ -553,6 +553,8 @@ fn a_lost_trainer_waits_for_a_manual_connection_in_bluetooth_settings() {
         backend.set_system_connected(TRAINER_A_ID, false);
         wait_for_label(ui, &window, TRAINER_LOST);
         advance(ui, &clock, secs(60));
+        // The reconnect retry uses real time, not the manual ride clock, so cover its interval here.
+        ui.pump_for(Duration::from_secs(3));
         assert_eq!(
             backend.connect_attempts(),
             before,

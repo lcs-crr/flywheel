@@ -442,15 +442,25 @@ fn log_answer(bytes: &[u8]) {
     }
 }
 
-/// Marks the link as dropped when BlueZ reports that the trainer went away without the rider asking. A disconnect the rider asked for has already been published, so it is left alone.
+/// Marks the link as dropped only when BlueZ reports that the trainer went away without the rider asking. Losing the event stream, or failing to open it, only means Flywheel stopped observing the link; the listing poll and a later observed disconnect decide whether control is lost.
 async fn watch_link(device: Device, connection: watch::Sender<ConnectionState>) {
-    if let Some(events) = reported("watching the trainer's link", device.events().await) {
-        futures::pin_mut!(events);
-        while let Some(event) = events.next().await {
-            if let DeviceEvent::PropertyChanged(DeviceProperty::Connected(false)) = event {
-                break;
+    let observed_disconnect =
+        if let Some(events) = reported("watching the trainer's link", device.events().await) {
+            futures::pin_mut!(events);
+            let mut observed = false;
+            while let Some(event) = events.next().await {
+                if let DeviceEvent::PropertyChanged(DeviceProperty::Connected(false)) = event {
+                    observed = true;
+                    break;
+                }
             }
-        }
+            observed
+        } else {
+            false
+        };
+    if !observed_disconnect {
+        // Losing sight of the link is not the same as seeing it go down. The listing poll and any later observed disconnect decide whether control is lost.
+        return;
     }
     connection.send_if_modified(|state| {
         if *state != ConnectionState::Connected {

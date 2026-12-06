@@ -190,6 +190,8 @@ pub struct TrainerStatus {
     generation: u64,
     /// When the current FTMS session attached, so a listing that started earlier cannot end it.
     attached_at: Option<Instant>,
+    /// When the last link loss happened, so a listing that started before it cannot revive the trainer.
+    link_lost_at: Option<Instant>,
     trainer: Option<Arc<dyn Trainer>>,
     dialog: Option<Controller<TrainerDialog>>,
     tasks: Tasks,
@@ -241,6 +243,7 @@ impl SimpleComponent for TrainerStatus {
             ride_reconnect: None,
             generation: 0,
             attached_at: None,
+            link_lost_at: None,
             trainer: None,
             dialog: None,
             tasks: Tasks::default(),
@@ -337,9 +340,9 @@ impl TrainerStatus {
         View {
             status: self.status.clone(),
             error: self
-                .availability_error
+                .error
                 .clone()
-                .or_else(|| self.error.clone()),
+                .or_else(|| self.availability_error.clone()),
             reading: self.reading,
             available: self.available.clone(),
             unavailable,
@@ -399,11 +402,13 @@ impl TrainerStatus {
         sender: &ComponentSender<Self>,
     ) {
         self.checking = false;
-        // A listing that started before the current session attached may omit the trainer that session is using.
-        if let Status::Connected(_) = &self.status
-            && self
-                .attached_at
-                .is_some_and(|attached_at| started_at < attached_at)
+        // A listing that started before the current session attached, or before the link was lost, describes stale state.
+        if self
+            .attached_at
+            .is_some_and(|attached_at| started_at < attached_at)
+            || self
+                .link_lost_at
+                .is_some_and(|lost_at| started_at < lost_at)
         {
             return;
         }
@@ -645,6 +650,7 @@ impl TrainerStatus {
         log::warn!("the trainer dropped the connection");
         self.available.retain(|device| device.id != id);
         self.tried_remembered = false;
+        self.link_lost_at = Some(Instant::now());
         // Record the loss even if the ride-active signal has not arrived yet: the ride may already be pausing, and it must recover when the same trainer returns.
         self.ride_reconnect = Some(RideReconnect {
             id,
