@@ -168,6 +168,25 @@ fn ramp_rows(window: &impl IsA<gtk::Widget>) -> Vec<adw::ActionRow> {
         .collect()
 }
 
+/// The titles of the rows in the FTP tests section, in tree order.
+fn ftp_test_titles(window: &impl IsA<gtk::Widget>) -> Vec<String> {
+    let Some(row) = ramp_rows(window).into_iter().next() else {
+        return Vec::new();
+    };
+    let Some(list) = row
+        .parent()
+        .and_then(|parent| parent.downcast::<gtk::ListBox>().ok())
+    else {
+        return Vec::new();
+    };
+    descendants(&list)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::ActionRow>().ok())
+        .filter(|row| row.is_mapped())
+        .map(|row| row.title().to_string())
+        .collect()
+}
+
 /// The Ride button of the built-in ramp test, which is the first row titled `RAMP`, in the FTP tests section above the workouts.
 fn ramp_ride_button(window: &impl IsA<gtk::Widget>) -> Option<gtk::Button> {
     let row = ramp_rows(window).into_iter().next()?;
@@ -359,6 +378,11 @@ fn the_ftp_tests_section_lists_the_ramp_test_as_a_read_only_row() {
         let window = controller.widget().clone();
 
         wait_for_label(ui, &window, "FTP tests");
+        assert_eq!(
+            ftp_test_titles(&window),
+            [RAMP],
+            "the FTP tests section lists more than the ramp test"
+        );
         let row = ramp_rows(&window)
             .into_iter()
             .next()
@@ -699,6 +723,70 @@ fn stopping_before_a_full_minute_above_the_warm_up_says_there_is_no_result() {
             "the no-result dialog stays open"
         );
         assert_eq!(saved_ftp(&folder), Some(200));
+    });
+}
+
+#[test]
+fn stopping_during_the_countdown_says_there_is_no_result_and_stops_once() {
+    run(|ui| {
+        let folder = folder_with_nothing();
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ramp_test(ui, &window);
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        wait_for_label(ui, &window, NO_RESULT);
+        wait_for_label(ui, &window, NO_RESULT_BODY);
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert_eq!(saved_ftp(&folder), Some(200));
+    });
+}
+
+#[test]
+fn stopping_in_the_warm_up_says_there_is_no_result_and_stops_once() {
+    run(|ui| {
+        let folder = folder_with_nothing();
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ramp_test(ui, &window);
+        advance(ui, &clock, secs(5));
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Block 1 of 31");
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        wait_for_label(ui, &window, NO_RESULT);
+        wait_for_label(ui, &window, NO_RESULT_BODY);
+        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
+        assert_eq!(saved_ftp(&folder), Some(200));
+    });
+}
+
+#[test]
+fn a_warm_up_without_power_does_not_end_the_test_as_a_shortfall() {
+    run(|ui| {
+        let folder = folder_with_nothing();
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ramp_test(ui, &window);
+        // The clock moves in steps shorter than a block, so the ride sees each second of the warm-up with no power in it.
+        advance(ui, &clock, secs(5));
+        for _ in 0..6 {
+            advance(ui, &clock, secs(10));
+        }
+        ui.pump_for(Duration::from_millis(250));
+        assert!(
+            !shows(&window, SHORTFALL_NOTE),
+            "a warm-up without power ended the test as a shortfall"
+        );
+        wait_for_label(ui, &window, "Block 1 of 31");
     });
 }
 

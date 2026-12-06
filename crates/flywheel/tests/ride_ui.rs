@@ -965,6 +965,44 @@ fn a_free_ride_sends_its_grade_between_the_targets_in_order() {
 }
 
 #[test]
+fn a_second_free_ride_starts_at_grade_zero() {
+    run(|ui| {
+        let mut saved = workout_with(
+            "Two free rides",
+            Block::free_ride(60).expect("a valid free ride"),
+        );
+        saved
+            .add_block(Block::free_ride(60).expect("a valid free ride"))
+            .expect("room for the second block");
+        let folder = folder_with_workout(&saved);
+        let backend = simulating_backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+
+        start_ride(ui, &window, &backend, "Two free rides");
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Grade 0%");
+        press_grade(ui, &window, "Grade +1%", 1);
+
+        advance(ui, &clock, secs(60));
+        wait_for_label(ui, &window, "Grade 0%");
+        press_grade(ui, &window, "Grade −1%", -1);
+        wait_for_sent(
+            ui,
+            &backend,
+            &[
+                Sent::Run(Command::Start),
+                Sent::Grade(0),
+                Sent::Grade(1),
+                Sent::Grade(0),
+                Sent::Grade(-1),
+            ],
+        );
+    });
+}
+
+#[test]
 fn the_grade_goes_down_to_minus_ten_and_its_button_is_insensitive_there() {
     run(|ui| {
         let coast = workout_with("Coast", Block::free_ride(600).expect("a valid free ride"));

@@ -148,11 +148,8 @@ The raw power samples taken during one FTP test, kept so the test can be scored.
 _Avoid_: Power trace (the drawn line), power history, samples
 
 **FTP test**:
-A ride whose purpose is to estimate the rider's FTP and propose a new value. It is one of three protocols: the ramp test, the 20-minute test or the 8-minute test.
+A ride whose purpose is to estimate the rider's FTP and propose a new value. It is the ramp test: a warm-up, then one-minute steps that rise until the rider cannot keep up, scored from the best minute.
 _Avoid_: Benchmark, assessment
-
-**Effort**:
-The stretch of an FTP test's ride that is scored: for the 20-minute test, its one free-ride block after the warm-up; for the 8-minute test, its two free-ride blocks, the first after its warm-up and routine and the second after its recovery, of which the better average sets the score.
 
 **Shortfall**:
 In an FTP test, the rider's power staying well below the target for long enough that the test ends early, because the result would no longer mean anything.

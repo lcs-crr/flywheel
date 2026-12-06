@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use flywheel_core::{Ftp, FtpTest, PowerLog, Shortfall};
+use flywheel_core::{FtpTest, PowerLog, Shortfall};
 
 fn s(secs: u64) -> Duration {
     Duration::from_secs(secs)
@@ -19,7 +19,7 @@ fn minute_at(watts: u32) -> PowerLog {
 
 /// The FTP that the ramp test scores from a log, in watts.
 fn scored(log: &PowerLog) -> Option<u32> {
-    FtpTest::Ramp.score(log).map(Ftp::watts)
+    FtpTest::Ramp.score(log).map(|score| score.ftp.watts())
 }
 
 #[test]
@@ -167,11 +167,4 @@ fn a_pause_resets_the_count() {
 fn the_warm_up_never_counts() {
     let mut tracker = Shortfall::new();
     assert_eq!(first_end(&mut tracker, 0, 600, None, 100, |_| 0), None);
-}
-
-#[test]
-fn an_effort_test_has_no_score_from_a_power_log_alone() {
-    let log = minute_at(200);
-    assert!(FtpTest::TwentyMinute.score(&log).is_none());
-    assert!(FtpTest::EightMinute.score(&log).is_none());
 }
