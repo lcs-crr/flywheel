@@ -320,6 +320,7 @@ impl SimpleComponent for Preferences {
                     add = &gtk::Button {
                         set_label: "Apply standard zones",
                         set_halign: gtk::Align::Start,
+                        set_margin_top: 12,
                         connect_clicked[sender] => move |_| {
                             sender.input(PreferencesInput::ApplyStandardZones);
                         },
@@ -333,6 +334,7 @@ impl SimpleComponent for Preferences {
                     add = &gtk::Button {
                         set_label: "Add power zone",
                         set_halign: gtk::Align::Start,
+                        set_margin_top: 12,
                         connect_clicked[sender] => move |_| {
                             sender.input(PreferencesInput::AddZone);
                         },
