@@ -17,6 +17,7 @@ mod store;
 mod viewport;
 mod workout;
 mod workout_store;
+mod zones;
 
 pub use block::{
     Block, PatternPart, PatternParts, PowerTarget, Purpose, StepTarget, WorkoutStep, stepped_level,
@@ -59,3 +60,4 @@ pub use store::{LoadOutcome, SettingsStore};
 pub use viewport::{RETURN_AFTER, ViewControl, Viewport};
 pub use workout::{Workout, WorkoutError, sort_workouts};
 pub use workout_store::{LoadedWorkouts, SaveError, SkippedWorkout, WorkoutStore};
+pub use zones::StandardZoneCount;

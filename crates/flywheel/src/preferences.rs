@@ -1,7 +1,7 @@
 //! The Preferences dialog, which edits the FTP and the rider's FTP-relative power zones.
 
 use adw::prelude::*;
-use flywheel_core::{Ftp, PowerZone, PowerZoneError};
+use flywheel_core::{Ftp, PowerZone, PowerZoneError, StandardZoneCount};
 use relm4::prelude::*;
 
 use crate::prompt::hint;
@@ -37,6 +37,16 @@ impl ZoneDraft {
             .map_err(|_| PowerZoneError::InvalidRange)?;
         PowerZone::new(&self.name, lower, upper)
     }
+
+    /// The title of this zone's card: its name, and a plain label while the name is empty.
+    fn card_title(&self) -> String {
+        let name = self.name.trim();
+        if name.is_empty() {
+            "Power zone".to_owned()
+        } else {
+            name.to_owned()
+        }
+    }
 }
 
 impl From<PowerZone> for ZoneDraft {
@@ -46,6 +56,21 @@ impl From<PowerZone> for ZoneDraft {
             lower_percent: zone.lower_percent().to_string(),
             upper_percent: zone.upper_percent().to_string(),
             saved: Some(zone),
+        }
+    }
+}
+
+/// One power-zone card: the draft the rider edits and the card that shows its title.
+struct ZoneCard {
+    draft: ZoneDraft,
+    group: Option<adw::PreferencesGroup>,
+}
+
+impl From<PowerZone> for ZoneCard {
+    fn from(zone: PowerZone) -> Self {
+        Self {
+            draft: ZoneDraft::from(zone),
+            group: None,
         }
     }
 }
@@ -62,9 +87,13 @@ pub enum ZoneField {
 pub struct Preferences {
     /// The FTP in the entry, or None while the entry holds something that is not a valid FTP.
     ftp: Option<Ftp>,
-    zones: Vec<ZoneDraft>,
+    zones: Vec<ZoneCard>,
     zones_box: gtk::Box,
     zone_message: gtk::Label,
+    /// The standard choice that the rider chose, which Apply replaces the zones with.
+    standard_count: StandardZoneCount,
+    /// The dialog itself, which the replacement confirmation is presented over.
+    dialog: adw::PreferencesDialog,
 }
 
 /// What the dialog's controls send it.
@@ -82,6 +111,12 @@ pub enum PreferencesInput {
     AddZone,
     /// The rider removed this power zone.
     RemoveZone(usize),
+    /// The rider chose one of the standard zones.
+    StandardZonesChosen(StandardZoneCount),
+    /// The rider pressed the button that applies the chosen standard zones.
+    ApplyStandardZones,
+    /// The rider confirmed replacing the current zones with the chosen standard zones.
+    StandardZonesConfirmed,
 }
 
 /// What the dialog reports to the window.
@@ -106,9 +141,9 @@ impl Preferences {
         while let Some(child) = self.zones_box.first_child() {
             self.zones_box.remove(&child);
         }
-        for (index, draft) in self.zones.iter().enumerate() {
+        for (index, card) in self.zones.iter_mut().enumerate() {
             let group = adw::PreferencesGroup::builder()
-                .title(format!("Zone {}", index + 1))
+                .title(card.draft.card_title())
                 .build();
             let remove = gtk::Button::from_icon_name("user-trash-symbolic");
             remove.set_tooltip_text(Some("Remove power zone"));
@@ -119,60 +154,73 @@ impl Preferences {
             });
             group.set_header_suffix(Some(&remove));
 
-            self.add_zone_entry(&group, index, "Name", &draft.name, ZoneField::Name, sender);
-            self.add_zone_entry(
+            add_zone_entry(
+                &group,
+                index,
+                "Name",
+                &card.draft.name,
+                ZoneField::Name,
+                sender,
+            );
+            add_zone_entry(
                 &group,
                 index,
                 "Lower FTP target",
-                &draft.lower_percent,
+                &card.draft.lower_percent,
                 ZoneField::Lower,
                 sender,
             );
-            self.add_zone_entry(
+            add_zone_entry(
                 &group,
                 index,
                 "Upper FTP target",
-                &draft.upper_percent,
+                &card.draft.upper_percent,
                 ZoneField::Upper,
                 sender,
             );
+            card.group = Some(group.clone());
             self.zones_box.append(&group);
         }
     }
 
-    /// Adds an editable field for one power zone.
-    fn add_zone_entry(
-        &self,
-        group: &adw::PreferencesGroup,
-        index: usize,
-        title: &str,
-        text: &str,
-        field: ZoneField,
-        sender: &ComponentSender<Self>,
-    ) {
-        let row = adw::EntryRow::builder().title(title).build();
-        row.set_text(text);
-        if matches!(field, ZoneField::Lower | ZoneField::Upper) {
-            row.set_input_purpose(gtk::InputPurpose::Digits);
-            row.add_suffix(&gtk::Label::new(Some("%")));
-        }
-        let edits = sender.clone();
-        row.connect_changed(move |row| {
-            edits.input(PreferencesInput::ZoneEdited {
-                index,
-                field,
-                text: row.text().to_string(),
-            });
+    /// Replaces the zones with the chosen standard zones, as ordinary zones that the rider can edit and save.
+    fn apply_standard_zones(&mut self, sender: &ComponentSender<Self>) {
+        self.zones = self
+            .standard_count
+            .zones()
+            .into_iter()
+            .map(ZoneCard::from)
+            .collect();
+        self.rebuild_zones(sender);
+        self.save_valid_zones(sender);
+    }
+
+    /// Asks the rider before replacing a non-empty zone list with the chosen standard zones.
+    fn confirm_standard_zones(&self, sender: &ComponentSender<Self>) {
+        let dialog = adw::AlertDialog::new(
+            Some("Replace power zones?"),
+            Some("Applying the selected standard zones replaces your current power zones."),
+        );
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("replace", "Replace");
+        dialog.set_response_appearance("replace", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let answers = sender.clone();
+        dialog.connect_response(None, move |_, response| {
+            if response == "replace" {
+                answers.input(PreferencesInput::StandardZonesConfirmed);
+            }
         });
-        group.add(&row);
+        dialog.present(Some(&self.dialog));
     }
 
     /// Sends the zones to the main window, and shows why an edit cannot be saved yet. Each zone whose fields are valid is saved as typed. A zone being corrected stays as it was last valid, and a zone added and not yet valid is left out, so the saved zones always match the zones that were added and removed.
     fn save_valid_zones(&mut self, sender: &ComponentSender<Self>) {
         let mut first_error = None;
-        for draft in &mut self.zones {
-            match draft.parse() {
-                Ok(zone) => draft.saved = Some(zone),
+        for card in &mut self.zones {
+            match card.draft.parse() {
+                Ok(zone) => card.draft.saved = Some(zone),
                 Err(error) => {
                     first_error.get_or_insert(error);
                 }
@@ -188,10 +236,36 @@ impl Preferences {
         let zones = self
             .zones
             .iter()
-            .filter_map(|draft| draft.saved.clone())
+            .filter_map(|card| card.draft.saved.clone())
             .collect();
         let _ = sender.output(PreferencesOutput::PowerZonesChanged(zones));
     }
+}
+
+/// Adds an editable field for one power zone.
+fn add_zone_entry(
+    group: &adw::PreferencesGroup,
+    index: usize,
+    title: &str,
+    text: &str,
+    field: ZoneField,
+    sender: &ComponentSender<Preferences>,
+) {
+    let row = adw::EntryRow::builder().title(title).build();
+    row.set_text(text);
+    if matches!(field, ZoneField::Lower | ZoneField::Upper) {
+        row.set_input_purpose(gtk::InputPurpose::Digits);
+        row.add_suffix(&gtk::Label::new(Some("%")));
+    }
+    let edits = sender.clone();
+    row.connect_changed(move |row| {
+        edits.input(PreferencesInput::ZoneEdited {
+            index,
+            field,
+            text: row.text().to_string(),
+        });
+    });
+    group.add(&row);
 }
 
 /// The message below the zone fields for an invalid power-zone edit.
@@ -231,6 +305,27 @@ impl SimpleComponent for Preferences {
                     },
                 },
                 add = &adw::PreferencesGroup {
+                    set_title: "Standard zones",
+                    set_description: Some("Apply a standard set of FTP-relative zones. It replaces the power zones below."),
+                    add = &adw::ComboRow {
+                        set_title: "Standard zones",
+                        set_model: Some(&gtk::StringList::new(&standard_labels)),
+                        set_selected: model.standard_count.index(),
+                        connect_selected_notify[sender] => move |row| {
+                            if let Some(count) = StandardZoneCount::from_index(row.selected()) {
+                                sender.input(PreferencesInput::StandardZonesChosen(count));
+                            }
+                        },
+                    },
+                    add = &gtk::Button {
+                        set_label: "Apply standard zones",
+                        set_halign: gtk::Align::Start,
+                        connect_clicked[sender] => move |_| {
+                            sender.input(PreferencesInput::ApplyStandardZones);
+                        },
+                    },
+                },
+                add = &adw::PreferencesGroup {
                     set_title: "Power zones",
                     set_description: Some("Configure named ranges as whole percentages of FTP."),
                     add = &model.zones_box.clone(),
@@ -256,11 +351,15 @@ impl SimpleComponent for Preferences {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let ftp_text = init.ftp.watts().to_string();
+        let standard_labels = StandardZoneCount::ALL.map(|count| count.label());
+        let dialog = root.clone();
         let mut model = Preferences {
             ftp: Some(init.ftp),
-            zones: init.power_zones.into_iter().map(ZoneDraft::from).collect(),
+            zones: init.power_zones.into_iter().map(ZoneCard::from).collect(),
             zones_box: gtk::Box::new(gtk::Orientation::Vertical, 12),
             zone_message: gtk::Label::new(None),
+            standard_count: StandardZoneCount::Six,
+            dialog,
         };
         model.zone_message.add_css_class("error");
         model.zone_message.set_wrap(true);
@@ -281,22 +380,30 @@ impl SimpleComponent for Preferences {
                 Err(_) => self.ftp = None,
             },
             PreferencesInput::ZoneEdited { index, field, text } => {
-                let Some(zone) = self.zones.get_mut(index) else {
+                let Some(card) = self.zones.get_mut(index) else {
                     return;
                 };
                 match field {
-                    ZoneField::Name => zone.name = text,
-                    ZoneField::Lower => zone.lower_percent = text,
-                    ZoneField::Upper => zone.upper_percent = text,
+                    ZoneField::Name => card.draft.name = text,
+                    ZoneField::Lower => card.draft.lower_percent = text,
+                    ZoneField::Upper => card.draft.upper_percent = text,
+                }
+                if matches!(field, ZoneField::Name)
+                    && let Some(group) = &card.group
+                {
+                    group.set_title(&card.draft.card_title());
                 }
                 self.save_valid_zones(&sender);
             }
             PreferencesInput::AddZone => {
-                self.zones.push(ZoneDraft {
-                    name: String::new(),
-                    lower_percent: String::new(),
-                    upper_percent: String::new(),
-                    saved: None,
+                self.zones.push(ZoneCard {
+                    draft: ZoneDraft {
+                        name: String::new(),
+                        lower_percent: String::new(),
+                        upper_percent: String::new(),
+                        saved: None,
+                    },
+                    group: None,
                 });
                 self.rebuild_zones(&sender);
                 self.save_valid_zones(&sender);
@@ -308,6 +415,15 @@ impl SimpleComponent for Preferences {
                     self.save_valid_zones(&sender);
                 }
             }
+            PreferencesInput::StandardZonesChosen(count) => self.standard_count = count,
+            PreferencesInput::ApplyStandardZones => {
+                if self.zones.is_empty() {
+                    self.apply_standard_zones(&sender);
+                } else {
+                    self.confirm_standard_zones(&sender);
+                }
+            }
+            PreferencesInput::StandardZonesConfirmed => self.apply_standard_zones(&sender),
         }
     }
 }

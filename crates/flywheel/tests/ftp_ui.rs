@@ -9,7 +9,10 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use common::ui::{Ui, run};
-use common::widgets::{click, descendants, find_button, find_label};
+use common::widgets::{
+    click, descendants, find_button, find_buttons_by_tooltip, find_combo_rows, find_entry_rows,
+    find_label,
+};
 use flywheel::{MainWindow, MainWindowInit, application};
 use flywheel_core::Ftp;
 use flywheel_trainer::fake::FakeBackend;
@@ -410,5 +413,181 @@ fn the_application_binds_ctrl_comma_to_preferences() {
             .collect();
         // GTK stores `<Ctrl>comma` under its canonical name, `<Control>comma`, which is the same key.
         assert_eq!(accels, ["<Control>comma"]);
+    });
+}
+
+/// Launches the window on `path`, opens Preferences and returns the standard-zone choice.
+fn open_standard_zones(ui: &Ui, path: &Path) -> (Controller<MainWindow>, adw::ComboRow) {
+    let controller = launch(ui, path);
+    let window = controller.widget();
+    window.present();
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || find_label(window, "Flywheel").is_some()),
+        "the main window is not shown"
+    );
+    choose_preferences(window);
+    assert!(
+        ui.wait_until(SHOWN_DEADLINE, || !find_combo_rows(
+            window,
+            "Standard zones"
+        )
+        .is_empty()),
+        "Preferences does not offer the standard-zone choice"
+    );
+    let choice = find_combo_rows(window, "Standard zones")
+        .into_iter()
+        .next()
+        .expect("Preferences has a standard-zone choice");
+    (controller, choice)
+}
+
+/// The power-zone card with the title `title`, which is the zone's name.
+fn zone_card(root: &impl IsA<gtk::Widget>, title: &str) -> Option<adw::PreferencesGroup> {
+    descendants(root)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::PreferencesGroup>().ok())
+        .find(|group| group.is_mapped() && group.title().as_str() == title)
+}
+
+/// The power zones in the settings file, or none when the file is missing or holds none.
+fn saved_power_zones(path: &Path) -> Vec<flywheel_core::PowerZone> {
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    flywheel_core::Settings::from_json(&text)
+        .map_or_else(|_| Vec::new(), |settings| settings.power_zones)
+}
+
+#[test]
+fn preferences_applies_each_standard_zone_set_and_confirms_a_replacement() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let path = settings_path(&folder);
+    write_settings(&path, r#"{"version": 1, "ftp": 200}"#);
+    run(move |ui| {
+        let (controller, choice) = open_standard_zones(ui, &path);
+        let window = controller.widget();
+        let apply = || {
+            find_button(window, "Apply standard zones").expect("Preferences has an Apply button")
+        };
+
+        let apply_and_confirm = |index: u32, expected: Vec<flywheel_core::PowerZone>| {
+            choice.set_selected(index);
+            click(&apply());
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Replace").is_some()),
+                "a non-empty list does not ask for confirmation"
+            );
+            click(&find_button(window, "Replace").expect("the confirmation has a Replace button"));
+            assert!(
+                ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path) == expected),
+                "confirming does not save the chosen standard zones"
+            );
+        };
+
+        assert_eq!(
+            choice.selected(),
+            0,
+            "Preferences does not start at six zones"
+        );
+        click(&apply());
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path)
+                == flywheel_core::StandardZoneCount::Six.zones()),
+            "applying six zones to an empty list does not save them"
+        );
+        assert!(
+            find_button(window, "Replace").is_none(),
+            "an empty list asked for confirmation"
+        );
+        assert!(
+            zone_card(window, "Active recovery").is_some(),
+            "the first card is not titled by its zone's name"
+        );
+        assert!(
+            zone_card(window, "Zone 1").is_none(),
+            "the first card is still titled by its position"
+        );
+
+        let name = find_entry_rows(window, "Name")
+            .into_iter()
+            .next()
+            .expect("the first zone has a name field");
+        name.set_text("Easy spinning");
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path)
+                .first()
+                .is_some_and(|zone| zone.name() == "Easy spinning")),
+            "editing an applied zone is not saved"
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || zone_card(window, "Easy spinning")
+                .is_some()),
+            "the card title does not follow a rename"
+        );
+        assert!(
+            zone_card(window, "Active recovery").is_none(),
+            "the card keeps its old title after a rename"
+        );
+
+        let remove = find_buttons_by_tooltip(window, "Remove power zone")
+            .into_iter()
+            .next()
+            .expect("the first zone has a remove button");
+        click(&remove);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || saved_power_zones(&path).len() == 5),
+            "removing an applied zone is not saved"
+        );
+
+        apply_and_confirm(0, flywheel_core::StandardZoneCount::Six.zones());
+        apply_and_confirm(1, flywheel_core::StandardZoneCount::Seven.zones());
+        apply_and_confirm(2, flywheel_core::StandardZoneCount::Eight.zones());
+        assert!(
+            zone_card(window, "Sweet spot").is_some(),
+            "the eight-zone set does not show Sweet spot"
+        );
+    });
+}
+
+#[test]
+fn cancelling_a_standard_zone_replacement_keeps_the_current_zones() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let path = settings_path(&folder);
+    write_settings(
+        &path,
+        r#"{"version": 1, "ftp": 200, "power_zones": [{"name": "My zone", "lower_percent": 80, "upper_percent": 90}]}"#,
+    );
+    run(move |ui| {
+        let (controller, choice) = open_standard_zones(ui, &path);
+        let window = controller.widget();
+        assert!(
+            zone_card(window, "My zone").is_some(),
+            "Preferences does not show the saved zone"
+        );
+
+        choice.set_selected(2);
+        click(
+            &find_button(window, "Apply standard zones").expect("Preferences has an Apply button"),
+        );
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Cancel").is_some()),
+            "a non-empty list does not ask for confirmation"
+        );
+        click(&find_button(window, "Cancel").expect("the confirmation has a Cancel button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Cancel").is_none()),
+            "the confirmation stays open after Cancel"
+        );
+
+        assert_eq!(
+            saved_power_zones(&path).len(),
+            1,
+            "Cancel replaced the saved zones"
+        );
+        assert_eq!(saved_power_zones(&path)[0].name(), "My zone");
+        assert!(
+            zone_card(window, "Sweet spot").is_none(),
+            "Cancel applied the eight-zone set"
+        );
     });
 }
