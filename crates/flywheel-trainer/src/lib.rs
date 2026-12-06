@@ -11,7 +11,7 @@ use std::fmt;
 use async_trait::async_trait;
 use tokio::sync::{broadcast, watch};
 
-pub use backend::{DiscoveredTrainer, Scan, TrainerBackend, TrainerId};
+pub use backend::{DiscoveredTrainer, TrainerBackend, TrainerId};
 
 /// What a trainer advertises in its Fitness Machine Feature characteristic (0x2ACC).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -122,7 +122,7 @@ pub trait Trainer: Send + Sync {
     async fn start(&self) -> Result<(), TrainerError>;
     async fn pause(&self) -> Result<(), TrainerError>;
     async fn stop(&self) -> Result<(), TrainerError>;
-    /// Drops the link. Control goes with it, so a later connection must ask for control again.
+    /// Ends Flywheel's logical trainer session, stops its subscriptions and leaves the system Bluetooth link alone.
     async fn disconnect(&self) -> Result<(), TrainerError>;
 }
 

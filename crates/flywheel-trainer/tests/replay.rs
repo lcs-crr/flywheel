@@ -270,8 +270,11 @@ async fn the_backend_offers_one_trainer_and_replays_the_recording_while_it_runs(
         500.0,
     );
 
-    let mut scan = backend.scan().await.expect("the scan starts");
-    let found = scan.next().await.expect("the trainer is shown");
+    let found = backend
+        .connected_trainers()
+        .await
+        .expect("the snapshot is available");
+    let found = &found[0];
     assert_eq!(found.id.as_str(), TRAINER_ID);
     assert_eq!(found.name, "Replay trainer");
 
@@ -303,7 +306,7 @@ async fn the_backend_replays_to_a_trainer_that_connects_again() {
     );
     let id = TrainerId::new(TRAINER_ID);
     let first = backend.connect(&id).await.expect("the first connection");
-    first.disconnect().await.expect("the link is dropped");
+    first.disconnect().await.expect("the logical session ends");
 
     let second = backend.connect(&id).await.expect("the second connection");
     let mut readings = second.readings();

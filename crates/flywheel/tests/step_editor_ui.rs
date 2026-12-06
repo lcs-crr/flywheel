@@ -324,14 +324,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list trainer A"
@@ -370,8 +365,8 @@ fn library_ride_button(window: &impl IsA<gtk::Widget>, title: &str) -> Option<gt
 }
 
 /// Starts the ride of the library workout called `name`, with the trainer connected, and waits for the countdown.
-fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend, name: &str) {
-    connect_trainer(ui, window, backend);
+fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, name: &str) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting, so it is closed here. Otherwise a label that the test waits for could come from the dialog instead of the ride page.
     close_open_dialogs(ui, window);
     assert!(
@@ -715,7 +710,7 @@ fn a_power_range_step_rides_at_the_midpoint_of_its_bounds() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, "Range ride");
+        start_ride(ui, &window, "Range ride");
         clock.advance(secs(5));
         // At FTP 200 the range 90 to 105 has its midpoint at 97.5% of FTP, which is 195 W.
         wait_for_targets(ui, &backend, &[195]);
@@ -788,7 +783,7 @@ fn a_zone_step_rides_at_the_midpoint_of_its_bounds_at_the_ftp() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, "Zone ride");
+        start_ride(ui, &window, "Zone ride");
         clock.advance(secs(5));
         // At FTP 250 the zone 56 to 75 has its midpoint at 65.5% of FTP, which is 164 W.
         wait_for_targets(ui, &backend, &[164]);
@@ -911,7 +906,7 @@ fn the_ride_shows_the_step_name_notes_and_cadence_target_and_keeps_its_watts() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, "Climb ride");
+        start_ride(ui, &window, "Climb ride");
         clock.advance(secs(5));
         wait_for_targets(ui, &backend, &[200]);
         wait_for_label(ui, &window, "Block 1 of 1 · Climb");
@@ -1015,7 +1010,7 @@ fn an_open_ended_step_from_the_composer_waits_for_the_rider_to_advance_it() {
 
         let controller = restart(ui, &folder, &backend, &clock, controller);
         let window = controller.widget().clone();
-        start_ride(ui, &window, &backend, UNTITLED);
+        start_ride(ui, &window, UNTITLED);
         clock.advance(secs(5));
         wait_for_targets(ui, &backend, &[180]);
         wait_for_label(ui, &window, "Block 1 of 1 · Step 1");

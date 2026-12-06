@@ -35,7 +35,7 @@ const RAMP: &str = "Ramp test";
 const GRAPH: &str = "ride-profile";
 const STOP_QUESTION: &str = "Stop the ride?";
 const STOP_RIDE: &str = "Stop ride";
-const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
+const RECONNECTING: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 
 /// A clock that moves only when the test moves it, so a ride takes no real time.
@@ -138,14 +138,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_A_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list trainer A"
@@ -215,8 +210,8 @@ fn close_open_dialogs(ui: &Ui, window: &impl IsA<gtk::Widget>) {
 }
 
 /// Starts the ride of the workout called `name` from the library, with the trainer connected.
-fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend, name: &str) {
-    connect_trainer(ui, window, backend);
+fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, name: &str) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting and shows the same readings, so it is closed here. Otherwise a label that the test waits for could come from the dialog instead of the ride page.
     close_open_dialogs(ui, window);
     assert!(
@@ -229,8 +224,8 @@ fn start_ride(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend, n
 }
 
 /// Starts the built-in ramp test from the library, with the trainer connected.
-fn start_ramp_test(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
-    connect_trainer(ui, window, backend);
+fn start_ramp_test(ui: &Ui, window: &adw::ApplicationWindow) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting, so it is closed here. Otherwise a label that the test waits for could come from the dialog instead of the ride page.
     close_open_dialogs(ui, window);
     assert!(
@@ -607,7 +602,7 @@ fn the_ride_graph_is_shown_from_the_countdown_of_an_ordinary_ride() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         wait_for_now(ui, &window, 0.0);
     });
 }
@@ -621,7 +616,7 @@ fn the_ride_graph_sits_below_the_readings_and_above_the_pause_button() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(15));
         wait_for_label(ui, &window, "Target 50% (100 W)");
         let graph = shown_graph(&window).expect("the ride graph is shown");
@@ -656,7 +651,7 @@ fn the_ride_page_keeps_its_readings_and_buttons_beside_the_graph() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(15));
         wait_for_label(ui, &window, "Elapsed 0:10");
         wait_for_label(ui, &window, "Target 50% (100 W)");
@@ -684,7 +679,7 @@ fn the_now_marker_is_zero_during_the_countdown_and_then_follows_the_riding_time(
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         wait_for_now(ui, &window, 0.0);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Target 50% (100 W)");
@@ -706,7 +701,7 @@ fn the_now_marker_holds_through_a_pause_and_resumes_from_the_same_place() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(15));
         wait_for_now(ui, &window, 10.0);
 
@@ -736,7 +731,7 @@ fn a_thirty_minute_workout_shows_its_start_then_follows_now_then_its_end() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         assert_eq!(
@@ -786,7 +781,7 @@ fn the_vertical_axis_is_the_whole_workouts_peak_and_does_not_change_as_the_ride_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         assert_eq!(
@@ -823,7 +818,7 @@ fn a_workout_of_ten_minutes_is_shown_whole_from_start_to_finish() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         assert_eq!(
@@ -853,7 +848,7 @@ fn a_workout_shorter_than_ten_minutes_is_shown_whole_from_start_to_finish() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         assert_eq!(
@@ -884,7 +879,7 @@ fn the_graph_reads_out_the_workout_as_the_summary_for_the_ftp_in_settings() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         wait_for_now(ui, &window, 0.0);
         let read_out = shown_graph(&window)
             .expect("the ride graph is shown")
@@ -933,7 +928,7 @@ fn the_graph_uses_an_open_ended_steps_planned_duration_for_the_workout_estimate(
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, "Open ride");
+        start_ride(ui, &window, "Open ride");
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         wait_for_segments(ui, &window, "0-10 100%;10-30 75%");
@@ -964,7 +959,7 @@ fn the_graph_is_hidden_on_the_complete_page() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Target 50% (100 W)");
         advance(ui, &clock, secs(60));
@@ -987,7 +982,7 @@ fn the_ride_graph_is_shown_during_an_ftp_test() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
         wait_for_now(ui, &window, 0.0);
@@ -1010,7 +1005,7 @@ fn the_ride_graph_is_hidden_once_an_ftp_test_is_stopped_from_the_back_button() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
         wait_for_now(ui, &window, 0.0);
@@ -1038,7 +1033,7 @@ fn an_intensity_change_splits_the_profile_at_the_ride_place_and_keeps_the_parts_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         wait_for_segments(ui, &window, "0-1200 100%;1200-2400 100%");
@@ -1098,7 +1093,7 @@ fn an_ftp_test_draws_its_plan_as_written_and_its_intensity_buttons_are_disabled(
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
         wait_for_now(ui, &window, 0.0);
@@ -1207,7 +1202,7 @@ fn the_power_trace_ends_at_the_now_marker_and_its_watts_are_the_power_the_readou
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         // The power is steady, so the readout's average and the trace's are both 180 W wherever the trace is sampled.
@@ -1238,7 +1233,7 @@ fn a_pause_and_resume_leave_two_runs_and_the_second_starts_where_the_ride_resume
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         ride_with_power(ui, &window, &clock, &backend, 5, 200);
@@ -1290,17 +1285,14 @@ fn a_trainer_lost_and_found_again_leaves_a_break_in_the_power_trace() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         ride_with_power(ui, &window, &clock, &backend, 5, 200);
 
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
+        backend.set_system_connected(TRAINER_A_ID, false);
         wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
+        backend.set_system_connected(TRAINER_A_ID, true);
         wait_for_label(ui, &window, RECONNECTED);
         click(&find_button(&window, "Resume").expect("the Resume button"));
         wait_for_label(ui, &window, "Pause");
@@ -1341,7 +1333,7 @@ fn a_free_ride_block_and_a_ramp_are_one_power_trace_across_the_block_boundary() 
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, "Free ride and ramp");
+        start_ride(ui, &window, "Free ride and ramp");
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         ride_with_power(ui, &window, &clock, &backend, 14, 200);
@@ -1369,7 +1361,7 @@ fn power_far_above_the_top_of_the_scale_does_not_change_the_axis_of_the_graph() 
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
         ride_with_power(ui, &window, &clock, &backend, 2, 200);
@@ -1401,7 +1393,7 @@ fn an_ftp_test_ride_records_a_power_trace_too() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
         wait_for_now(ui, &window, 0.0);
@@ -1422,7 +1414,7 @@ fn no_power_trace_is_recorded_during_the_countdown() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         let fake = backend.last_connected().expect("the trainer");
         for _ in 0..4 {
             advance(ui, &clock, secs(1));
@@ -1458,7 +1450,7 @@ fn a_wheel_notch_back_moves_the_profile_thirty_seconds_earlier_and_shows_back_to
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert_eq!(
             view(&window),
@@ -1488,7 +1480,7 @@ fn a_wheel_notch_back_at_the_start_of_the_ride_leaves_the_profile_and_hides_back
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         advance(ui, &clock, secs(5));
         wait_for_now(ui, &window, 0.0);
 
@@ -1516,7 +1508,7 @@ fn a_wheel_notch_forward_moves_the_profile_later_and_scrolling_on_reaches_the_en
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
 
         // From the following view at 750 s, each notch moves the start 30 s later, and the view stops at the end of the workout.
@@ -1547,7 +1539,7 @@ fn a_vertical_wheel_and_a_horizontal_wheel_both_scroll_the_profile() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
 
         send_scroll(&window, 0.0, -1.0);
@@ -1576,7 +1568,7 @@ fn a_drag_to_the_right_shows_earlier_time_and_a_drag_to_the_left_shows_later_tim
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
         let offset = quarter_plot_drag(ui, &window);
@@ -1618,7 +1610,7 @@ fn while_the_profile_is_scrolled_away_the_clock_moves_on_but_the_profile_stays_w
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         send_scroll(&window, 0.0, -1.0);
         assert!(
@@ -1650,7 +1642,7 @@ fn back_to_now_returns_the_profile_to_following_the_ride_and_hides_the_button() 
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         send_scroll(&window, 0.0, -1.0);
         assert!(
@@ -1685,7 +1677,7 @@ fn the_profile_returns_to_following_the_ride_ten_seconds_after_the_last_scroll()
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         send_scroll(&window, 0.0, -1.0);
         assert!(
@@ -1743,7 +1735,7 @@ fn the_profile_returns_to_following_during_a_pause_once_ten_seconds_pass_without
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         click(&find_button(&window, "Pause").expect("the Pause button"));
         wait_for_label(ui, &window, "Resume");
@@ -1789,7 +1781,7 @@ fn scrolling_during_the_countdown_riding_and_a_pause_never_changes_the_ride_its_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         let trainer = backend.last_connected().expect("the trainer is connected");
 
         // During the countdown, a notch forward moves the profile and nothing else.
@@ -1891,7 +1883,7 @@ fn a_workout_of_ten_minutes_or_less_cannot_be_scrolled_and_shows_no_back_to_now_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 300);
         assert_eq!(
             view(&window),
@@ -1934,7 +1926,7 @@ fn a_drag_held_still_for_more_than_ten_seconds_keeps_the_profile_away_until_it_i
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
         let offset = quarter_plot_drag(ui, &window);
@@ -1972,7 +1964,7 @@ fn a_drag_held_still_for_more_than_ten_seconds_returns_the_profile_ten_seconds_a
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
         let offset = quarter_plot_drag(ui, &window);
@@ -2019,7 +2011,7 @@ fn a_drag_cancelled_while_held_still_returns_the_profile_ten_seconds_after_the_c
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         // A quarter of the plot is 150 seconds, so the view moves from 750 s to 600 s.
         let offset = quarter_plot_drag(ui, &window);
@@ -2065,7 +2057,7 @@ fn tab_moves_the_keyboard_focus_to_the_ride_graph_and_the_graph_shows_it_has_foc
         let clock = Arc::new(ManualClock::default());
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
 
         assert!(
             tab_to_graph(&window),
@@ -2093,7 +2085,7 @@ fn the_focused_profile_draws_a_focus_ring_only_while_the_focus_is_visible() {
         let clock = Arc::new(ManualClock::default());
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 
@@ -2183,7 +2175,7 @@ fn left_and_right_move_the_profile_thirty_seconds_and_show_back_to_now() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert_eq!(view(&window), Some((750, 1350)));
         assert!(
@@ -2246,7 +2238,7 @@ fn many_right_presses_stop_the_profile_at_the_end_of_the_workout() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 
@@ -2299,7 +2291,7 @@ fn a_left_press_at_the_start_of_the_workout_does_nothing_and_shows_no_back_to_no
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         assert_eq!(
             view(&window),
             Some((0, 600)),
@@ -2337,7 +2329,7 @@ fn home_returns_the_profile_to_following_the_ride_and_hides_back_to_now() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
         assert!(
@@ -2388,7 +2380,7 @@ fn home_while_the_profile_already_follows_the_ride_does_nothing() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 
@@ -2422,7 +2414,7 @@ fn the_keys_return_the_profile_to_following_ten_seconds_after_the_last_key_press
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
         let none = gtk::gdk::ModifierType::empty();
@@ -2494,7 +2486,7 @@ fn escape_on_the_focused_graph_still_asks_before_leaving_and_does_not_stop_the_r
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 300);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 
@@ -2528,7 +2520,7 @@ fn keys_during_the_countdown_riding_and_a_pause_never_change_the_ride_its_target
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         let trainer = backend.last_connected().expect("the trainer is connected");
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
         let none = gtk::gdk::ModifierType::empty();
@@ -2641,7 +2633,7 @@ fn other_keys_and_control_alt_or_shift_with_left_right_or_home_do_not_move_the_p
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ride(ui, &window, &backend, WORKOUT);
+        start_ride(ui, &window, WORKOUT);
         ride_to(ui, &window, &clock, 900);
         assert!(tab_to_graph(&window), "Tab does not reach the ride graph");
 

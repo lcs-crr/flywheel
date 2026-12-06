@@ -154,14 +154,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_A_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list trainer A"
@@ -314,8 +309,8 @@ fn saved_names(folder: &TempDir) -> Vec<String> {
 }
 
 /// Starts the 8-minute test from the library with the trainer connected, and waits for its countdown.
-fn start_eight_test(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
-    connect_trainer(ui, window, backend);
+fn start_eight_test(ui: &Ui, window: &adw::ApplicationWindow) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting, so it is closed here, as the other FTP test tests do.
     close_open_dialogs(ui, window);
     assert!(
@@ -467,7 +462,7 @@ fn the_8_minute_test_says_why_its_ride_is_off_on_a_trainer_that_cannot_simulate(
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        connect_trainer(ui, &window, &backend);
+        connect_trainer(ui, &window);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || eight_ride_button(&window).is_some()),
             "the 8-minute test has no Ride button"
@@ -490,7 +485,7 @@ fn the_8_minute_test_counts_down_then_rides_its_warm_up_at_the_ftp() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_into_warm_up(ui, &clock, &window);
         wait_for_targets(ui, &backend, &[110]);
     });
@@ -505,7 +500,7 @@ fn skip_and_the_intensity_buttons_are_insensitive_with_the_reason_during_the_8_m
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_into_warm_up(ui, &clock, &window);
 
         for label in ["Skip block", "Intensity −5%", "Intensity +5%"] {
@@ -525,7 +520,7 @@ fn the_grade_buttons_work_in_both_efforts_and_start_at_zero_in_each() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         wait_for_label(ui, &window, "Grade 0%");
         click(&find_button(&window, "Grade +1%").expect("the Grade +1% button"));
@@ -547,7 +542,7 @@ fn stopping_in_the_warm_up_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_into_warm_up(ui, &clock, &window);
         click(&find_button(&window, "Stop").expect("the Stop button"));
         wait_for_label(ui, &window, NO_RESULT);
@@ -566,7 +561,7 @@ fn stopping_in_the_first_effort_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Stop").expect("the Stop button"));
@@ -586,7 +581,7 @@ fn stopping_in_the_recovery_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         // The first effort is ridden in full, so a stop in the recovery has a usable average to score if it were scored.
         ride_to_first_effort(ui, &clock, &window);
         ride_full_effort(ui, &clock, &backend, 200);
@@ -609,7 +604,7 @@ fn stopping_in_the_second_effort_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Stop").expect("the Stop button"));
@@ -629,7 +624,7 @@ fn pausing_in_the_warm_up_or_the_recovery_is_allowed_and_shows_no_void_dialog() 
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_into_warm_up(ui, &clock, &window);
         click(&find_button(&window, "Pause").expect("the Pause button"));
         wait_for_label(ui, &window, "Resume");
@@ -668,7 +663,7 @@ fn pausing_in_the_first_effort_voids_the_test_and_abort_leaves_without_a_score()
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Pause").expect("the Pause button"));
@@ -700,7 +695,7 @@ fn pausing_in_the_second_effort_voids_the_test() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Pause").expect("the Pause button"));
@@ -725,7 +720,7 @@ fn a_full_ride_of_both_efforts_offers_the_better_average_less_10_percent_and_set
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         ride_full_effort(ui, &clock, &backend, 200);
         wait_for_label(ui, &window, "Block 11 of 12");
@@ -755,7 +750,7 @@ fn keep_on_a_finished_test_leaves_the_ftp_alone() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         // Only the second effort has readings, so it is the better effort and sets the score.
         ride_full_effort(ui, &clock, &backend, 200);
@@ -780,7 +775,7 @@ fn escape_on_the_score_dialog_changes_nothing() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         ride_full_effort(ui, &clock, &backend, 200);
         wait_for_heading(ui, &window, SET_FROM_SECOND_HEADING);
@@ -808,7 +803,7 @@ fn a_finished_ride_whose_better_effort_is_out_of_range_says_the_efforts_gave_no_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         // Only the second effort has readings, at 40 W, so the better effort scores 36 W, below the valid range, and the ride still ran to its end.
         ride_full_effort(ui, &clock, &backend, 40);
@@ -828,7 +823,7 @@ fn a_restart_after_a_voided_effort_scores_only_the_new_attempt() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         // A whole first effort at 400 W, which a restart must not carry into the score of the new ride.
         ride_readings(ui, &clock, &backend, 400, EFFORT_READINGS);
@@ -861,13 +856,10 @@ fn a_trainer_drop_in_the_second_effort_voids_the_test_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_second_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
+        backend.set_system_connected(TRAINER_A_ID, false);
         wait_for_heading(ui, &window, VOID);
         wait_for_label(ui, &window, VOID_BODY);
         ui.pump_for(Duration::from_millis(500));
@@ -895,7 +887,7 @@ fn back_in_the_first_effort_asks_first_and_stop_ride_leaves_without_a_score() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_eight_test(ui, &window, &backend);
+        start_eight_test(ui, &window);
         ride_to_first_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
 

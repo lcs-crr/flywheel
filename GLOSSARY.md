@@ -16,6 +16,12 @@ _Avoid_: Threshold, power setting
 The Bluetooth bike trainer the rider rides on and that Flywheel controls.
 _Avoid_: Bike, device, turbo, rollers
 
+**Remembered trainer**:
+The rider’s last saved trainer choice. Flywheel selects it automatically when its Bluetooth connection becomes available.
+
+**Previously used trainer**:
+A trainer Flywheel has successfully controlled before. It remains in the picker as disconnected while its Bluetooth connection is unavailable.
+
 **Target power**:
 The power a trainer is asked to hold, always stated as a percentage of FTP and resolved to watts only when a ride needs it.
 _Avoid_: Setpoint, intensity, watts target
@@ -119,7 +125,7 @@ A hold on a ride: its clock and the trainer stop until the rider resumes, and ti
 _Avoid_: Freeze
 
 **Reconnect**:
-Flywheel's repeated attempts, during a ride, to reach a trainer whose connection dropped.
+The return of the same trainer after its Bluetooth connection dropped during a ride. Flywheel regains control once Bluetooth is restored, and the rider chooses when to resume.
 
 **Intensity**:
 A ride-wide percentage that scales every target power the trainer is sent. It starts at 100% and the rider nudges it up or down during a ride, except in an FTP test.

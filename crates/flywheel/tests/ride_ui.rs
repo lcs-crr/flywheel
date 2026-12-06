@@ -16,7 +16,7 @@ use common::app::{
 use common::ui::{Ui, run};
 use common::widgets::{
     click, descendants, find_action_row, find_button, find_buttons_by_tooltip, find_label,
-    press_escape, ride_page,
+    press_escape,
 };
 use flywheel::{MainWindow, MainWindowInit, RideClock};
 use flywheel_core::{Block, PatternPart, PowerTarget, Purpose, StepTarget, Workout, WorkoutStep};
@@ -116,17 +116,12 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, _backend: &FakeBackend) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
     assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_A_ID);
-    assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
-        "the trainer dialog does not list trainer A"
+        "the trainer dialog does not list system-connected trainer A"
     );
     adw::prelude::ActionRowExt::activate(&trainer_row(window).expect("row A"));
     assert!(
@@ -270,10 +265,7 @@ fn the_composer_ride_follows_the_trainer_connection() {
             "the composer gives a reason with a trainer connected"
         );
 
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
+        backend.set_system_connected(TRAINER_A_ID, false);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || composer_ride_button(&window)
                 .is_some_and(|button| !button.is_sensitive())),
@@ -513,11 +505,8 @@ fn a_lost_trainer_pauses_the_ride_and_says_so() {
         advance(ui, &clock, secs(15));
         wait_for_label(ui, &window, "Elapsed 0:10");
 
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
+        backend.set_system_connected(TRAINER_A_ID, false);
+        wait_for_label(ui, &window, TRAINER_LOST);
         wait_for_label(ui, &window, "Resume");
 
         advance(ui, &clock, secs(30));
@@ -526,23 +515,6 @@ fn a_lost_trainer_pauses_the_ride_and_says_so() {
             "the ride moved on after the trainer was lost"
         );
     });
-}
-
-/// Lets the ride's timer and the GTK thread handle what is queued, with the clock standing still.
-fn settle(ui: &Ui) {
-    ui.pump_for(Duration::from_millis(250));
-}
-
-/// Presses Back on the ride page and chooses Stop ride, then waits for the library to show again.
-fn stop_the_ride_from_the_back_button(ui: &Ui, window: &adw::ApplicationWindow) {
-    press_back(window);
-    wait_for_label(ui, window, STOP_QUESTION);
-    click(&find_button(window, STOP_RIDE).expect("the Stop ride button"));
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || library_ride_button(window, WORKOUT)
-            .is_some()),
-        "the library does not show again"
-    );
 }
 
 /// The bytes of every file in the flywheel folder of `folder`, which holds the settings and the workouts, sorted by path.
@@ -568,7 +540,7 @@ fn snapshot(folder: &TempDir) -> Vec<(PathBuf, Vec<u8>)> {
 }
 
 #[test]
-fn the_first_retry_starts_one_second_after_the_drop() {
+fn a_lost_trainer_waits_for_a_manual_connection_in_bluetooth_settings() {
     run(|ui| {
         let folder = folder_with(&[(50, 60)]);
         let backend = backend();
@@ -578,175 +550,17 @@ fn the_first_retry_starts_one_second_after_the_drop() {
         ride_for_ten_seconds(ui, &window, &backend, &clock);
 
         let before = backend.connect_attempts();
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, Duration::from_millis(900));
-        assert_eq!(
-            backend.connect_attempts(),
-            before,
-            "the retry started before a second had passed"
-        );
-        advance(ui, &clock, Duration::from_millis(100));
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts() == before + 1),
-            "the retry did not start one second after the drop"
-        );
-    });
-}
-
-#[test]
-fn a_successful_retry_says_so_and_waits_for_resume() {
-    run(|ui| {
-        let folder = folder_with(&[(50, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-        ride_for_ten_seconds(ui, &window, &backend, &clock);
-
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
-        wait_for_label(ui, &window, RECONNECTED);
-        assert!(
-            find_button(&window, "Resume").is_some_and(|button| button.is_sensitive()),
-            "Resume is not enabled after the trainer reconnected"
-        );
-
-        advance(ui, &clock, secs(30));
-        assert!(
-            shows(&window, "Elapsed 0:10"),
-            "the ride resumed on its own after the trainer reconnected"
-        );
-        assert!(
-            backend
-                .last_connected()
-                .expect("the new trainer")
-                .commands()
-                .is_empty(),
-            "the new trainer was sent commands before Resume"
-        );
-    });
-}
-
-#[test]
-fn the_retries_wait_one_two_four_eight_then_ten_seconds() {
-    run(|ui| {
-        let folder = folder_with(&[(50, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-        ride_for_ten_seconds(ui, &window, &backend, &clock);
-
-        // Six failures, then a connection that works. Each wait is the time after the attempt before it.
-        let waits = [1, 2, 4, 8, 10, 10, 10];
-        backend.fail_next_connects(6);
-        let before = backend.connect_attempts();
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        for (index, wait) in waits.into_iter().enumerate() {
-            let attempts = before + index;
-            advance(ui, &clock, Duration::from_millis(wait * 1000 - 900));
-            assert_eq!(
-                backend.connect_attempts(),
-                attempts,
-                "retry {index} started before its {wait} s wait was over"
-            );
-            advance(ui, &clock, Duration::from_millis(900));
-            assert!(
-                ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts()
-                    == attempts + 1),
-                "retry {index} did not start when its {wait} s wait was over"
-            );
-            settle(ui);
-        }
-        wait_for_label(ui, &window, RECONNECTED);
-    });
-}
-
-#[test]
-fn after_a_reconnect_the_commands_go_to_the_new_trainer_and_stop_it_once() {
-    run(|ui| {
-        let folder = folder_with(&[(50, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-        ride_for_ten_seconds(ui, &window, &backend, &clock);
-
-        let old = backend.last_connected().expect("the trainer");
-        old.drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
-        wait_for_label(ui, &window, RECONNECTED);
-
-        click(&find_button(&window, "Resume").expect("the Resume button"));
-        wait_for_label(ui, &window, "Pause");
-        wait_for_targets(ui, &backend, &[100]);
-        wait_for_commands(ui, &backend, &[Command::Start]);
-        assert_eq!(
-            old.commands(),
-            vec![Command::Start],
-            "the old trainer was sent a command after the drop"
-        );
-
-        stop_the_ride_from_the_back_button(ui, &window);
-        wait_for_commands(ui, &backend, &[Command::Start, Command::Stop]);
-        assert_eq!(
-            old.commands(),
-            vec![Command::Start],
-            "the old trainer was told to stop after it was lost"
-        );
-        assert!(
-            status_button(&window).is_some_and(
-                |button| button.tooltip_text().as_deref() == Some("Trainer: connected")
-            ),
-            "the header does not show the reconnected trainer"
-        );
-    });
-}
-
-#[test]
-fn leaving_while_the_trainer_is_lost_stops_the_retries() {
-    run(|ui| {
-        let folder = folder_with(&[(50, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-        ride_for_ten_seconds(ui, &window, &backend, &clock);
-
-        backend.fail_next_connects(100);
-        let before = backend.connect_attempts();
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.connect_attempts() == before + 1),
-            "the first retry did not start"
-        );
-        settle(ui);
-
-        stop_the_ride_from_the_back_button(ui, &window);
-        let at_leaving = backend.connect_attempts();
+        backend.set_system_connected(TRAINER_A_ID, false);
+        wait_for_label(ui, &window, TRAINER_LOST);
         advance(ui, &clock, secs(60));
         assert_eq!(
             backend.connect_attempts(),
-            at_leaving,
-            "a retry started after the ride was left"
+            before,
+            "the ride retried automatically"
+        );
+        assert!(
+            shows(&window, "Elapsed 0:10"),
+            "the ride moved while disconnected"
         );
     });
 }
@@ -1671,8 +1485,7 @@ fn a_nudge_lasts_for_one_ride_and_a_new_ride_starts_at_100_percent() {
 const STOP_QUESTION: &str = "Stop the ride?";
 const KEEP_RIDING: &str = "Keep riding";
 const STOP_RIDE: &str = "Stop ride";
-const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
-const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
+const TRAINER_LOST: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 
 /// The ride page's back button, which the ride's header bar shows.
 fn ride_back_button(window: &impl IsA<gtk::Widget>) -> Option<gtk::Button> {
@@ -1931,74 +1744,6 @@ fn the_screen_is_kept_awake_from_the_first_countdown_tick_until_the_ride_page_cl
             keeper.holds(),
             0,
             "the screen is still held after the ride page closed"
-        );
-    });
-}
-
-#[test]
-fn the_power_label_follows_the_new_trainer_after_a_reconnect() {
-    run(|ui| {
-        let folder = folder_with(&[(50, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-        ride_for_ten_seconds(ui, &window, &backend, &clock);
-
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
-        wait_for_label(ui, &window, RECONNECTED);
-        click(&find_button(&window, "Resume").expect("the Resume button"));
-        wait_for_label(ui, &window, "Pause");
-
-        backend
-            .last_connected()
-            .expect("the new trainer")
-            .inject_reading(power(180));
-        advance(ui, &clock, secs(1));
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || ride_page(&window, WORKOUT)
-                .is_some_and(|page| shows(&page, "180 W"))),
-            "the new trainer's power is not shown on the ride page"
-        );
-    });
-}
-
-#[test]
-fn resume_after_a_reconnect_sends_the_nudged_target_to_the_new_trainer() {
-    run(|ui| {
-        let folder = folder_with(&[(100, 60)]);
-        let backend = backend();
-        let clock = Arc::new(ManualClock::default());
-        let controller = launch(ui, &folder, &backend, &clock);
-        let window = controller.widget().clone();
-
-        start_ride(ui, &window, &backend, WORKOUT);
-        advance(ui, &clock, secs(5));
-        wait_for_label(ui, &window, "Intensity 100%");
-        wait_for_targets(ui, &backend, &[200]);
-        press_intensity(ui, &window, "Intensity +5%", 105);
-        wait_for_targets(ui, &backend, &[200, 210]);
-
-        let old = backend.last_connected().expect("the trainer");
-        old.drop_connection();
-        wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
-        wait_for_label(ui, &window, RECONNECTED);
-
-        click(&find_button(&window, "Resume").expect("the Resume button"));
-        wait_for_label(ui, &window, "Pause");
-        wait_for_label(ui, &window, "Intensity 105%");
-        wait_for_commands(ui, &backend, &[Command::Start]);
-        wait_for_targets(ui, &backend, &[210]);
-        assert_eq!(
-            old.target_history(),
-            [200, 210],
-            "the old trainer was sent a target after the drop"
         );
     });
 }

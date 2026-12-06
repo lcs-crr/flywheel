@@ -40,7 +40,7 @@ fn ride_features() -> Features {
     }
 }
 
-/// A backend with three synthetic trainers. A and B can ride. C has no target power control.
+/// A backend with three synthetic system-connected trainers. A and B can ride. C has no target power control.
 fn backend() -> Arc<FakeBackend> {
     let backend = Arc::new(FakeBackend::new());
     backend.add_trainer("fake-trainer-1", TRAINER_A, ride_features());
@@ -203,14 +203,14 @@ fn the_header_button_opens_the_trainer_dialog() {
 
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()),
+            "the dialog does not show the system-connected trainer"
         );
     });
 }
 
 #[test]
-fn a_scan_lists_each_trainer_once_by_its_name() {
+fn available_trainers_are_listed_once_by_name() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);
     write_settings(&path, r#"{"version": 1, "ftp": 200}"#);
@@ -221,24 +221,53 @@ fn a_scan_lists_each_trainer_once_by_its_name() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-
-        backend.show("fake-trainer-1");
-        backend.show("fake-trainer-1");
-        backend.show("fake-trainer-2");
-
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()
                 && trainer_row(window, TRAINER_B).is_some()),
-            "the scan does not list both trainers"
+            "the dialog does not list both system-connected trainers"
         );
         ui.pump_for(Duration::from_millis(300));
         assert_eq!(
             trainer_row_count(window),
             2,
-            "a trainer is listed more than once, or a trainer is missing"
+            "a trainer is listed more than once, or a system-connected trainer is missing"
+        );
+    });
+}
+
+#[test]
+fn a_previously_used_unavailable_trainer_is_disabled_and_marked_disconnected() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let path = settings_path(&folder);
+    write_settings(
+        &path,
+        &json!({
+            "version": 1,
+            "ftp": 200,
+            "trainer_history": [{"id": "fake-trainer-1", "name": TRAINER_A}]
+        })
+        .to_string(),
+    );
+    let backend = backend();
+    backend.set_system_connected("fake-trainer-1", false);
+    run(move |ui| {
+        let controller = launch(ui, &path, &backend);
+        let window = controller.widget();
+        window.present();
+        open_trainer_dialog(ui, window);
+
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()),
+            "the dialog does not show the unavailable remembered trainer"
+        );
+        let row = trainer_row(window, TRAINER_A).expect("the unavailable row was just found");
+        assert_eq!(row.subtitle().as_deref(), Some("Disconnected"));
+        assert!(
+            !row.is_sensitive(),
+            "an unavailable trainer can be selected"
+        );
+        assert!(
+            find_button(window, "Troubleshoot trainer connection").is_some(),
+            "the dialog has no trainer connection troubleshooting link"
         );
     });
 }
@@ -255,14 +284,8 @@ fn picking_a_trainer_connects_and_live_power_and_cadence_update() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-        backend.show("fake-trainer-1");
-        backend.show("fake-trainer-2");
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()),
-            "the scan does not list the trainer"
+            "the dialog does not list the system-connected trainer"
         );
 
         adw::prelude::ActionRowExt::activate(&trainer_row(window, TRAINER_A).expect("row A"));
@@ -304,13 +327,8 @@ fn a_picked_trainer_is_remembered_and_the_ftp_is_kept() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-        backend.show("fake-trainer-1");
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()),
-            "the scan does not list the trainer"
+            "the dialog does not list the system-connected trainer"
         );
 
         adw::prelude::ActionRowExt::activate(&trainer_row(window, TRAINER_A).expect("row A"));
@@ -324,7 +342,8 @@ fn a_picked_trainer_is_remembered_and_the_ftp_is_kept() {
             json!({
                 "version": 1,
                 "ftp": 240,
-                "trainer": {"id": "fake-trainer-1", "name": TRAINER_A}
+                "trainer": {"id": "fake-trainer-1", "name": TRAINER_A},
+                "trainer_history": [{"id": "fake-trainer-1", "name": TRAINER_A}]
             })
         );
     });
@@ -342,13 +361,8 @@ fn a_new_window_on_the_same_settings_file_reconnects_without_the_dialog() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-        backend.show("fake-trainer-1");
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_A).is_some()),
-            "the scan does not list the trainer"
+            "the dialog does not list the system-connected trainer"
         );
         adw::prelude::ActionRowExt::activate(&trainer_row(window, TRAINER_A).expect("row A"));
         assert!(
@@ -382,7 +396,7 @@ fn a_new_window_on_the_same_settings_file_reconnects_without_the_dialog() {
 }
 
 #[test]
-fn disconnect_drops_the_link_and_keeps_the_remembered_trainer() {
+fn stop_drops_the_link_and_keeps_the_remembered_trainer_without_reconnecting() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);
     write_settings_with_trainer(&path, 200);
@@ -402,32 +416,34 @@ fn disconnect_drops_the_link_and_keeps_the_remembered_trainer() {
         open_trainer_dialog(ui, window);
 
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Disconnect")
+            ui.wait_until(SHOWN_DEADLINE, || find_button(window, "Stop using trainer")
                 .is_some()),
-            "the dialog has no Disconnect button"
+            "the dialog has no Stop using trainer button"
         );
-        click(&find_button(window, "Disconnect").expect("the Disconnect button was just found"));
+        click(&find_button(window, "Stop using trainer").expect("the Stop button was just found"));
 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || shows_tooltip(
                 window,
                 "Trainer: disconnected"
             )),
-            "Disconnect does not drop the link"
+            "Stop does not drop the link"
         );
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || *fake.connection_state().borrow()
                 == ConnectionState::Disconnected),
-            "the trainer is still connected after Disconnect"
-        );
-        assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not scan again after Disconnect"
+            "the trainer is still connected after Stop"
         );
         assert_eq!(
             saved(&path)["trainer"]["id"],
             json!("fake-trainer-1"),
-            "Disconnect forgot the remembered trainer"
+            "Stop forgot the remembered trainer"
+        );
+        ui.pump_for(Duration::from_millis(700));
+        assert_eq!(
+            backend.connect_attempts(),
+            1,
+            "Stop selected the remembered trainer again in the same launch"
         );
     });
 }
@@ -512,13 +528,8 @@ fn a_trainer_without_target_power_shows_the_missing_feature_inline() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-        backend.show("fake-trainer-3");
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_C).is_some()),
-            "the scan does not list the trainer"
+            "the dialog does not list the system-connected trainer"
         );
 
         adw::prelude::ActionRowExt::activate(&trainer_row(window, TRAINER_C).expect("row C"));
@@ -551,13 +562,8 @@ fn a_trainer_held_by_another_app_shows_its_message_inline() {
         window.present();
         open_trainer_dialog(ui, window);
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not start a scan"
-        );
-        backend.show("fake-trainer-2");
-        assert!(
             ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_B).is_some()),
-            "the scan does not list the trainer"
+            "the dialog does not list the system-connected trainer"
         );
 
         adw::prelude::ActionRowExt::activate(&trainer_row(window, TRAINER_B).expect("row B"));
@@ -606,12 +612,8 @@ fn a_launch_failure_is_silent_until_the_dialog_opens() {
             "opening the dialog does not show the launch failure"
         );
         assert!(
-            ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-            "the dialog does not scan"
-        );
-        assert!(
             shown_inline(window, HELD_BY_ANOTHER_APP),
-            "the scan that opening started clears the launch failure"
+            "opening the dialog clears the launch failure"
         );
     });
 }
@@ -652,7 +654,8 @@ fn changing_the_ftp_keeps_the_remembered_trainer() {
             json!({
                 "version": 1,
                 "ftp": 250,
-                "trainer": {"id": "fake-trainer-1", "name": TRAINER_A}
+                "trainer": {"id": "fake-trainer-1", "name": TRAINER_A},
+                "trainer_history": [{"id": "fake-trainer-1", "name": TRAINER_A}]
             }),
             "saving the FTP dropped the remembered trainer"
         );

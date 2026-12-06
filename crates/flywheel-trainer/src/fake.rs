@@ -3,12 +3,12 @@
 //! the ride asked of the trainer.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use async_trait::async_trait;
-use tokio::sync::{broadcast, mpsc, watch};
+use tokio::sync::{broadcast, watch};
 
-use crate::backend::{DiscoveredTrainer, Scan, TrainerBackend, TrainerId, prepare};
+use crate::backend::{DiscoveredTrainer, TrainerBackend, TrainerId, prepare};
 use crate::{ConnectionState, Feature, Features, Reading, SimulationParams, Trainer, TrainerError};
 
 /// Readings a slow subscriber can fall behind by before it starts missing them.
@@ -89,7 +89,14 @@ impl FakeTrainer {
     /// Takes the link down. Control goes with it.
     pub fn drop_connection(&self) {
         self.state().control_granted = false;
-        self.connection.send_replace(ConnectionState::Dropped);
+        self.connection.send_if_modified(|state| {
+            if *state == ConnectionState::Connected {
+                *state = ConnectionState::Dropped;
+                true
+            } else {
+                false
+            }
+        });
     }
 
     pub fn last_target_power(&self) -> Option<u16> {
@@ -225,22 +232,21 @@ struct FakeDevice {
     name: String,
     features: Features,
     refuses_control: bool,
+    system_connected: bool,
 }
 
 #[derive(Default)]
 struct BackendState {
     devices: HashMap<String, FakeDevice>,
     bluetooth_off: bool,
-    /// Each running scan, with the number that its stop callback uses to remove it.
-    scans: Vec<(u64, mpsc::UnboundedSender<DiscoveredTrainer>)>,
-    next_scan: u64,
     connect_attempts: usize,
     /// How many of the next connections fail, before connections succeed again.
     failing_connects: usize,
     last_connected: Option<Arc<FakeTrainer>>,
+    active_trainers: HashMap<String, Weak<FakeTrainer>>,
 }
 
-/// A backend whose trainers a test adds. Adding a trainer does not announce it: [`FakeBackend::show`] does, to every scan that is running, as a real advertisement would. Connecting builds a [`FakeTrainer`] with the features the test chose for it.
+/// A backend whose system-connected trainers a test adds. Connecting builds a logical [`FakeTrainer`] with the features the test chose for it.
 #[derive(Default)]
 pub struct FakeBackend {
     state: Arc<Mutex<BackendState>>,
@@ -251,7 +257,7 @@ impl FakeBackend {
         Self::default()
     }
 
-    /// Adds a trainer that a scan can show and a connection can reach.
+    /// Adds a trainer that is system-connected and can be attached to.
     pub fn add_trainer(&self, id: &str, name: &str, features: Features) {
         self.lock().devices.insert(
             id.to_owned(),
@@ -259,24 +265,27 @@ impl FakeBackend {
                 name: name.to_owned(),
                 features,
                 refuses_control: false,
+                system_connected: true,
             },
         );
     }
 
-    /// Sends the trainer `id` to every running scan.
-    pub fn show(&self, id: &str) {
-        let state = self.lock();
+    /// Sets whether `id` has a system Bluetooth link. Taking the link down drops its active logical trainer.
+    pub fn set_system_connected(&self, id: &str, connected: bool) {
+        let mut state = self.lock();
         let device = state
             .devices
-            .get(id)
-            .expect("a trainer is added before it is shown");
-        let found = DiscoveredTrainer {
-            id: TrainerId::new(id),
-            name: device.name.clone(),
+            .get_mut(id)
+            .expect("a trainer is added before its system link is changed");
+        device.system_connected = connected;
+        let active = if connected {
+            None
+        } else {
+            state.active_trainers.get(id).and_then(Weak::upgrade)
         };
-        for (_, sender) in &state.scans {
-            // A scan that has stopped has already removed its sender, so a failed send is not a fault.
-            let _ = sender.send(found.clone());
+        drop(state);
+        if let Some(active) = active {
+            active.drop_connection();
         }
     }
 
@@ -299,11 +308,6 @@ impl FakeBackend {
         self.lock().failing_connects = count;
     }
 
-    /// How many scans are running.
-    pub fn active_scans(&self) -> usize {
-        self.lock().scans.len()
-    }
-
     /// How many connections have been attempted, whether or not they succeeded.
     pub fn connect_attempts(&self) -> usize {
         self.lock().connect_attempts
@@ -323,23 +327,22 @@ impl FakeBackend {
 
 #[async_trait]
 impl TrainerBackend for FakeBackend {
-    async fn scan(&self) -> Result<Scan, TrainerError> {
-        let mut state = self.lock();
+    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError> {
+        let state = self.lock();
         if state.bluetooth_off {
             return Err(TrainerError::BluetoothUnavailable);
         }
-        let (sender, found) = mpsc::unbounded_channel();
-        let scan_id = state.next_scan;
-        state.next_scan += 1;
-        state.scans.push((scan_id, sender));
-        let shared = Arc::clone(&self.state);
-        Ok(Scan::new(found, move || {
-            shared
-                .lock()
-                .expect("fake backend state lock was poisoned")
-                .scans
-                .retain(|(id, _)| *id != scan_id);
-        }))
+        let mut trainers: Vec<_> = state
+            .devices
+            .iter()
+            .filter(|(_, device)| device.system_connected)
+            .map(|(id, device)| DiscoveredTrainer {
+                id: TrainerId::new(id),
+                name: device.name.clone(),
+            })
+            .collect();
+        trainers.sort_by(|left, right| left.id.as_str().cmp(right.id.as_str()));
+        Ok(trainers)
     }
 
     async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError> {
@@ -357,13 +360,22 @@ impl TrainerBackend for FakeBackend {
                 .devices
                 .get(id.as_str())
                 .ok_or(TrainerError::ConnectionFailed)?;
+            if !device.system_connected {
+                return Err(TrainerError::ConnectionFailed);
+            }
             (device.features, device.refuses_control)
         };
         let fake = Arc::new(FakeTrainer::new(features));
         if refuses_control {
             fake.refuse_control();
         }
-        self.lock().last_connected = Some(Arc::clone(&fake));
+        {
+            let mut state = self.lock();
+            state.last_connected = Some(Arc::clone(&fake));
+            state
+                .active_trainers
+                .insert(id.as_str().to_owned(), Arc::downgrade(&fake));
+        }
         prepare(fake).await
     }
 }
@@ -525,7 +537,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn disconnecting_drops_the_link_and_the_control_with_it() {
+    async fn disconnecting_ends_the_logical_session_and_releases_control() {
         let trainer = power_trainer();
         trainer.request_control().await.unwrap();
 

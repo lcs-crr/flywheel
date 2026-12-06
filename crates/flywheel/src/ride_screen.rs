@@ -9,9 +9,9 @@ use adw::prelude::*;
 use flywheel_core::{
     Ftp, FtpTest, IntensityChange, LiveReadings, PowerLog, PowerTrace, Profile, Ride, RideState,
     Score, Shortfall, StepTarget, TestOutcome, TracePoint, ViewControl, Viewport, Workout,
-    format_total, profile, retry_delay, summary,
+    format_total, profile, summary,
 };
-use flywheel_trainer::{DiscoveredTrainer, Reading, Trainer};
+use flywheel_trainer::{Reading, Trainer};
 use gtk::{gdk, glib};
 use relm4::prelude::*;
 use relm4::tokio::sync::broadcast::error::RecvError;
@@ -62,9 +62,8 @@ const RESTART: &str = "restart";
 const VOID_QUESTION: &str = "The test is void";
 const VOID_BODY: &str = "The ride paused in the effort, which voids the test, so it gives no FTP. Restart begins the test again from its warm-up.";
 
-/// What the page says about the trainer: while a reconnect is due, when the trainer has no device to reconnect to, and once a reconnect has worked.
-const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
-const LOST: &str = "The trainer disconnected.";
+/// What the page says when the trainer link drops.
+const LOST: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 /// The tooltip of the intensity and skip buttons while an FTP test runs, which says why they are off.
 const LOCKED_TOOLTIP: &str = "Not available during an FTP test";
@@ -116,12 +115,10 @@ pub enum RideScreenInput {
     Answered(String),
     /// The rider answered the void dialog of a paused effort with this response.
     VoidAnswered(String),
-    /// The trainer dropped the link, so the ride pauses. `Some` names the trainer that a reconnect is made to. `None` means the rider ended the link, so nothing is retried.
-    TrainerLost(Option<DiscoveredTrainer>),
+    /// The trainer dropped the link, so the ride pauses until the rider reconnects in Bluetooth Settings.
+    TrainerLost,
     /// A reconnect to the lost trainer worked, so the ride carries on with this trainer once the rider resumes.
     TrainerConnected(ConnectedTrainer),
-    /// A reconnect that the page asked for failed, so the page waits and asks again.
-    ReconnectFailed,
     /// The rider scrolled the profile, by this many seconds: later in the workout for a positive step, and earlier for a negative one.
     ScrollGraph { seconds: f64 },
     /// The rider pressed the profile and began to drag it.
@@ -139,20 +136,12 @@ pub enum RideScreenInput {
 pub enum RideOutput {
     /// The rider left the ride, so the workspace goes back to the library.
     Leave,
-    /// The trainer is lost, so the workspace asks the trainer status to reconnect to it.
-    Reconnect(DiscoveredTrainer),
+    /// The ride ended, even if its complete page is still visible.
+    Ended,
     /// The rider chose to set the FTP to the score of the FTP test they finished.
     FtpChosen(Ftp),
     /// The rider chose to restart a voided FTP test, so the workspace starts it again on a fresh ride, once the trainer has taken the stop of this one.
     Restart(Workout, FtpTest),
-}
-
-/// A trainer the ride lost. `device` is the trainer a reconnect is made to, and None when the rider ended the link. `failures` counts the reconnects that failed, and `next_attempt` is the clock reading at which the next one is due. `in_flight` is set while a reconnect that was asked for has not been answered.
-struct Lost {
-    device: Option<DiscoveredTrainer>,
-    failures: u32,
-    next_attempt: Duration,
-    in_flight: bool,
 }
 
 /// The stop dialog that is open. It is held while the dialog is shown, so that a second request to leave or close does not open another one. The close is kept when the window asked to close, so that the dialog can finish the close.
@@ -194,10 +183,12 @@ type GraphKey = (
 pub struct RideScreen {
     session: Session,
     timer: Option<glib::SourceId>,
-    /// The trainer that the ride lost, while it is paused for it.
-    lost: Option<Lost>,
-    /// Whether a reconnect has worked, and the rider has not yet pressed Resume.
+    /// Whether the trainer is lost while the ride is paused for it.
+    lost: bool,
+    /// Whether a manual reconnect has worked, and the rider has not yet pressed Resume.
     reconnected: bool,
+    /// Whether the end of this ride has already been reported to the workspace.
+    ended_reported: bool,
     page: adw::NavigationPage,
     asking: Option<Asking>,
     keeper: Rc<dyn ScreenKeeper>,
@@ -616,8 +607,9 @@ impl SimpleComponent for RideScreen {
         let model = RideScreen {
             session,
             timer: Some(timer),
-            lost: None,
+            lost: false,
             reconnected: false,
+            ended_reported: false,
             page: root.clone(),
             asking: None,
             keeper: init.screen_keeper,
@@ -670,7 +662,19 @@ impl SimpleComponent for RideScreen {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             RideScreenInput::Tick => {
+                let was_over = matches!(
+                    self.session.ride().state(),
+                    RideState::Complete | RideState::Stopped
+                );
                 self.sync(&sender);
+                if !was_over
+                    && matches!(
+                        self.session.ride().state(),
+                        RideState::Complete | RideState::Stopped
+                    )
+                {
+                    self.report_ended(&sender);
+                }
                 // A drag that is still held keeps the view away, however long the rider holds it still.
                 if self.drag_origin.is_none() {
                     self.view_control.tick(self.clock.now());
@@ -681,12 +685,13 @@ impl SimpleComponent for RideScreen {
                 if self.awake.is_none() {
                     self.awake = Some(self.keeper.keep_awake());
                 }
-                self.reconnect_if_due(&sender);
             }
             RideScreenInput::TogglePause => match self.session.ride().state() {
                 RideState::Paused => {
-                    self.reconnected = false;
-                    self.resume_ride();
+                    if !self.lost {
+                        self.reconnected = false;
+                        self.resume_ride();
+                    }
                 }
                 RideState::Countdown | RideState::Riding => self.pause_ride(&sender),
                 RideState::Ready | RideState::Complete | RideState::Stopped => {}
@@ -733,7 +738,7 @@ impl SimpleComponent for RideScreen {
                     if self.in_progress() {
                         self.ask(Some(done), &sender);
                     } else {
-                        self.end_ride();
+                        self.end_ride(&sender);
                         self.flush(done);
                     }
                 }
@@ -744,7 +749,7 @@ impl SimpleComponent for RideScreen {
                 {
                     // A test that is left is not scored, so the complete page and its dialog never come.
                     self.test = None;
-                    self.end_ride();
+                    self.end_ride(&sender);
                     match asking.close {
                         Some(done) => self.flush(done),
                         None => {
@@ -756,7 +761,7 @@ impl SimpleComponent for RideScreen {
             RideScreenInput::VoidAnswered(response) => {
                 // The voided test is over. Restart begins it again once the trainer has taken its stop; Abort leaves it without a score.
                 if let Some(test) = self.test.take() {
-                    self.end_ride();
+                    self.end_ride(&sender);
                     if response == RESTART {
                         let restart = RideOutput::Restart(test.workout, test.kind);
                         self.after_flush(move || {
@@ -767,20 +772,16 @@ impl SimpleComponent for RideScreen {
                     }
                 }
             }
-            RideScreenInput::TrainerLost(device) => {
+            RideScreenInput::TrainerLost => {
                 if self.in_progress() {
                     self.pause_ride(&sender);
                     self.reconnected = false;
-                    self.lost = Some(Lost {
-                        device,
-                        failures: 0,
-                        next_attempt: self.session.now() + retry_delay(0),
-                        in_flight: false,
-                    });
+                    self.lost = true;
                 }
             }
             RideScreenInput::TrainerConnected(trainer) => {
-                if self.lost.take().is_some() {
+                if self.lost && self.in_progress() {
+                    self.lost = false;
                     let trainer = trainer.trainer();
                     self.session
                         .switch_trainer(CommandQueue::new(trainer.clone()));
@@ -789,14 +790,6 @@ impl SimpleComponent for RideScreen {
                     self.readings_task =
                         forward_readings(trainer.as_ref(), self.clock.clone(), &sender);
                     self.reconnected = true;
-                }
-            }
-            RideScreenInput::ReconnectFailed => {
-                let now = self.session.now();
-                if let Some(lost) = self.lost.as_mut() {
-                    lost.failures += 1;
-                    lost.in_flight = false;
-                    lost.next_attempt = now + retry_delay(lost.failures);
                 }
             }
             RideScreenInput::ScrollGraph { seconds } => {
@@ -851,30 +844,21 @@ impl RideScreen {
 
     /// Ends the ride and tells the workspace to go back to the library.
     fn leave(&mut self, sender: &ComponentSender<Self>) {
-        self.end_ride();
+        self.end_ride(sender);
         let _ = sender.output(RideOutput::Leave);
     }
 
-    /// Ends the ride, and drops any reconnect that is still waiting, so that no retry starts once the rider has left.
-    fn end_ride(&mut self) {
-        self.lost = None;
+    /// Ends the ride and reports it once, so the trainer status can stop tracking this ride.
+    fn end_ride(&mut self, sender: &ComponentSender<Self>) {
+        self.report_ended(sender);
         self.session.stop();
     }
 
-    /// Asks the workspace to reconnect to the lost trainer once its wait is over. Only one reconnect is asked for at a time, and a trainer that the rider ended is never reconnected.
-    fn reconnect_if_due(&mut self, sender: &ComponentSender<Self>) {
-        let now = self.session.now();
-        let Some(lost) = self.lost.as_mut() else {
-            return;
-        };
-        let Some(device) = lost.device.clone() else {
-            return;
-        };
-        if lost.in_flight || now < lost.next_attempt {
-            return;
+    fn report_ended(&mut self, sender: &ComponentSender<Self>) {
+        if !self.ended_reported {
+            self.ended_reported = true;
+            let _ = sender.output(RideOutput::Ended);
         }
-        lost.in_flight = true;
-        let _ = sender.output(RideOutput::Reconnect(device));
     }
 
     /// Runs `then` once the trainer has taken its stop, which the ride has asked for already.
@@ -980,14 +964,11 @@ impl RideScreen {
         let paused = ride.state() == RideState::Paused;
         self.pause
             .set_label(if paused { "Resume" } else { "Pause" });
-        self.pause.set_sensitive(self.lost.is_none());
-        let notice = match &self.lost {
-            Some(Lost {
-                device: Some(_), ..
-            }) => Some(RECONNECTING),
-            Some(Lost { device: None, .. }) => Some(LOST),
-            None if self.reconnected => Some(RECONNECTED),
-            None => None,
+        self.pause.set_sensitive(!self.lost);
+        let notice = match (self.lost, self.reconnected) {
+            (true, _) => Some(LOST),
+            (false, true) => Some(RECONNECTED),
+            (false, false) => None,
         };
         match notice {
             Some(text) => {
@@ -996,7 +977,7 @@ impl RideScreen {
             }
             None => self.lost_message.set_visible(false),
         }
-        if self.lost.is_some() {
+        if self.lost {
             self.lost_message.add_css_class("error");
         } else {
             self.lost_message.remove_css_class("error");
@@ -1059,7 +1040,7 @@ impl RideScreen {
     /// Stops the ride. A running FTP test ends and shows its score, and an ordinary ride, or a test that has ended already, leaves the page.
     fn stop(&mut self, sender: &ComponentSender<Self>) {
         if self.test.is_some() {
-            self.end_ride();
+            self.end_ride(sender);
             self.finish(Ending::Stopped, sender);
         } else {
             self.leave(sender);

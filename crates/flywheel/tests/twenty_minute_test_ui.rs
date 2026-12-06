@@ -150,14 +150,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_A_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list trainer A"
@@ -310,8 +305,8 @@ fn saved_names(folder: &TempDir) -> Vec<String> {
 }
 
 /// Starts the 20-minute test from the library with the trainer connected, and waits for its countdown.
-fn start_twenty_test(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
-    connect_trainer(ui, window, backend);
+fn start_twenty_test(ui: &Ui, window: &adw::ApplicationWindow) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting, so it is closed here, as the other FTP test tests do.
     close_open_dialogs(ui, window);
     assert!(
@@ -452,7 +447,7 @@ fn the_20_minute_test_says_why_its_ride_is_off_on_a_trainer_that_cannot_simulate
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        connect_trainer(ui, &window, &backend);
+        connect_trainer(ui, &window);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || twenty_ride_button(&window).is_some()),
             "the 20-minute test has no Ride button"
@@ -475,7 +470,7 @@ fn the_20_minute_test_counts_down_then_rides_its_first_block_at_the_ftp() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 5");
         wait_for_label(ui, &window, "Target 55% (110 W)");
@@ -492,7 +487,7 @@ fn skip_and_the_intensity_buttons_are_insensitive_with_the_reason_during_the_20_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 5");
 
@@ -513,7 +508,7 @@ fn the_grade_buttons_show_in_the_effort() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         assert!(
             find_button(&window, "Grade −1%").is_some(),
@@ -532,7 +527,7 @@ fn stopping_during_the_countdown_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         click(&find_button(&window, "Stop").expect("the Stop button"));
         wait_for_label(ui, &window, NO_RESULT);
         wait_for_label(ui, &window, NO_RESULT_BODY);
@@ -550,7 +545,7 @@ fn stopping_in_the_warm_up_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_second_block(ui, &clock, &window);
         click(&find_button(&window, "Stop").expect("the Stop button"));
         wait_for_label(ui, &window, NO_RESULT);
@@ -569,7 +564,7 @@ fn stopping_in_the_effort_says_there_is_no_result_and_stops_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Stop").expect("the Stop button"));
@@ -589,7 +584,7 @@ fn stopping_after_most_of_the_effort_still_says_there_is_no_result() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         // Two hundred readings 5 s apart hold about 1000 s of the 1200 s effort, so a partial average would be a valid FTP.
         ride_readings(ui, &clock, &backend, 200, 200);
@@ -610,7 +605,7 @@ fn pausing_in_the_warm_up_is_allowed_and_shows_no_void_dialog() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_second_block(ui, &clock, &window);
         click(&find_button(&window, "Pause").expect("the Pause button"));
         wait_for_label(ui, &window, "Resume");
@@ -635,7 +630,7 @@ fn pausing_in_the_effort_voids_the_test_and_abort_leaves_without_a_score() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
         click(&find_button(&window, "Pause").expect("the Pause button"));
@@ -667,7 +662,7 @@ fn a_full_effort_after_a_restart_offers_95_percent_and_set_saves_it() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         // Four readings at 300 W, which a restart must not carry into the score of the new ride.
         ride_readings(ui, &clock, &backend, 300, 4);
@@ -702,7 +697,7 @@ fn keep_on_a_full_effort_leaves_the_ftp_alone() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         ride_full_effort(ui, &clock, &backend, 200);
         wait_for_heading(ui, &window, SET_HEADING);
@@ -726,13 +721,10 @@ fn a_trainer_drop_in_the_effort_voids_the_test_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
+        backend.set_system_connected(TRAINER_A_ID, false);
         wait_for_heading(ui, &window, VOID);
         wait_for_label(ui, &window, VOID_BODY);
         ui.pump_for(Duration::from_millis(500));
@@ -760,7 +752,7 @@ fn back_in_the_effort_asks_first_and_stop_ride_leaves_without_a_score() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_effort(ui, &clock, &window);
         ride_readings(ui, &clock, &backend, 200, 4);
 
@@ -801,7 +793,7 @@ fn a_warm_up_without_power_does_not_end_the_test_as_a_shortfall() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         // The clock moves in steps shorter than a block, so the ride sees each second of the warm-up with no power in it.
         advance(ui, &clock, secs(5));
         for _ in 0..6 {
@@ -825,7 +817,7 @@ fn the_warm_up_targets_are_the_scaled_percentages_of_the_ftp() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_twenty_test(ui, &window, &backend);
+        start_twenty_test(ui, &window);
         ride_to_second_block(ui, &clock, &window);
         wait_for_targets(ui, &backend, &[110, 150]);
     });

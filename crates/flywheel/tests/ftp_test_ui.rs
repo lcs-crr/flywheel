@@ -32,7 +32,7 @@ const SHORTFALL_NOTE: &str = "Power stayed below the target, so the test ended."
 const STOP_QUESTION: &str = "Stop the ride?";
 const KEEP_RIDING: &str = "Keep riding";
 const STOP_RIDE: &str = "Stop ride";
-const RECONNECTING: &str = "The trainer disconnected. Reconnecting…";
+const RECONNECTING: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 const NO_RESULT: &str = "No FTP result";
 const NO_RESULT_BODY: &str = "The test needs at least one full minute of power above the warm-up.";
@@ -143,14 +143,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects trainer A from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_A_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list trainer A"
@@ -317,8 +312,8 @@ fn saved_names(folder: &TempDir) -> Vec<String> {
 }
 
 /// Starts the ramp test from the library with the trainer connected, and waits for its countdown.
-fn start_ramp_test(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
-    connect_trainer(ui, window, backend);
+fn start_ramp_test(ui: &Ui, window: &adw::ApplicationWindow) {
+    connect_trainer(ui, window);
     // The trainer dialog stays shown after connecting, so it is closed here. Otherwise a label that the test waits for could come from the dialog instead of the ride page.
     close_open_dialogs(ui, window);
     assert!(
@@ -410,7 +405,7 @@ fn the_ramp_test_ride_button_says_why_it_is_off_until_a_trainer_connects() {
         assert!(!button.is_sensitive(), "Ride is enabled without a trainer");
         assert_eq!(button.tooltip_text().as_deref(), Some(NO_TRAINER));
 
-        connect_trainer(ui, &window, &backend);
+        connect_trainer(ui, &window);
         close_open_dialogs(ui, &window);
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || ramp_ride_button(&window)
@@ -528,7 +523,7 @@ fn the_ramp_test_rides_its_warm_up_at_the_ftp_and_then_its_first_step() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
         wait_for_label(ui, &window, "Target 50% (100 W)");
@@ -554,7 +549,7 @@ fn skip_and_the_intensity_buttons_are_insensitive_with_the_reason_during_an_ftp_
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         wait_for_label(ui, &window, "Block 1 of 31");
 
@@ -576,7 +571,7 @@ fn pause_and_resume_work_during_an_ftp_test() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         advance(ui, &clock, secs(5));
         advance(ui, &clock, secs(10));
         wait_for_label(ui, &window, "Elapsed 0:10");
@@ -608,7 +603,7 @@ fn stop_scores_the_best_minute_and_keep_leaves_the_ftp_alone() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 90);
 
@@ -636,7 +631,7 @@ fn set_ftp_to_the_score_saves_it_and_stops_the_trainer_once() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 90);
 
@@ -660,7 +655,7 @@ fn escape_on_the_score_dialog_changes_nothing() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 90);
 
@@ -686,7 +681,7 @@ fn stopping_before_a_full_minute_above_the_warm_up_says_there_is_no_result() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 20);
 
@@ -716,7 +711,7 @@ fn a_full_ramp_test_ends_on_its_last_step_and_offers_the_score() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         // The rider holds every step's target, so no step is short. The last step, at 200% of FTP, is the best minute: 400 W, which scores 300 W.
         ride_on_targets(ui, &clock, &backend, WARM_UP_SECS, 2040, 60);
@@ -743,7 +738,7 @@ fn power_below_the_target_for_ten_seconds_ends_the_test_and_says_so() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
 
         // No power is sent, so the test counts 0 W. The step's first 5 s are grace, so the shortfall starts at 5 s and ends at 15 s.
@@ -787,7 +782,7 @@ fn a_pause_starts_the_shortfall_count_again_on_resume() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
 
         // The first five seconds of a step are grace, so the eight seconds before the pause count three seconds of shortfall, and the pause clears them. Paused time does not move the ride's clock, so after the resume the shortfall needs its full ten seconds again: eight seconds are not enough, and eleven are.
@@ -866,7 +861,7 @@ fn the_back_button_asks_first_and_stop_ride_leaves_an_ftp_test_without_a_score()
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 90);
 
@@ -911,7 +906,7 @@ fn closing_the_window_during_an_ftp_test_asks_first_and_stop_ride_stops_the_trai
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         ride_at_power(ui, &clock, &backend, 200, 90);
 
@@ -944,17 +939,14 @@ fn a_drop_during_an_ftp_test_is_a_pause_and_the_new_trainers_power_scores() {
         let controller = launch(ui, &folder, &backend, &clock);
         let window = controller.widget().clone();
 
-        start_ramp_test(ui, &window, &backend);
+        start_ramp_test(ui, &window);
         ride_to_first_step(ui, &clock, &window, &backend);
         // Power before the drop is high, so a minute that ran across the drop would score above the 200 W the new trainer holds.
         ride_at_power(ui, &clock, &backend, 300, 29);
 
-        backend
-            .last_connected()
-            .expect("the trainer")
-            .drop_connection();
+        backend.set_system_connected(TRAINER_A_ID, false);
         wait_for_label(ui, &window, RECONNECTING);
-        advance(ui, &clock, secs(1));
+        backend.set_system_connected(TRAINER_A_ID, true);
         wait_for_label(ui, &window, RECONNECTED);
         click(&find_button(&window, "Resume").expect("the Resume button"));
         wait_for_label(ui, &window, "Pause");

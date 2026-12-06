@@ -230,14 +230,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
         .find(|row| row.is_mapped() && row.title().as_str() == TRAINER_NAME)
 }
 
-/// Opens the trainer dialog, scans, and picks the test trainer from it, as the rider does. The caller waits for the connection.
-fn pick_from_dialog(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+/// Opens the trainer dialog and picks the test trainer from it, as the rider does. The caller waits for the connection.
+fn pick_from_dialog(ui: &Ui, window: &adw::ApplicationWindow) {
     click(&status_button(window).expect("the header bar shows the trainer button"));
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the dialog does not start a scan"
-    );
-    backend.show(TRAINER_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list the trainer"
@@ -309,7 +304,7 @@ fn connect_readings_and_commands_scenario(ui: &Ui, output: &Capture) {
     let mark = output.written();
     let controller = launch(ui, &folder, &backend, &clock);
     let window = controller.widget();
-    pick_from_dialog(ui, window, &backend);
+    pick_from_dialog(ui, window);
     expect_output(
         ui,
         output,
@@ -359,7 +354,7 @@ fn connect_readings_and_commands_scenario(ui: &Ui, output: &Capture) {
     end_ride(ui, output, controller);
 }
 
-/// A remembered trainer that is out of range at launch: the connection fails, and the app does not retry it on its own.
+/// A remembered trainer that fails FTMS attachment at launch. Flywheel tries once while the Bluetooth link stays up.
 fn failed_connection_at_launch_scenario(ui: &Ui, output: &Capture) {
     let folder = settings_folder(true);
     let backend = backend();
@@ -419,10 +414,7 @@ fn drop_and_reconnect_scenario(ui: &Ui, output: &Capture) {
 
     let mark = output.written();
     backend.fail_next_connects(1);
-    backend
-        .last_connected()
-        .expect("the trainer is connected")
-        .drop_connection();
+    backend.set_system_connected(TRAINER_ID, false);
     expect_output(
         ui,
         output,
@@ -435,7 +427,7 @@ fn drop_and_reconnect_scenario(ui: &Ui, output: &Capture) {
     );
 
     let mark = output.written();
-    advance(ui, &clock, secs(1));
+    backend.set_system_connected(TRAINER_ID, true);
     expect_output(
         ui,
         output,
@@ -447,7 +439,6 @@ fn drop_and_reconnect_scenario(ui: &Ui, output: &Capture) {
     );
 
     let mark = output.written();
-    advance(ui, &clock, secs(2));
     expect_output(
         ui,
         output,

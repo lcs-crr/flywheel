@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 
-use crate::backend::{Scan, TrainerBackend, TrainerId};
+use crate::backend::{DiscoveredTrainer, TrainerBackend, TrainerId};
 use crate::fake::{Command, FakeBackend, FakeTrainer};
 use crate::{ConnectionState, Features, Reading, Trainer, TrainerError};
 
@@ -261,10 +261,8 @@ impl ReplayBackend {
 
 #[async_trait]
 impl TrainerBackend for ReplayBackend {
-    async fn scan(&self) -> Result<Scan, TrainerError> {
-        let scan = self.inner.scan().await?;
-        self.inner.show(TRAINER_ID);
-        Ok(scan)
+    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError> {
+        self.inner.connected_trainers().await
     }
 
     async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError> {

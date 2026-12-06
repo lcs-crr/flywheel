@@ -1,5 +1,4 @@
-//! The discovery seam, driven through the fake backend: a scan reports trainers as they appear,
-//! connecting yields a ready trainer or says why it cannot, and names and IDs stay out of debug output.
+//! The backend seam, driven through the fake: a snapshot lists system-connected trainers, and attaching yields a ready logical trainer or says why it cannot.
 
 use flywheel_trainer::fake::FakeBackend;
 use flywheel_trainer::{
@@ -24,48 +23,24 @@ fn backend_with_two_trainers() -> FakeBackend {
 }
 
 #[tokio::test]
-async fn a_scan_reports_each_trainer_as_it_is_shown() {
+async fn a_snapshot_lists_system_connected_trainers() {
     let backend = backend_with_two_trainers();
-    let mut scan = backend.scan().await.expect("the scan starts");
+    backend.set_system_connected("fake-trainer-2", false);
 
-    backend.show("fake-trainer-1");
-    backend.show("fake-trainer-2");
-
-    let first = scan.next().await.expect("the first trainer is found");
-    assert_eq!(first.id.as_str(), "fake-trainer-1");
-    assert_eq!(first.name, "Test Trainer A");
-    let second = scan.next().await.expect("the second trainer is found");
-    assert_eq!(second.id.as_str(), "fake-trainer-2");
-    assert_eq!(second.name, "Test Trainer B");
+    let connected = backend
+        .connected_trainers()
+        .await
+        .expect("the snapshot is available");
+    assert_eq!(connected.len(), 1);
+    assert_eq!(connected[0].id.as_str(), "fake-trainer-1");
+    assert_eq!(connected[0].name, "Test Trainer A");
 }
 
 #[tokio::test]
-async fn each_sighting_is_reported_so_the_caller_decides_about_duplicates() {
+async fn a_snapshot_does_not_change_when_read_twice() {
     let backend = backend_with_two_trainers();
-    let mut scan = backend.scan().await.expect("the scan starts");
-
-    backend.show("fake-trainer-1");
-    backend.show("fake-trainer-1");
-
-    assert_eq!(
-        scan.next().await.expect("a sighting").id.as_str(),
-        "fake-trainer-1"
-    );
-    assert_eq!(
-        scan.next().await.expect("a sighting").id.as_str(),
-        "fake-trainer-1"
-    );
-}
-
-#[tokio::test]
-async fn dropping_a_scan_stops_it() {
-    let backend = backend_with_two_trainers();
-    let scan = backend.scan().await.expect("the scan starts");
-    assert_eq!(backend.active_scans(), 1);
-
-    drop(scan);
-
-    assert_eq!(backend.active_scans(), 0);
+    assert_eq!(backend.connected_trainers().await.unwrap().len(), 2);
+    assert_eq!(backend.connected_trainers().await.unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -89,7 +64,7 @@ async fn connecting_without_a_scan_yields_a_trainer_ready_to_ride() {
 }
 
 #[tokio::test]
-async fn a_trainer_without_target_power_is_refused_and_disconnected() {
+async fn a_trainer_without_target_power_is_refused_without_ending_the_system_link() {
     let backend = FakeBackend::new();
     backend.add_trainer(
         "fake-trainer-3",
@@ -111,6 +86,7 @@ async fn a_trainer_without_target_power_is_refused_and_disconnected() {
         *link.connection_state().borrow(),
         ConnectionState::Disconnected
     );
+    assert_eq!(backend.connected_trainers().await.unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -148,15 +124,32 @@ async fn a_trainer_that_refuses_control_is_held_by_another_app() {
         *link.connection_state().borrow(),
         ConnectionState::Disconnected
     );
+    assert_eq!(backend.connected_trainers().await.unwrap().len(), 2);
 }
 
 #[tokio::test]
-async fn bluetooth_off_fails_both_the_scan_and_the_connection() {
+async fn taking_the_system_link_down_drops_the_active_logical_trainer() {
+    let backend = backend_with_two_trainers();
+    let trainer = backend
+        .connect(&TrainerId::new("fake-trainer-1"))
+        .await
+        .unwrap();
+    let mut state = trainer.connection_state();
+
+    backend.set_system_connected("fake-trainer-1", false);
+
+    state.changed().await.unwrap();
+    assert_eq!(*state.borrow_and_update(), ConnectionState::Dropped);
+    assert_eq!(backend.connected_trainers().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn bluetooth_off_fails_the_snapshot_and_the_attachment() {
     let backend = backend_with_two_trainers();
     backend.set_bluetooth_available(false);
 
     assert_eq!(
-        backend.scan().await.err(),
+        backend.connected_trainers().await.err(),
         Some(TrainerError::BluetoothUnavailable)
     );
     assert_eq!(
