@@ -662,19 +662,7 @@ impl SimpleComponent for RideScreen {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             RideScreenInput::Tick => {
-                let was_over = matches!(
-                    self.session.ride().state(),
-                    RideState::Complete | RideState::Stopped
-                );
                 self.sync(&sender);
-                if !was_over
-                    && matches!(
-                        self.session.ride().state(),
-                        RideState::Complete | RideState::Stopped
-                    )
-                {
-                    self.report_ended(&sender);
-                }
                 // A drag that is still held keeps the view away, however long the rider holds it still.
                 if self.drag_origin.is_none() {
                     self.view_control.tick(self.clock.now());
@@ -752,9 +740,7 @@ impl SimpleComponent for RideScreen {
                     self.end_ride(&sender);
                     match asking.close {
                         Some(done) => self.flush(done),
-                        None => {
-                            let _ = sender.output(RideOutput::Leave);
-                        }
+                        None => self.leave_after_flush(&sender),
                     }
                 }
             }
@@ -764,11 +750,12 @@ impl SimpleComponent for RideScreen {
                     self.end_ride(&sender);
                     if response == RESTART {
                         let restart = RideOutput::Restart(test.workout, test.kind);
+                        let restart_sender = sender.clone();
                         self.after_flush(move || {
-                            let _ = sender.output(restart);
+                            let _ = restart_sender.output(restart);
                         });
                     } else {
-                        let _ = sender.output(RideOutput::Leave);
+                        self.leave_after_flush(&sender);
                     }
                 }
             }
@@ -820,6 +807,13 @@ impl SimpleComponent for RideScreen {
             }
             RideScreenInput::BackToNow => self.view_control.back_to_now(),
         }
+        // Any input can be the one that advances the ride to its end, so report completion from the common path.
+        if matches!(
+            self.session.ride().state(),
+            RideState::Complete | RideState::Stopped
+        ) {
+            self.report_ended(&sender);
+        }
         self.refresh();
     }
 
@@ -845,19 +839,31 @@ impl RideScreen {
     /// Ends the ride and tells the workspace to go back to the library.
     fn leave(&mut self, sender: &ComponentSender<Self>) {
         self.end_ride(sender);
-        let _ = sender.output(RideOutput::Leave);
+        self.leave_after_flush(sender);
+    }
+
+    /// Leaves the page once the ride's Stop has reached the trainer.
+    fn leave_after_flush(&self, sender: &ComponentSender<Self>) {
+        let sender = sender.clone();
+        self.after_flush(move || {
+            let _ = sender.output(RideOutput::Leave);
+        });
     }
 
     /// Ends the ride and reports it once, so the trainer status can stop tracking this ride.
     fn end_ride(&mut self, sender: &ComponentSender<Self>) {
-        self.report_ended(sender);
         self.session.stop();
+        self.report_ended(sender);
     }
 
     fn report_ended(&mut self, sender: &ComponentSender<Self>) {
         if !self.ended_reported {
             self.ended_reported = true;
-            let _ = sender.output(RideOutput::Ended);
+            let sender = sender.clone();
+            // The workspace enables Stop using trainer when it hears that the ride ended, so wait until the ride's Stop has reached the trainer.
+            self.after_flush(move || {
+                let _ = sender.output(RideOutput::Ended);
+            });
         }
     }
 

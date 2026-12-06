@@ -144,15 +144,24 @@ impl TrainerBackend for BluezBackend {
             let Ok(device) = adapter.device(address) else {
                 continue;
             };
-            if device.is_connected().await.ok() != Some(true)
-                || device.is_services_resolved().await.ok() != Some(true)
-                || !device
-                    .uuids()
-                    .await
-                    .ok()
-                    .flatten()
-                    .is_some_and(|uuids| uuids.contains(&FTMS_SERVICE))
-            {
+            let connected = device
+                .is_connected()
+                .await
+                .map_err(failed("checking whether the trainer is connected"))?;
+            if !connected {
+                continue;
+            }
+            let resolved = device.is_services_resolved().await.map_err(failed(
+                "checking whether the trainer's services are resolved",
+            ))?;
+            if !resolved {
+                continue;
+            }
+            let uuids = device
+                .uuids()
+                .await
+                .map_err(failed("reading the trainer's services"))?;
+            if !uuids.is_some_and(|uuids| uuids.contains(&FTMS_SERVICE)) {
                 continue;
             }
             let name = device

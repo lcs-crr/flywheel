@@ -107,7 +107,10 @@ pub enum TrainerStatusInput {
     Disconnect,
     Forget,
     RideActive(bool),
-    Available(Result<Vec<DiscoveredTrainer>, TrainerError>),
+    Available {
+        started_at: Instant,
+        result: Result<Vec<DiscoveredTrainer>, TrainerError>,
+    },
     Connected {
         generation: u64,
         device: DiscoveredTrainer,
@@ -185,6 +188,8 @@ pub struct TrainerStatus {
     ride_reconnect: Option<RideReconnect>,
     /// A message from an earlier FTMS session carries an older number and is ignored.
     generation: u64,
+    /// When the current FTMS session attached, so a listing that started earlier cannot end it.
+    attached_at: Option<Instant>,
     trainer: Option<Arc<dyn Trainer>>,
     dialog: Option<Controller<TrainerDialog>>,
     tasks: Tasks,
@@ -235,6 +240,7 @@ impl SimpleComponent for TrainerStatus {
             ride_active: false,
             ride_reconnect: None,
             generation: 0,
+            attached_at: None,
             trainer: None,
             dialog: None,
             tasks: Tasks::default(),
@@ -260,7 +266,9 @@ impl SimpleComponent for TrainerStatus {
             TrainerStatusInput::Disconnect => self.stop_using(false, &sender),
             TrainerStatusInput::Forget => self.stop_using(true, &sender),
             TrainerStatusInput::RideActive(active) => self.set_ride_active(active),
-            TrainerStatusInput::Available(result) => self.update_available(result, &sender),
+            TrainerStatusInput::Available { started_at, result } => {
+                self.update_available(started_at, result, &sender)
+            }
             TrainerStatusInput::Connected {
                 generation,
                 device,
@@ -372,8 +380,12 @@ impl TrainerStatus {
             tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
+                let started_at = Instant::now();
                 let result = backend.connected_trainers().await;
-                if input.send(TrainerStatusInput::Available(result)).is_err() {
+                if input
+                    .send(TrainerStatusInput::Available { started_at, result })
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -382,10 +394,19 @@ impl TrainerStatus {
 
     fn update_available(
         &mut self,
+        started_at: Instant,
         result: Result<Vec<DiscoveredTrainer>, TrainerError>,
         sender: &ComponentSender<Self>,
     ) {
         self.checking = false;
+        // A listing that started before the current session attached may omit the trainer that session is using.
+        if let Status::Connected(_) = &self.status
+            && self
+                .attached_at
+                .is_some_and(|attached_at| started_at < attached_at)
+        {
+            return;
+        }
         match result {
             Ok(mut trainers) => {
                 trainers.sort_by(|a, b| {
@@ -402,8 +423,7 @@ impl TrainerStatus {
                 }
             }
             Err(error) => {
-                self.available.clear();
-                self.lose_link(sender);
+                // A failed listing says nothing about the trainer's link. Keep the last snapshot and let the link state or a later successful listing decide whether the trainer is gone.
                 if self.availability_error.as_ref() != Some(&error) {
                     log::warn!("could not list system-connected trainers: {error}");
                 }
@@ -446,14 +466,15 @@ impl TrainerStatus {
 
     fn set_ride_active(&mut self, active: bool) {
         self.ride_active = active;
-        if !active && self.ride_reconnect.take().is_some() {
-            self.manual_selection_required = true;
-            if matches!(self.status, Status::Connecting(_)) {
-                self.generation += 1;
-                self.tasks.cancel_connect();
-                self.status = Status::Disconnected;
-            }
+        if !active
+            && self.ride_reconnect.take().is_some()
+            && matches!(self.status, Status::Connecting(_))
+        {
+            self.generation += 1;
+            self.tasks.cancel_connect();
+            self.status = Status::Disconnected;
         }
+        self.select_available();
     }
 
     fn connect(&mut self, device: DiscoveredTrainer, selection: Selection) {
@@ -465,6 +486,7 @@ impl TrainerStatus {
         self.generation += 1;
         self.error = None;
         self.reading = None;
+        self.attached_at = None;
         self.status = Status::Connecting(device.clone());
         let generation = self.generation;
         let backend = Arc::clone(&self.backend);
@@ -492,10 +514,11 @@ impl TrainerStatus {
             Ok(link) => {
                 if reconnecting {
                     log::info!("the trainer reconnected");
-                    self.ride_reconnect = None;
                 } else {
                     log::info!("the trainer connected");
                 }
+                self.ride_reconnect = None;
+                self.attached_at = Some(Instant::now());
                 let entry = RememberedTrainer {
                     id: device.id.as_str().to_owned(),
                     name: device.name.clone(),
@@ -524,6 +547,7 @@ impl TrainerStatus {
                     log::warn!("could not connect to the trainer: {error}");
                 }
                 self.status = Status::Disconnected;
+                self.attached_at = None;
                 self.error = Some(error);
             }
         }
@@ -585,6 +609,7 @@ impl TrainerStatus {
         self.generation += 1;
         self.tasks.stop_link();
         self.status = Status::Disconnected;
+        self.attached_at = None;
         self.reading = None;
         self.error = None;
         if let Some(trainer) = self.trainer.take() {
@@ -607,6 +632,7 @@ impl TrainerStatus {
             self.save_choices(sender);
         }
         self.manual_selection_required = true;
+        self.ride_reconnect = None;
         self.end_link();
         let _ = sender.output(TrainerStatusOutput::Disconnected);
     }
@@ -619,12 +645,11 @@ impl TrainerStatus {
         log::warn!("the trainer dropped the connection");
         self.available.retain(|device| device.id != id);
         self.tried_remembered = false;
-        if self.ride_active {
-            self.ride_reconnect = Some(RideReconnect {
-                id,
-                retry_at: Instant::now(),
-            });
-        }
+        // Record the loss even if the ride-active signal has not arrived yet: the ride may already be pausing, and it must recover when the same trainer returns.
+        self.ride_reconnect = Some(RideReconnect {
+            id,
+            retry_at: Instant::now(),
+        });
         self.end_link();
         let _ = sender.output(TrainerStatusOutput::Lost);
     }
