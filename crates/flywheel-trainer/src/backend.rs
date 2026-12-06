@@ -4,7 +4,6 @@ use std::fmt;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::mpsc;
 
 use crate::{Feature, Trainer, TrainerError};
 
@@ -32,7 +31,7 @@ impl fmt::Debug for TrainerId {
     }
 }
 
-/// A trainer that a scan has seen. Its name is what the rider reads in the list, and it is redacted from debug output.
+/// A system-connected trainer that is ready to attach over FTMS. Its name is what the rider reads in the list, and it is redacted from debug output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DiscoveredTrainer {
     pub id: TrainerId,
@@ -47,44 +46,12 @@ impl fmt::Debug for DiscoveredTrainer {
     }
 }
 
-/// A running scan. Trainers arrive through [`Scan::next`] as they are seen, and dropping the scan stops it.
-pub struct Scan {
-    found: mpsc::UnboundedReceiver<DiscoveredTrainer>,
-    stop: Option<Box<dyn FnOnce() + Send>>,
-}
-
-impl Scan {
-    /// Reads sightings from `found`. `stop` runs once, when the scan is dropped.
-    pub fn new(
-        found: mpsc::UnboundedReceiver<DiscoveredTrainer>,
-        stop: impl FnOnce() + Send + 'static,
-    ) -> Self {
-        Self {
-            found,
-            stop: Some(Box::new(stop)),
-        }
-    }
-
-    /// The next trainer seen, or `None` once the scan has ended.
-    pub async fn next(&mut self) -> Option<DiscoveredTrainer> {
-        self.found.recv().await
-    }
-}
-
-impl Drop for Scan {
-    fn drop(&mut self) {
-        if let Some(stop) = self.stop.take() {
-            stop();
-        }
-    }
-}
-
-/// Finds trainers and connects to one. The app holds one backend, and tests hold the fake.
+/// Lists trainers whose system Bluetooth link is already connected and attaches to one through FTMS. The app holds one backend, and tests hold the fake.
 #[async_trait]
 pub trait TrainerBackend: Send + Sync {
-    /// Starts looking for trainers. Each one is reported on the returned scan when it is seen, and a trainer seen twice is reported twice.
-    async fn scan(&self) -> Result<Scan, TrainerError>;
-    /// Connects to the trainer `id`, reads what it advertises, and asks for control. The trainer it returns is ready to ride.
+    /// Returns a snapshot of system-connected trainers whose FTMS services are resolved and exposed.
+    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError>;
+    /// Attaches logically to an already connected trainer `id`, reads what it advertises, and asks for control. It never establishes or ends the system Bluetooth link.
     async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError>;
 }
 

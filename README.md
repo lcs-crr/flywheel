@@ -19,6 +19,8 @@ Your settings are kept in a `flywheel` folder under your user config folder, and
 
 Flywheel drives the trainer through the standard Bluetooth Fitness Machine Service (FTMS) only, so it needs a trainer that supports FTMS, and BlueZ on Linux. See `docs/adr/0002-trainer-control-through-ftms-only.md`. It is not on Flathub yet: install a release bundle, as described under "Installing a release", or build the Flatpak yourself, as described under "Building a Flatpak".
 
+Connect your trainer in **GNOME Settings → Bluetooth**, then select it from the trainer button in Flywheel. If you have trouble connecting, see [Troubleshoot trainer connections](docs/trainer-connection-troubleshooting.md).
+
 ## Layout
 
 - `crates/flywheel-core`: the workout and ride model, the FTP tests and the file formats, with no GTK.

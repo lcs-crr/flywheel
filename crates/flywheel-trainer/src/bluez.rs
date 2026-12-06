@@ -5,16 +5,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bluer::gatt::remote::Characteristic;
-use bluer::{
-    Adapter, AdapterEvent, Address, Device, DeviceEvent, DeviceProperty, DiscoveryFilter,
-    DiscoveryTransport, ErrorKind, Session, Uuid,
-};
+use bluer::{Adapter, Address, Device, DeviceEvent, DeviceProperty, ErrorKind, Session, Uuid};
 use futures::{Stream, StreamExt};
-use tokio::sync::{Mutex as AsyncMutex, OnceCell, broadcast, mpsc, watch};
+use tokio::sync::{Mutex as AsyncMutex, OnceCell, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-use crate::backend::{DiscoveredTrainer, Scan, TrainerBackend, TrainerId, prepare};
+use crate::backend::{DiscoveredTrainer, TrainerBackend, TrainerId, prepare};
 use crate::ftms::{self, ControlRequest, ControlResponse};
 use crate::{ConnectionState, Feature, Features, Reading, SimulationParams, Trainer, TrainerError};
 
@@ -86,7 +83,7 @@ fn warn_failed(operation: &'static str, label: &'static str) {
     log::warn!("{operation} failed: {label}");
 }
 
-/// Turns a BlueZ failure while scanning or taking the adapter into the error that the rider sees, which is that Bluetooth cannot be used now. The failure is logged first, with the operation that failed.
+/// Turns a BlueZ failure while taking the adapter into the error that the rider sees, which is that Bluetooth cannot be used now. The failure is logged first, with the operation that failed.
 fn unavailable(operation: &'static str) -> impl FnOnce(bluer::Error) -> TrainerError {
     move |error| {
         warn_failed(operation, error_label(&error));
@@ -109,17 +106,7 @@ fn reported<T>(operation: &'static str, result: bluer::Result<T>) -> Option<T> {
         .ok()
 }
 
-/// Notes a failed disconnect at Info, not Warn. BlueZ refuses to disconnect a device that is already gone, which leaves the same state, so a refusal after a drop is expected and says nothing is wrong. The label is fixed, as for every bluer error.
-fn note_disconnect(result: bluer::Result<()>) {
-    if let Err(error) = result {
-        log::info!(
-            "disconnecting from the trainer failed: {}",
-            error_label(&error)
-        );
-    }
-}
-
-/// Scans and connects through the system's Bluetooth daemon. The session opens on first use, so building the backend touches nothing on D-Bus.
+/// Attaches to links managed by the system's Bluetooth daemon. The session opens on first use, so building the backend touches nothing on D-Bus.
 #[derive(Default)]
 pub struct BluezBackend {
     session: OnceCell<Session>,
@@ -130,51 +117,64 @@ impl BluezBackend {
         Self::default()
     }
 
-    /// The default adapter, which must be powered on.
-    async fn powered_adapter(&self) -> Result<Adapter, TrainerError> {
-        let session = self
-            .session
-            .get_or_try_init(Session::new)
-            .await
-            .map_err(unavailable("opening the Bluetooth session"))?;
-        let adapter = session
-            .default_adapter()
-            .await
-            .map_err(unavailable("finding the default adapter"))?;
-        if !adapter
-            .is_powered()
-            .await
-            .map_err(unavailable("checking whether the adapter is powered"))?
-        {
-            return Err(TrainerError::BluetoothUnavailable);
-        }
-        Ok(adapter)
+    /// The default adapter, if it is powered on.
+    async fn powered_adapter(&self) -> bluer::Result<Option<Adapter>> {
+        let session = self.session.get_or_try_init(Session::new).await?;
+        let adapter = session.default_adapter().await?;
+        Ok(adapter.is_powered().await?.then_some(adapter))
     }
 }
 
 #[async_trait]
 impl TrainerBackend for BluezBackend {
-    async fn scan(&self) -> Result<Scan, TrainerError> {
-        let adapter = self.powered_adapter().await?;
-        adapter
-            .set_discovery_filter(DiscoveryFilter {
-                uuids: [FTMS_SERVICE].into_iter().collect(),
-                transport: DiscoveryTransport::Le,
-                ..DiscoveryFilter::default()
-            })
+    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError> {
+        let bluetooth_unavailable = |_| TrainerError::BluetoothUnavailable;
+        let adapter = self
+            .powered_adapter()
             .await
-            .map_err(unavailable("setting the discovery filter"))?;
-        let events = adapter
-            .discover_devices()
+            .map_err(bluetooth_unavailable)?
+            .ok_or(TrainerError::BluetoothUnavailable)?;
+        let addresses = adapter
+            .device_addresses()
             .await
-            .map_err(unavailable("starting discovery"))?;
-        let (sender, found) = mpsc::unbounded_channel();
-        let task = tokio::spawn(report_trainers(adapter, events, sender));
-        Ok(Scan::new(found, move || task.abort()))
+            .map_err(bluetooth_unavailable)?;
+        let mut found = Vec::new();
+        // BlueZ can remove a device while we are reading its properties. Keep the rest of the list.
+        for address in addresses {
+            let Ok(device) = adapter.device(address) else {
+                continue;
+            };
+            if device.is_connected().await.ok() != Some(true)
+                || device.is_services_resolved().await.ok() != Some(true)
+                || !device
+                    .uuids()
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some_and(|uuids| uuids.contains(&FTMS_SERVICE))
+            {
+                continue;
+            }
+            let name = device
+                .name()
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "Unnamed trainer".to_owned());
+            found.push(DiscoveredTrainer {
+                id: TrainerId::new(address.to_string()),
+                name,
+            });
+        }
+        Ok(found)
     }
 
     async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError> {
-        let adapter = self.powered_adapter().await?;
+        let adapter = self
+            .powered_adapter()
+            .await
+            .map_err(unavailable("finding a powered Bluetooth adapter"))?
+            .ok_or(TrainerError::BluetoothUnavailable)?;
         let address: Address = id.as_str().parse().map_err(|_| {
             // The parse error carries the address text, so only a fixed label is logged.
             warn_failed("connecting to the trainer", "invalid address");
@@ -188,58 +188,15 @@ impl TrainerBackend for BluezBackend {
             .await
             .map_err(failed("checking whether the trainer is connected"))?
         {
-            device
-                .connect()
-                .await
-                .map_err(failed("connecting to the trainer"))?;
+            return Err(TrainerError::ConnectionFailed);
         }
-        let trainer = match BluezTrainer::open(device.clone()).await {
-            Ok(trainer) => trainer,
-            Err(error) => {
-                note_disconnect(device.disconnect().await);
-                return Err(error);
-            }
-        };
+        let trainer = BluezTrainer::open(device.clone()).await?;
         prepare(Arc::new(trainer)).await
-    }
-}
-
-/// Sends each FTMS device that the scan sees. Dropping the discovery stream ends the discovery, so aborting this task stops the scan.
-async fn report_trainers(
-    adapter: Adapter,
-    events: impl Stream<Item = AdapterEvent>,
-    sender: mpsc::UnboundedSender<DiscoveredTrainer>,
-) {
-    futures::pin_mut!(events);
-    while let Some(event) = events.next().await {
-        let AdapterEvent::DeviceAdded(address) = event else {
-            continue;
-        };
-        let Some(device) = reported("getting the device handle", adapter.device(address)) else {
-            continue;
-        };
-        let advertises_ftms = reported("reading the advertised services", device.uuids().await)
-            .flatten()
-            .is_some_and(|uuids| uuids.contains(&FTMS_SERVICE));
-        if !advertises_ftms {
-            continue;
-        }
-        let name = reported("reading the device's name", device.name().await)
-            .flatten()
-            .unwrap_or_else(|| "Unnamed trainer".to_owned());
-        let found = DiscoveredTrainer {
-            id: TrainerId::new(address.to_string()),
-            name,
-        };
-        if sender.send(found).is_err() {
-            return;
-        }
     }
 }
 
 /// A trainer connected over BlueZ. Tasks that the trainer owns pump its readings, its control answers and its link state, and they stop when it is dropped.
 pub struct BluezTrainer {
-    device: Device,
     features: Features,
     control_point: Characteristic,
     connection: watch::Sender<ConnectionState>,
@@ -282,7 +239,6 @@ impl BluezTrainer {
         ];
 
         Ok(Self {
-            device,
             features,
             control_point,
             connection,
@@ -311,8 +267,8 @@ impl BluezTrainer {
 
     /// Writes one request to the control point and waits for the answer that carries its opcode.
     async fn send(&self, request: ControlRequest) -> Result<(), TrainerError> {
-        self.require_connected()?;
         let _turn = self.requests.lock().await;
+        self.require_connected()?;
         let bytes = ftms::encode_control_request(request);
         let opcode = bytes.first().copied().unwrap_or_default();
         let mut answers = self.answers.subscribe();
@@ -378,8 +334,9 @@ impl Trainer for BluezTrainer {
 
     async fn disconnect(&self) -> Result<(), TrainerError> {
         self.connection.send_replace(ConnectionState::Disconnected);
-        // BlueZ refuses to disconnect a device that is already gone, which leaves the same state.
-        note_disconnect(self.device.disconnect().await);
+        for task in &self.tasks {
+            task.abort();
+        }
         Ok(())
     }
 }
@@ -478,21 +435,21 @@ fn log_answer(bytes: &[u8]) {
 
 /// Marks the link as dropped when BlueZ reports that the trainer went away without the rider asking. A disconnect the rider asked for has already been published, so it is left alone.
 async fn watch_link(device: Device, connection: watch::Sender<ConnectionState>) {
-    let Some(events) = reported("watching the trainer's link", device.events().await) else {
-        return;
-    };
-    futures::pin_mut!(events);
-    while let Some(event) = events.next().await {
-        if let DeviceEvent::PropertyChanged(DeviceProperty::Connected(false)) = event {
-            connection.send_if_modified(|state| {
-                let was_connected = *state == ConnectionState::Connected;
-                if was_connected {
-                    *state = ConnectionState::Dropped;
-                }
-                was_connected
-            });
+    if let Some(events) = reported("watching the trainer's link", device.events().await) {
+        futures::pin_mut!(events);
+        while let Some(event) = events.next().await {
+            if let DeviceEvent::PropertyChanged(DeviceProperty::Connected(false)) = event {
+                break;
+            }
         }
     }
+    connection.send_if_modified(|state| {
+        if *state != ConnectionState::Connected {
+            return false;
+        }
+        *state = ConnectionState::Dropped;
+        true
+    });
 }
 
 async fn wait_for_answer(

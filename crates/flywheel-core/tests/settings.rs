@@ -220,6 +220,7 @@ fn a_file_from_before_trainers_loads_with_no_remembered_trainer() {
     let settings = Settings::from_json(r#"{ "version": 1, "ftp": 240 }"#).expect("the file loads");
     assert_eq!(settings.ftp, ftp(240));
     assert_eq!(settings.trainer, None);
+    assert!(settings.trainer_history.is_empty());
 }
 
 #[test]
@@ -237,6 +238,23 @@ fn a_remembered_trainer_survives_a_json_round_trip() {
     let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
 
     assert_eq!(loaded, settings);
+}
+
+#[test]
+fn trainer_history_is_optional_and_survives_a_json_round_trip() {
+    let mut settings = Settings::new(ftp(250));
+    settings.trainer_history = vec![remembered()];
+
+    let loaded = Settings::from_json(&settings.to_json()).expect("the written JSON is valid");
+
+    assert_eq!(loaded, settings);
+}
+
+#[test]
+fn an_empty_trainer_history_is_omitted_from_settings_json() {
+    let value: serde_json::Value =
+        serde_json::from_str(&Settings::new(ftp(250)).to_json()).expect("the JSON parses");
+    assert!(value.get("trainer_history").is_none());
 }
 
 #[test]

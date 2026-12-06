@@ -94,6 +94,9 @@ pub struct Settings {
     /// The one trainer that Flywheel reconnects to at launch. Files from before trainers existed have none, and a file with none does not get the field when it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trainer: Option<RememberedTrainer>,
+    /// Trainers Flywheel has successfully used, in most-recently-used order. Files without a history load with none, and an empty history is omitted when written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trainer_history: Vec<RememberedTrainer>,
     /// The main window's size, and whether it was maximized, from the last time it was closed. Files from before this field existed have none, and a file with none does not get the field when it is written. A value that is not a window, such as a width that does not fit in 32 bits or a missing height, reads as none, so a size that cannot be read never costs the rider the rest of their settings.
     #[serde(
         default,
@@ -207,6 +210,7 @@ impl Settings {
             ftp,
             power_zones: Vec::new(),
             trainer: None,
+            trainer_history: Vec::new(),
             window: None,
         }
     }

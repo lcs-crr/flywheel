@@ -1,6 +1,7 @@
-//! The trainer dialog. It shows the view that the trainer status last sent it: the scan, a connection in progress, or the connected trainer with its live power and cadence. Its buttons pass the rider's choice back to the status, which holds the link, so closing the dialog leaves nothing running behind it.
+//! The trainer dialog. It shows system-connected trainers, a connection in progress, or the connected trainer with its live power and cadence. Its buttons pass the rider's choice back to the status, which holds the link, so closing the dialog leaves the selection in place.
 
 use adw::prelude::*;
+use flywheel_core::RememberedTrainer;
 use flywheel_trainer::{DiscoveredTrainer, Reading, TrainerError};
 use relm4::prelude::*;
 
@@ -22,7 +23,14 @@ pub struct View {
     /// The error of the last try, shown inline until the rider picks a trainer again.
     pub error: Option<TrainerError>,
     pub reading: Option<Reading>,
-    pub found: Vec<DiscoveredTrainer>,
+    /// Trainers currently reported by the system Bluetooth service.
+    pub available: Vec<DiscoveredTrainer>,
+    /// Previously used trainers that are not currently available.
+    pub unavailable: Vec<RememberedTrainer>,
+    /// Whether Stop and Forget are allowed while a ride is active.
+    pub can_stop: bool,
+    /// Whether the initial system trainer query is still running.
+    pub checking: bool,
 }
 
 /// What the dialog reacts to.
@@ -30,9 +38,9 @@ pub struct View {
 pub enum TrainerDialogInput {
     /// The trainer status sent a new view.
     Show(View),
-    /// The rider chose a trainer from the scan.
+    /// The rider chose a trainer with an active Bluetooth link.
     Pick(DiscoveredTrainer),
-    /// The rider pressed Disconnect.
+    /// The rider pressed Stop using trainer.
     Disconnect,
     /// The rider pressed Forget trainer.
     Forget,
@@ -52,8 +60,8 @@ pub enum TrainerDialogOutput {
 /// The trainer dialog. It holds only the last view that it was sent.
 pub struct TrainerDialog {
     view: View,
-    /// Whether the last message changed the devices in the scan list. The rows are rebuilt only then, because the status sends a view on every reading and a rebuild can swallow a click that is in progress.
-    found_changed: bool,
+    /// Whether the last message changed trainer choices. The rows are rebuilt only then, because the status sends a view on every reading and a rebuild can swallow a click that is in progress.
+    choices_changed: bool,
 }
 
 #[relm4::component(pub)]
@@ -90,14 +98,18 @@ impl SimpleComponent for TrainerDialog {
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 12,
                         #[watch]
-                        set_visible: model.scanning(),
+                        set_visible: model.choosing(),
                         gtk::Box {
                             set_spacing: 8,
                             gtk::Spinner {
-                                set_spinning: true,
+                                #[watch]
+                                set_spinning: model.view.checking,
+                                #[watch]
+                                set_visible: model.view.checking,
                             },
                             gtk::Label {
-                                set_label: "Looking for trainers",
+                                #[watch]
+                                set_label: if model.view.checking { "Checking for trainers" } else { "Available trainers" },
                                 set_xalign: 0.0,
                             },
                         },
@@ -106,6 +118,12 @@ impl SimpleComponent for TrainerDialog {
                             add_css_class: "boxed-list",
                             set_selection_mode: gtk::SelectionMode::None,
                         },
+                        gtk::Label {
+                            set_wrap: true,
+                            set_xalign: 0.0,
+                            set_label: "Connect your trainer in Bluetooth Settings to use it in Flywheel.",
+                        },
+                        gtk::LinkButton::with_label("https://github.com/lcs-crr/flywheel/blob/main/docs/trainer-connection-troubleshooting.md", "Troubleshoot trainer connection"),
                     },
                     gtk::Box {
                         set_spacing: 8,
@@ -145,11 +163,15 @@ impl SimpleComponent for TrainerDialog {
                             set_spacing: 8,
                             set_halign: gtk::Align::End,
                             gtk::Button {
-                                set_label: "Disconnect",
+                                set_label: "Stop using trainer",
+                                #[watch]
+                                set_sensitive: model.view.can_stop,
                                 connect_clicked => TrainerDialogInput::Disconnect,
                             },
                             gtk::Button {
                                 set_label: "Forget trainer",
+                                #[watch]
+                                set_sensitive: model.view.can_stop,
                                 connect_clicked => TrainerDialogInput::Forget,
                             },
                         },
@@ -166,17 +188,19 @@ impl SimpleComponent for TrainerDialog {
     ) -> ComponentParts<Self> {
         let model = TrainerDialog {
             view: init,
-            found_changed: true,
+            choices_changed: false,
         };
         let widgets = view_output!();
+        model.rebuild_rows(&widgets.rows, sender.input_sender());
         ComponentParts { model, widgets }
     }
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
-        self.found_changed = false;
+        self.choices_changed = false;
         match message {
             TrainerDialogInput::Show(view) => {
-                self.found_changed = self.view.found != view.found;
+                self.choices_changed = self.view.available != view.available
+                    || self.view.unavailable != view.unavailable;
                 self.view = view;
             }
             TrainerDialogInput::Pick(trainer) => {
@@ -195,30 +219,40 @@ impl SimpleComponent for TrainerDialog {
     }
 
     fn post_view() {
-        if !model.found_changed {
-            return;
+        if model.choices_changed {
+            model.rebuild_rows(rows, sender.input_sender());
         }
+    }
+}
+
+impl TrainerDialog {
+    fn rebuild_rows(&self, rows: &gtk::ListBox, input: &relm4::Sender<TrainerDialogInput>) {
         while let Some(child) = rows.first_child() {
             rows.remove(&child);
         }
-        for trainer in &model.view.found {
+        for trainer in &self.view.available {
             let row = adw::ActionRow::builder()
                 .title(trainer.name.as_str())
                 .activatable(true)
                 .build();
-            let input = sender.input_sender().clone();
+            let input = input.clone();
             let trainer = trainer.clone();
             row.connect_activated(move |_| {
                 let _ = input.send(TrainerDialogInput::Pick(trainer.clone()));
             });
             rows.append(&row);
         }
+        for trainer in &self.view.unavailable {
+            let row = adw::ActionRow::builder()
+                .title(trainer.name.as_str())
+                .subtitle("Disconnected")
+                .sensitive(false)
+                .build();
+            rows.append(&row);
+        }
     }
-}
 
-impl TrainerDialog {
-    /// Whether the dialog is waiting on a scan, with no trainer chosen.
-    fn scanning(&self) -> bool {
+    fn choosing(&self) -> bool {
         matches!(self.view.status, Status::Disconnected)
     }
 

@@ -10,7 +10,6 @@ use flywheel_core::{
     ExportError, Format, Ftp, FtpTest, PowerZone, Ride, Workout, WorkoutStore, built_in_workouts,
     export_workout, import_workout, plan, sort_workouts, unique_name,
 };
-use flywheel_trainer::DiscoveredTrainer;
 use flywheel_trainer::Features;
 use gtk::gio;
 use relm4::prelude::*;
@@ -69,6 +68,8 @@ pub enum WorkspaceInput {
     FtpChosen(Ftp),
     /// The rider pressed Stop on the ride page, or Back to library on its complete page.
     LeaveRide,
+    /// The ride ended, even if its results page is still open.
+    RideEnded,
     /// A page was popped off the navigation stack. The ride or the composer that the page belongs to is dropped.
     Popped(adw::NavigationPage),
     /// The FTP changed, so the composer shows the targets in new watts.
@@ -79,12 +80,8 @@ pub enum WorkspaceInput {
     TrainerConnected(ConnectedTrainer),
     /// The rider ended the trainer link, so a running ride pauses and says so, without trying to reconnect.
     TrainerDisconnected,
-    /// The trainer dropped the link on its own, so a running ride pauses and reconnects to the same trainer.
-    TrainerLost(DiscoveredTrainer),
-    /// A reconnect that the ride asked for failed, so the ride tries again later.
-    ReconnectFailed,
-    /// The ride asked to reconnect to the trainer that was lost. The workspace passes the request on to the trainer status.
-    RideReconnect(DiscoveredTrainer),
+    /// The trainer dropped the link on its own, so a running ride pauses until the rider reconnects in Bluetooth Settings.
+    TrainerLost,
     /// The window is closing. `done` is sent once the trainer has been told to stop, which is at once when no ride is running.
     Close(oneshot::Sender<()>),
     /// The rider chose workout files to import. Each one is read and saved, and a summary says what became of it.
@@ -102,8 +99,8 @@ pub enum WorkspaceInput {
 /// What the workspace asks of the rest of the window.
 #[derive(Debug)]
 pub enum WorkspaceOutput {
-    /// A running ride lost its trainer and asks for a reconnect to the same trainer.
-    Reconnect(DiscoveredTrainer),
+    /// Whether a ride is active, including while its complete page is still visible.
+    RideActive(bool),
     /// The rider chose to set the FTP to the score of a finished FTP test, so the main window saves it and tells the rest of the app.
     FtpChanged(Ftp),
 }
@@ -212,12 +209,13 @@ impl Workspace {
             })
             .forward(sender.input_sender(), |output| match output {
                 RideOutput::Leave => WorkspaceInput::LeaveRide,
-                RideOutput::Reconnect(device) => WorkspaceInput::RideReconnect(device),
+                RideOutput::Ended => WorkspaceInput::RideEnded,
                 RideOutput::FtpChosen(ftp) => WorkspaceInput::FtpChosen(ftp),
                 RideOutput::Restart(workout, test) => WorkspaceInput::RestartRide(workout, test),
             });
         self.navigation.push(controller.widget());
         self.ride = Some(controller);
+        let _ = sender.output(WorkspaceOutput::RideActive(true));
     }
 
     /// Saves an editable copy of the built-in FTP test with `id`, named like the test and numbered if a saved workout already has that name. The copy is not opened, and the library lists it.
@@ -520,6 +518,7 @@ impl SimpleComponent for Workspace {
                 let _ = sender.output(WorkspaceOutput::FtpChanged(ftp));
             }
             WorkspaceInput::LeaveRide => {
+                let _ = sender.output(WorkspaceOutput::RideActive(false));
                 self.navigation.pop_to_page(&self.library_page);
             }
             WorkspaceInput::Popped(page) => {
@@ -529,6 +528,7 @@ impl SimpleComponent for Workspace {
                     .is_some_and(|ride| ride.widget() == &page)
                 {
                     self.ride = None;
+                    let _ = sender.output(WorkspaceOutput::RideActive(false));
                 }
                 if self
                     .composer
@@ -559,27 +559,15 @@ impl SimpleComponent for Workspace {
                 self.trainer = Some(trainer);
                 self.set_trainer_connected(self.trainer_features());
             }
-            WorkspaceInput::TrainerDisconnected => {
+            WorkspaceInput::TrainerDisconnected | WorkspaceInput::TrainerLost => {
                 self.trainer = None;
                 if let Some(ride) = &self.ride {
-                    ride.emit(RideScreenInput::TrainerLost(None));
+                    ride.emit(RideScreenInput::TrainerLost);
                 }
                 self.set_trainer_connected(None);
             }
-            WorkspaceInput::TrainerLost(device) => {
-                self.trainer = None;
-                if let Some(ride) = &self.ride {
-                    ride.emit(RideScreenInput::TrainerLost(Some(device)));
-                }
-                self.set_trainer_connected(None);
-            }
-            WorkspaceInput::ReconnectFailed => {
-                if let Some(ride) = &self.ride {
-                    ride.emit(RideScreenInput::ReconnectFailed);
-                }
-            }
-            WorkspaceInput::RideReconnect(device) => {
-                let _ = sender.output(WorkspaceOutput::Reconnect(device));
+            WorkspaceInput::RideEnded => {
+                let _ = sender.output(WorkspaceOutput::RideActive(false));
             }
             WorkspaceInput::RestartRide(workout, test) => {
                 // The old ride has taken its stop, so its page leaves the stack and the test starts again on a fresh ride.

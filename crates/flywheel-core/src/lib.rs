@@ -11,7 +11,6 @@ mod power_log;
 mod power_trace;
 mod profile;
 mod readings;
-mod reconnect;
 mod ride;
 mod settings;
 mod store;
@@ -52,7 +51,6 @@ pub use profile::{
     time_ticks, time_ticks_between,
 };
 pub use readings::LiveReadings;
-pub use reconnect::retry_delay;
 pub use ride::{
     IntensityChange, IntervalPart, PartLabel, PartTarget, Plan, PlanError, PlannedBlock,
     PlannedPart, Ride, RideCommand, RideState, plan,

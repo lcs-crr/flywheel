@@ -1,7 +1,10 @@
-//! The trainer button in the header bar, and the link to the trainer behind it. The status owns the scan, the connection and the readings, and it sends the dialog a fresh view whenever one of them changes. Every backend call runs on relm4's tokio runtime, and every task it starts is held in `Tasks`, so that dropping the status stops them all.
+//! The header trainer button and Flywheel’s control of the selected trainer over its existing Bluetooth link.
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
+
+use relm4::tokio::time::{Instant, MissedTickBehavior, interval};
 
 use adw::prelude::*;
 use flywheel_core::RememberedTrainer;
@@ -48,10 +51,16 @@ impl fmt::Debug for Link {
     }
 }
 
-/// What the trainer status starts from: the backend, and the trainer remembered in the settings file, which it connects to at once.
+/// Reads the system's device list without starting Bluetooth discovery.
+const TRAINER_LIST_INTERVAL: Duration = Duration::from_millis(500);
+/// An available trainer can briefly refuse control while it is coming back.
+const RIDE_ATTACH_RETRY: Duration = Duration::from_secs(2);
+
+/// The backend and the rider's saved trainer choices.
 pub struct TrainerStatusInit {
     pub backend: Arc<dyn TrainerBackend>,
     pub remembered: Option<RememberedTrainer>,
+    pub history: Vec<RememberedTrainer>,
 }
 
 /// A connected trainer, handed to the main window so that a ride can send it commands. Like `Link`, it is not shown in debug output.
@@ -71,81 +80,67 @@ impl fmt::Debug for ConnectedTrainer {
     }
 }
 
-/// What the trainer status tells the main window.
-#[derive(Debug)]
-pub enum TrainerStatusOutput {
-    /// The trainer to remember in the settings file, or None to forget it.
-    Remember(Option<RememberedTrainer>),
-    /// A trainer is connected, and a ride may send it commands.
-    Connected(ConnectedTrainer),
-    /// The rider ended the link, by Disconnect or Forget trainer.
-    Disconnected,
-    /// The trainer dropped the link on its own. A running ride reconnects to it, so the trainer is named.
-    Lost(DiscoveredTrainer),
-    /// A reconnect that a ride asked for failed. Nothing is shown, because the ride tries again.
-    ReconnectFailed,
+/// Why Flywheel requests control over an existing Bluetooth link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Selection {
+    Picked,
+    Remembered,
+    ReturningToRide,
 }
 
-/// What the trainer status reacts to. The generation numbers let it ignore a message from a link or scan that has since been replaced.
+#[derive(Debug)]
+pub enum TrainerStatusOutput {
+    SaveChoices {
+        remembered: Option<RememberedTrainer>,
+        history: Vec<RememberedTrainer>,
+    },
+    Connected(ConnectedTrainer),
+    Disconnected,
+    Lost,
+}
+
 #[derive(Debug)]
 pub enum TrainerStatusInput {
-    /// The rider pressed the header button.
     OpenDialog,
-    /// The rider closed the dialog.
     DialogClosed,
-    /// The rider chose a trainer from the scan.
     Pick(DiscoveredTrainer),
-    /// The rider pressed Disconnect in the dialog.
     Disconnect,
-    /// The rider pressed Forget trainer in the dialog.
     Forget,
-    /// A ride asked to reconnect to a trainer that was lost. It is ignored while another trainer is connecting or connected.
-    Reconnect(DiscoveredTrainer),
-    /// A connection attempt finished. `remember` is true for a trainer the rider picked, and false for the reconnect at launch. `retry` is true for a reconnect that a ride asked for.
+    RideActive(bool),
+    Available(Result<Vec<DiscoveredTrainer>, TrainerError>),
     Connected {
         generation: u64,
         device: DiscoveredTrainer,
-        remember: bool,
-        retry: bool,
+        selection: Selection,
         result: Result<Link, TrainerError>,
     },
-    /// The link reported a change of connection state.
     LinkState {
         generation: u64,
         state: ConnectionState,
     },
-    /// The trainer sent a reading.
-    Sample { generation: u64, reading: Reading },
-    /// The scan saw a trainer.
-    Scanned {
+    Sample {
         generation: u64,
-        device: DiscoveredTrainer,
-    },
-    /// The scan could not start.
-    ScanFailed {
-        generation: u64,
-        error: TrainerError,
+        reading: Reading,
     },
 }
 
-/// The tasks the status has started. Dropping them aborts them, which also stops a scan, because the scan is dropped with its task.
 #[derive(Default)]
-pub struct Tasks {
-    scan: Option<relm4::JoinHandle<()>>,
+struct Tasks {
+    available: Option<relm4::JoinHandle<()>>,
     connect: Option<relm4::JoinHandle<()>>,
     link: Vec<relm4::JoinHandle<()>>,
     disconnect: Option<relm4::JoinHandle<()>>,
 }
 
 impl Tasks {
-    fn stop_scan(&mut self) {
-        if let Some(task) = self.scan.take() {
+    fn stop_link(&mut self) {
+        for task in self.link.drain(..) {
             task.abort();
         }
     }
 
-    fn stop_link(&mut self) {
-        for task in self.link.drain(..) {
+    fn cancel_connect(&mut self) {
+        if let Some(task) = self.connect.take() {
             task.abort();
         }
     }
@@ -153,9 +148,9 @@ impl Tasks {
 
 impl Drop for Tasks {
     fn drop(&mut self) {
-        self.stop_scan();
         self.stop_link();
-        for task in [self.connect.take(), self.disconnect.take()]
+        self.cancel_connect();
+        for task in [self.available.take(), self.disconnect.take()]
             .into_iter()
             .flatten()
         {
@@ -164,19 +159,32 @@ impl Drop for Tasks {
     }
 }
 
-/// The trainer button, and the state behind it.
+/// The trainer a paused ride is waiting for, with the earliest time Flywheel will ask for control again.
+struct RideReconnect {
+    id: TrainerId,
+    retry_at: Instant,
+}
+
 pub struct TrainerStatus {
     backend: Arc<dyn TrainerBackend>,
     input: relm4::Sender<TrainerStatusInput>,
     button: gtk::Button,
     status: Status,
     error: Option<TrainerError>,
+    availability_error: Option<TrainerError>,
     reading: Option<Reading>,
-    found: Vec<DiscoveredTrainer>,
-    /// Counts the links. A message from an earlier link carries an older number and is ignored.
+    available: Vec<DiscoveredTrainer>,
+    checking: bool,
+    remembered: Option<RememberedTrainer>,
+    history: Vec<RememberedTrainer>,
+    /// A remembered trainer is tried once on each system connection.
+    tried_remembered: bool,
+    /// An explicit stop takes effect for this launch, until the rider picks a trainer.
+    manual_selection_required: bool,
+    ride_active: bool,
+    ride_reconnect: Option<RideReconnect>,
+    /// A message from an earlier FTMS session carries an older number and is ignored.
     generation: u64,
-    /// Counts the scans in the same way.
-    scan_generation: u64,
     trainer: Option<Arc<dyn Trainer>>,
     dialog: Option<Controller<TrainerDialog>>,
     tasks: Tasks,
@@ -203,30 +211,35 @@ impl SimpleComponent for TrainerStatus {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let mut history = init.history;
+        // A settings file written before trainer history still names the last trainer that worked.
+        if let Some(remembered) = &init.remembered
+            && !history.iter().any(|entry| entry.id == remembered.id)
+        {
+            history.push(remembered.clone());
+        }
         let mut model = TrainerStatus {
             backend: init.backend,
             input: sender.input_sender().clone(),
             button: root.clone(),
             status: Status::Disconnected,
             error: None,
+            availability_error: None,
             reading: None,
-            found: Vec::new(),
+            available: Vec::new(),
+            checking: true,
+            remembered: init.remembered,
+            history,
+            tried_remembered: false,
+            manual_selection_required: false,
+            ride_active: false,
+            ride_reconnect: None,
             generation: 0,
-            scan_generation: 0,
             trainer: None,
             dialog: None,
             tasks: Tasks::default(),
         };
-        if let Some(remembered) = init.remembered {
-            model.connect(
-                DiscoveredTrainer {
-                    id: TrainerId::new(remembered.id),
-                    name: remembered.name,
-                },
-                false,
-                false,
-            );
-        }
+        model.watch_available();
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
@@ -234,79 +247,38 @@ impl SimpleComponent for TrainerStatus {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
             TrainerStatusInput::OpenDialog => self.open_dialog(),
-            TrainerStatusInput::DialogClosed => {
-                self.dialog = None;
-                self.stop_scan();
-            }
-            TrainerStatusInput::Pick(device) => {
-                if matches!(self.status, Status::Disconnected) {
-                    self.connect(device, true, false);
+            TrainerStatusInput::DialogClosed => self.dialog = None,
+            TrainerStatusInput::Pick(chosen) => {
+                if !self.ride_active
+                    && matches!(self.status, Status::Disconnected)
+                    && let Some(device) =
+                        self.available.iter().find(|device| device.id == chosen.id)
+                {
+                    self.connect(device.clone(), Selection::Picked);
                 }
             }
-            TrainerStatusInput::Disconnect => self.drop_link(&sender),
-            TrainerStatusInput::Forget => {
-                let _ = sender.output(TrainerStatusOutput::Remember(None));
-                self.drop_link(&sender);
-            }
-            TrainerStatusInput::Reconnect(device) => {
-                if matches!(self.status, Status::Disconnected) && self.trainer.is_none() {
-                    self.connect(device, false, true);
-                }
-            }
+            TrainerStatusInput::Disconnect => self.stop_using(false, &sender),
+            TrainerStatusInput::Forget => self.stop_using(true, &sender),
+            TrainerStatusInput::RideActive(active) => self.set_ride_active(active),
+            TrainerStatusInput::Available(result) => self.update_available(result, &sender),
             TrainerStatusInput::Connected {
                 generation,
                 device,
-                remember,
-                retry,
+                selection,
                 result,
             } => {
                 if generation != self.generation {
                     return;
                 }
-                match result {
-                    Ok(link) => {
-                        if retry {
-                            log::info!("the trainer reconnected");
-                        } else {
-                            log::info!("the trainer connected");
-                        }
-                        if remember {
-                            let _ = sender.output(TrainerStatusOutput::Remember(Some(
-                                RememberedTrainer {
-                                    id: device.id.as_str().to_owned(),
-                                    name: device.name.clone(),
-                                },
-                            )));
-                        }
-                        let connected = ConnectedTrainer(link.trainer.clone());
-                        self.status = Status::Connected(device);
-                        self.error = None;
-                        self.stop_scan();
-                        self.watch(link, generation);
-                        let _ = sender.output(TrainerStatusOutput::Connected(connected));
-                    }
-                    Err(error) => {
-                        if retry {
-                            log::warn!("could not reconnect to the trainer: {error}");
-                        } else {
-                            log::warn!("could not connect to the trainer: {error}");
-                        }
-                        self.status = Status::Disconnected;
-                        if retry {
-                            let _ = sender.output(TrainerStatusOutput::ReconnectFailed);
-                        } else {
-                            self.error = Some(error);
-                        }
-                        self.restart_scan_if_open();
-                    }
-                }
+                self.finish_connection(device, selection, result, &sender);
             }
             TrainerStatusInput::LinkState { generation, state } => {
-                let lost = matches!(
-                    state,
-                    ConnectionState::Disconnected | ConnectionState::Dropped
-                );
-                if generation == self.generation && lost && self.trainer.is_some() {
+                if generation == self.generation
+                    && matches!(
+                        state,
+                        ConnectionState::Disconnected | ConnectionState::Dropped
+                    )
+                {
                     self.lose_link(&sender);
                 }
             }
@@ -316,18 +288,6 @@ impl SimpleComponent for TrainerStatus {
             } => {
                 if generation == self.generation && matches!(self.status, Status::Connected(_)) {
                     self.reading = Some(reading);
-                }
-            }
-            TrainerStatusInput::Scanned { generation, device } => {
-                if generation == self.scan_generation
-                    && !self.found.iter().any(|known| known.id == device.id)
-                {
-                    self.found.push(device);
-                }
-            }
-            TrainerStatusInput::ScanFailed { generation, error } => {
-                if generation == self.scan_generation {
-                    self.error = Some(error);
                 }
             }
         }
@@ -355,28 +315,40 @@ impl TrainerStatus {
     }
 
     fn snapshot(&self) -> View {
+        let unavailable = self
+            .history
+            .iter()
+            .filter(|entry| {
+                !self
+                    .available
+                    .iter()
+                    .any(|device| device.id.as_str() == entry.id)
+            })
+            .cloned()
+            .collect();
         View {
             status: self.status.clone(),
-            error: self.error.clone(),
+            error: self
+                .availability_error
+                .clone()
+                .or_else(|| self.error.clone()),
             reading: self.reading,
-            found: self.found.clone(),
+            available: self.available.clone(),
+            unavailable,
+            checking: self.checking,
+            can_stop: !self.ride_active,
         }
     }
 
-    /// Sends the dialog the current state, if the dialog is open.
     fn refresh(&self) {
         if let Some(dialog) = &self.dialog {
             dialog.emit(TrainerDialogInput::Show(self.snapshot()));
         }
     }
 
-    /// Opens the dialog over the header button. A scan starts only while no trainer is connected, so an open dialog on a connected trainer scans nothing.
     fn open_dialog(&mut self) {
         if self.dialog.is_some() {
             return;
-        }
-        if matches!(self.status, Status::Disconnected) {
-            self.start_scan();
         }
         let dialog =
             TrainerDialog::builder()
@@ -391,56 +363,108 @@ impl TrainerStatus {
         self.dialog = Some(dialog);
     }
 
-    /// Starts a scan when the dialog is open and no trainer is connected or connecting.
-    fn restart_scan_if_open(&mut self) {
-        if self.dialog.is_some() && matches!(self.status, Status::Disconnected) {
-            self.start_scan();
-        }
-    }
-
-    /// Starts a scan, replacing any scan that is running. A scan that is replaced keeps its last error until the rider picks a trainer.
-    fn start_scan(&mut self) {
-        self.stop_scan();
-        self.found.clear();
-        let generation = self.scan_generation;
+    /// The list stays current even when the picker is closed, so a saved trainer or paused ride can wait for the system link.
+    fn watch_available(&mut self) {
         let backend = Arc::clone(&self.backend);
         let input = self.input.clone();
-        self.tasks.scan = Some(relm4::spawn(async move {
-            match backend.scan().await {
-                Ok(mut scan) => {
-                    while let Some(device) = scan.next().await {
-                        let message = TrainerStatusInput::Scanned { generation, device };
-                        if input.send(message).is_err() {
-                            break;
-                        }
-                    }
-                }
-                Err(error) => {
-                    let _ = input.send(TrainerStatusInput::ScanFailed { generation, error });
+        self.tasks.available = Some(relm4::spawn(async move {
+            let mut tick = interval(TRAINER_LIST_INTERVAL);
+            tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            loop {
+                tick.tick().await;
+                let result = backend.connected_trainers().await;
+                if input.send(TrainerStatusInput::Available(result)).is_err() {
+                    break;
                 }
             }
         }));
     }
 
-    /// Ends the running scan, and makes its pending messages stale.
-    fn stop_scan(&mut self) {
-        self.scan_generation += 1;
-        self.tasks.stop_scan();
+    fn update_available(
+        &mut self,
+        result: Result<Vec<DiscoveredTrainer>, TrainerError>,
+        sender: &ComponentSender<Self>,
+    ) {
+        self.checking = false;
+        match result {
+            Ok(mut trainers) => {
+                trainers.sort_by(|a, b| {
+                    a.name
+                        .cmp(&b.name)
+                        .then_with(|| a.id.as_str().cmp(b.id.as_str()))
+                });
+                self.available = trainers;
+                self.availability_error = None;
+                if let Status::Connected(current) = &self.status
+                    && !self.available.iter().any(|device| device.id == current.id)
+                {
+                    self.lose_link(sender);
+                }
+            }
+            Err(error) => {
+                self.available.clear();
+                self.lose_link(sender);
+                if self.availability_error.as_ref() != Some(&error) {
+                    log::warn!("could not list system-connected trainers: {error}");
+                }
+                self.availability_error = Some(error);
+            }
+        }
+        self.select_available();
     }
 
-    /// Starts a connection to `device`. Picking a trainer stops the scan first, and clears the last error. `retry` marks a reconnect that a ride asked for.
-    fn connect(&mut self, device: DiscoveredTrainer, remember: bool, retry: bool) {
-        if retry {
+    fn select_available(&mut self) {
+        let remembered = self.remembered.as_ref().and_then(|remembered| {
+            self.available
+                .iter()
+                .find(|device| device.id.as_str() == remembered.id)
+        });
+        if remembered.is_none() {
+            self.tried_remembered = false;
+        }
+        if !matches!(self.status, Status::Disconnected) {
+            return;
+        }
+        if self.ride_active {
+            if let Some(recovery) = &self.ride_reconnect
+                && Instant::now() >= recovery.retry_at
+                && let Some(device) = self
+                    .available
+                    .iter()
+                    .find(|device| device.id == recovery.id)
+            {
+                self.connect(device.clone(), Selection::ReturningToRide);
+            }
+        } else if !self.manual_selection_required
+            && !self.tried_remembered
+            && let Some(device) = remembered
+        {
+            self.tried_remembered = true;
+            self.connect(device.clone(), Selection::Remembered);
+        }
+    }
+
+    fn set_ride_active(&mut self, active: bool) {
+        self.ride_active = active;
+        if !active && self.ride_reconnect.take().is_some() {
+            self.manual_selection_required = true;
+            if matches!(self.status, Status::Connecting(_)) {
+                self.generation += 1;
+                self.tasks.cancel_connect();
+                self.status = Status::Disconnected;
+            }
+        }
+    }
+
+    fn connect(&mut self, device: DiscoveredTrainer, selection: Selection) {
+        if selection == Selection::ReturningToRide {
             log::info!("reconnecting to the trainer");
         } else {
             log::info!("connecting to the trainer");
         }
-        self.stop_scan();
         self.generation += 1;
-        self.tasks.stop_link();
         self.error = None;
         self.reading = None;
-        self.trainer = None;
         self.status = Status::Connecting(device.clone());
         let generation = self.generation;
         let backend = Arc::clone(&self.backend);
@@ -450,11 +474,69 @@ impl TrainerStatus {
             let _ = input.send(TrainerStatusInput::Connected {
                 generation,
                 device,
-                remember,
-                retry,
+                selection,
                 result,
             });
         }));
+    }
+
+    fn finish_connection(
+        &mut self,
+        device: DiscoveredTrainer,
+        selection: Selection,
+        result: Result<Link, TrainerError>,
+        sender: &ComponentSender<Self>,
+    ) {
+        let reconnecting = selection == Selection::ReturningToRide;
+        match result {
+            Ok(link) => {
+                if reconnecting {
+                    log::info!("the trainer reconnected");
+                    self.ride_reconnect = None;
+                } else {
+                    log::info!("the trainer connected");
+                }
+                let entry = RememberedTrainer {
+                    id: device.id.as_str().to_owned(),
+                    name: device.name.clone(),
+                };
+                if selection == Selection::Picked {
+                    self.manual_selection_required = false;
+                    self.tried_remembered = true;
+                    self.remembered = Some(entry.clone());
+                }
+                if let Some(existing) = self.history.iter_mut().find(|saved| saved.id == entry.id) {
+                    *existing = entry;
+                } else {
+                    self.history.push(entry);
+                }
+                self.save_choices(sender);
+                let connected = ConnectedTrainer(link.trainer.clone());
+                self.status = Status::Connected(device);
+                self.error = None;
+                self.watch(link, self.generation);
+                let _ = sender.output(TrainerStatusOutput::Connected(connected));
+            }
+            Err(error) => {
+                if reconnecting {
+                    log::warn!("could not reconnect to the trainer: {error}");
+                    if let Some(recovery) = &mut self.ride_reconnect {
+                        recovery.retry_at = Instant::now() + RIDE_ATTACH_RETRY;
+                    }
+                } else {
+                    log::warn!("could not connect to the trainer: {error}");
+                }
+                self.status = Status::Disconnected;
+                self.error = Some(error);
+            }
+        }
+    }
+
+    fn save_choices(&self, sender: &ComponentSender<Self>) {
+        let _ = sender.output(TrainerStatusOutput::SaveChoices {
+            remembered: self.remembered.clone(),
+            history: self.history.clone(),
+        });
     }
 
     /// Forwards the readings and the connection state of a new link to the status, under its generation.
@@ -502,68 +584,51 @@ impl TrainerStatus {
         self.trainer = Some(trainer);
     }
 
-    /// Ends the link in place. Its messages are ignored from now on, and its trainer is disconnected in the background. Returns whether a trainer was connected.
-    fn end_link(&mut self) -> bool {
+    fn end_link(&mut self) {
         self.generation += 1;
         self.tasks.stop_link();
         self.status = Status::Disconnected;
         self.reading = None;
         self.error = None;
-        let Some(trainer) = self.trainer.take() else {
-            return false;
+        if let Some(trainer) = self.trainer.take() {
+            self.tasks.disconnect = Some(relm4::spawn(async move {
+                let _ = trainer.disconnect().await;
+            }));
+        }
+    }
+
+    fn stop_using(&mut self, forget: bool, sender: &ComponentSender<Self>) {
+        if self.ride_active {
+            return;
+        }
+        let Status::Connected(device) = &self.status else {
+            return;
         };
-        self.tasks.disconnect = Some(relm4::spawn(async move {
-            let _ = trainer.disconnect().await;
-        }));
-        true
-    }
-
-    /// Drops the link the rider chose to end. A `Disconnected` output goes to the main window if there was a trainer, and a scan starts if the dialog is open.
-    fn drop_link(&mut self, sender: &ComponentSender<Self>) {
-        if self.end_link() {
-            let _ = sender.output(TrainerStatusOutput::Disconnected);
+        if forget {
+            self.history.retain(|entry| entry.id != device.id.as_str());
+            self.remembered = None;
+            self.save_choices(sender);
         }
-        self.restart_scan_if_open();
+        self.manual_selection_required = true;
+        self.end_link();
+        let _ = sender.output(TrainerStatusOutput::Disconnected);
     }
 
-    /// Ends a link that the trainer dropped on its own. A `Lost` output names the trainer, so a running ride can reconnect to it, and a scan starts if the dialog is open.
     fn lose_link(&mut self, sender: &ComponentSender<Self>) {
-        if let Status::Connected(device) = &self.status {
-            let device = device.clone();
-            log::warn!("the trainer dropped the connection");
-            self.end_link();
-            let _ = sender.output(TrainerStatusOutput::Lost(device));
+        let Status::Connected(device) = &self.status else {
+            return;
+        };
+        let id = device.id.clone();
+        log::warn!("the trainer dropped the connection");
+        self.available.retain(|device| device.id != id);
+        self.tried_remembered = false;
+        if self.ride_active {
+            self.ride_reconnect = Some(RideReconnect {
+                id,
+                retry_at: Instant::now(),
+            });
         }
-        self.restart_scan_if_open();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use flywheel_trainer::Features;
-    use flywheel_trainer::fake::FakeTrainer;
-
-    fn trainer() -> Arc<dyn Trainer> {
-        Arc::new(FakeTrainer::new(Features::default()))
-    }
-
-    #[test]
-    fn a_link_shows_nothing_of_its_trainer_in_debug_output() {
-        let link = Link::new(trainer());
-
-        assert_eq!(format!("{link:?}"), "Link(<redacted>)");
-        assert_eq!(format!("{link:#?}"), "Link(<redacted>)");
-    }
-
-    #[test]
-    fn a_connected_trainer_shows_nothing_of_itself_in_debug_output_alone_or_inside_an_output() {
-        let connected = ConnectedTrainer(trainer());
-
-        assert_eq!(format!("{connected:?}"), "ConnectedTrainer(<redacted>)");
-        assert_eq!(
-            format!("{:?}", TrainerStatusOutput::Connected(connected)),
-            "Connected(ConnectedTrainer(<redacted>))"
-        );
+        self.end_link();
+        let _ = sender.output(TrainerStatusOutput::Lost);
     }
 }

@@ -27,8 +27,8 @@ use flywheel_core::{
     Format, Ftp, LoadOutcome, PowerZone, RememberedTrainer, RememberedWindow, Settings,
     SettingsError, SettingsStore,
 };
+use flywheel_trainer::TrainerBackend;
 use flywheel_trainer::bluez::BluezBackend;
-use flywheel_trainer::{DiscoveredTrainer, TrainerBackend};
 use gtk::{gdk, gio, glib};
 use relm4::component::ComponentBuilder;
 use relm4::prelude::*;
@@ -56,7 +56,7 @@ pub struct MainWindowInit {
     pub settings_path: PathBuf,
     /// The folder of the workout files. The app puts it in the user's data folder.
     pub workouts_dir: PathBuf,
-    /// The Bluetooth backend that finds and connects to trainers. The app passes the BlueZ backend, and tests pass a fake.
+    /// The backend that finds system-connected trainers and obtains FTMS control. The app passes the BlueZ backend, and tests pass a fake.
     pub trainer_backend: Arc<dyn TrainerBackend>,
     /// The clock that a ride reads its time from. The app passes the system's clock, and tests pass a clock that they move by hand.
     pub ride_clock: Arc<dyn RideClock>,
@@ -74,7 +74,7 @@ pub struct MainWindow {
     closed: Rc<Cell<bool>>,
     /// The settings as they are in memory. They are written whole, so every field that is changed here keeps the others.
     settings: Option<Settings>,
-    /// The trainer status behind the header button, which a ride asks to reconnect a lost trainer through.
+    /// The trainer status behind the header button, which follows the system link during a ride.
     trainer_status: Controller<TrainerStatus>,
     /// The workspace that holds the library and the composer. It is the window's content.
     workspace: Controller<Workspace>,
@@ -96,11 +96,14 @@ pub enum MainInput {
     PowerZonesChanged(Vec<PowerZone>),
     /// The rider closed Preferences.
     PreferencesClosed,
-    /// The trainer status picked a trainer to remember, or forgot the remembered one.
-    TrainerRemembered(Option<RememberedTrainer>),
+    /// The rider’s saved selection and trainers that Flywheel has used.
+    TrainerChoices {
+        remembered: Option<RememberedTrainer>,
+        history: Vec<RememberedTrainer>,
+    },
     /// A trainer is connected, so the workspace can start a ride on it.
     TrainerConnected(ConnectedTrainer),
-    /// The rider ended the trainer link, so a running ride pauses and says so.
+    /// The rider stopped using a trainer between rides.
     TrainerDisconnected,
     /// The rider chose workout files in the import dialog, which the workspace reads and saves. The tests send this in place of the dialog, which they cannot open.
     ImportFiles(Vec<PathBuf>),
@@ -110,12 +113,10 @@ pub enum MainInput {
         format: Format,
         path: PathBuf,
     },
-    /// The trainer dropped the link, so a running ride pauses and reconnects to it.
-    TrainerLost(DiscoveredTrainer),
-    /// A reconnect that a ride asked for failed, so the ride tries again later.
-    ReconnectFailed,
-    /// A running ride asked to reconnect to the lost trainer.
-    Reconnect(DiscoveredTrainer),
+    /// The trainer dropped the Bluetooth link, so a running ride pauses.
+    TrainerLost,
+    /// The workspace started or finished a ride.
+    RideActive(bool),
     /// The window asked to close. A running ride stops the trainer first, and then the window closes.
     CloseRequested,
     /// The window is ready to close, because a running ride has stopped the trainer or there was no ride. It remembers its size and then closes.
@@ -164,13 +165,21 @@ impl SimpleComponent for MainWindow {
             .launch(TrainerStatusInit {
                 backend: init.trainer_backend,
                 remembered,
+                history: settings
+                    .as_ref()
+                    .map_or_else(Vec::new, |settings| settings.trainer_history.clone()),
             })
             .forward(sender.input_sender(), |output| match output {
-                TrainerStatusOutput::Remember(trainer) => MainInput::TrainerRemembered(trainer),
+                TrainerStatusOutput::SaveChoices {
+                    remembered,
+                    history,
+                } => MainInput::TrainerChoices {
+                    remembered,
+                    history,
+                },
                 TrainerStatusOutput::Connected(trainer) => MainInput::TrainerConnected(trainer),
                 TrainerStatusOutput::Disconnected => MainInput::TrainerDisconnected,
-                TrainerStatusOutput::Lost(device) => MainInput::TrainerLost(device),
-                TrainerStatusOutput::ReconnectFailed => MainInput::ReconnectFailed,
+                TrainerStatusOutput::Lost => MainInput::TrainerLost,
             });
 
         let workspace = Workspace::builder()
@@ -185,7 +194,7 @@ impl SimpleComponent for MainWindow {
                 screen_keeper: init.screen_keeper,
             })
             .forward(sender.input_sender(), |output| match output {
-                WorkspaceOutput::Reconnect(device) => MainInput::Reconnect(device),
+                WorkspaceOutput::RideActive(active) => MainInput::RideActive(active),
                 WorkspaceOutput::FtpChanged(ftp) => MainInput::FtpChanged(ftp),
             });
 
@@ -275,7 +284,12 @@ impl SimpleComponent for MainWindow {
             MainInput::FtpChanged(ftp) => self.set_ftp(ftp),
             MainInput::PowerZonesChanged(zones) => self.set_power_zones(zones),
             MainInput::PreferencesClosed => self.preferences = None,
-            MainInput::TrainerRemembered(trainer) => self.set_trainer(trainer),
+            MainInput::TrainerChoices {
+                remembered,
+                history,
+            } => {
+                self.save_trainer_choices(remembered, history);
+            }
             MainInput::TrainerConnected(trainer) => {
                 self.workspace
                     .emit(WorkspaceInput::TrainerConnected(trainer));
@@ -288,15 +302,12 @@ impl SimpleComponent for MainWindow {
                 self.workspace
                     .emit(WorkspaceInput::ExportTo { id, format, path });
             }
-            MainInput::TrainerLost(device) => {
-                self.workspace.emit(WorkspaceInput::TrainerLost(device));
+            MainInput::TrainerLost => {
+                self.workspace.emit(WorkspaceInput::TrainerLost);
             }
-            MainInput::ReconnectFailed => {
-                self.workspace.emit(WorkspaceInput::ReconnectFailed);
-            }
-            MainInput::Reconnect(device) => {
+            MainInput::RideActive(active) => {
                 self.trainer_status
-                    .emit(TrainerStatusInput::Reconnect(device));
+                    .emit(TrainerStatusInput::RideActive(active));
             }
             MainInput::CloseRequested => {
                 let (done, stopped) = relm4::tokio::sync::oneshot::channel();
@@ -342,14 +353,21 @@ impl MainWindow {
         self.workspace.emit(WorkspaceInput::SetPowerZones(zones));
     }
 
-    /// Sets the remembered trainer, or clears it, and writes the settings. Nothing can be written before the settings exist, which is only while the first-launch prompt is open.
-    fn set_trainer(&mut self, trainer: Option<RememberedTrainer>) {
+    /// Saves the remembered trainer and the history together.
+    fn save_trainer_choices(
+        &mut self,
+        remembered: Option<RememberedTrainer>,
+        history: Vec<RememberedTrainer>,
+    ) {
         let Some(settings) = self.settings.as_mut() else {
             log::warn!("the trainer is not remembered, because there are no settings yet");
             return;
         };
-        settings.trainer = trainer;
-        self.save();
+        if settings.trainer != remembered || settings.trainer_history != history {
+            settings.trainer = remembered;
+            settings.trainer_history = history;
+            self.save();
+        }
     }
 
     /// Remembers the size of the main window and whether it is maximized, which the next launch opens at, and writes the settings. The size is the default size, which stays at the size the window had while it was not maximized. A size too small to count is not remembered, and nothing is written while there are no settings yet, which is only while the first-launch prompt is open. A saved size larger than the monitor is kept while the rider has not changed it, because the window system clamps it, see [`RememberedWindow::at_close`]. Nothing is written either when the settings already hold what the window has, so closing a window that was not resized leaves the file as it was.

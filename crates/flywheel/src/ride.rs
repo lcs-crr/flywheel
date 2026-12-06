@@ -174,11 +174,6 @@ impl Session {
         self.queue.flushed()
     }
 
-    /// The clock's reading now, which a retry to reconnect a lost trainer is timed by.
-    pub fn now(&self) -> Duration {
-        self.clock.now()
-    }
-
     /// Sends the commands from now on to `queue`, which is the queue of the trainer that replaced a lost one. The new trainer is not started on its own: it takes the commands that the ride sends next, such as the Resume that the rider presses.
     pub fn switch_trainer(&mut self, queue: CommandQueue) {
         self.queue = queue;

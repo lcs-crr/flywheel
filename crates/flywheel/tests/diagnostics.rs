@@ -173,14 +173,9 @@ fn trainer_row(window: &impl IsA<gtk::Widget>) -> Option<adw::ActionRow> {
 }
 
 /// Connects the test trainer from the trainer dialog, as the rider does.
-fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow, backend: &FakeBackend) {
+fn connect_trainer(ui: &Ui, window: &adw::ApplicationWindow) {
     let button = status_button(window).expect("the header bar shows the trainer button");
     click(&button);
-    assert!(
-        ui.wait_until(SHOWN_DEADLINE, || backend.active_scans() == 1),
-        "the trainer dialog does not start a scan"
-    );
-    backend.show(TRAINER_ID);
     assert!(
         ui.wait_until(SHOWN_DEADLINE, || trainer_row(window).is_some()),
         "the trainer dialog does not list the trainer"
@@ -334,7 +329,7 @@ fn remember_without_settings_scenario(ui: &Ui, output: &Capture) {
         "a missing settings file does not ask for the FTP"
     );
 
-    connect_trainer(ui, window, &backend);
+    connect_trainer(ui, window);
     expect_output(
         ui,
         output,
@@ -458,7 +453,7 @@ fn refused_target_scenario(ui: &Ui, output: &Capture) {
         clock.clone(),
     );
     let window = controller.widget();
-    connect_trainer(ui, window, &backend);
+    connect_trainer(ui, window);
     backend
         .last_connected()
         .expect("the trainer is connected")
