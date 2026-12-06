@@ -11,7 +11,7 @@ use tokio::sync::{Mutex as AsyncMutex, OnceCell, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-use crate::backend::{DiscoveredTrainer, TrainerBackend, TrainerId, prepare};
+use crate::backend::{SystemTrainer, TrainerBackend, TrainerId, prepare};
 use crate::ftms::{self, ControlRequest, ControlResponse};
 use crate::{ConnectionState, Feature, Features, Reading, SimulationParams, Trainer, TrainerError};
 
@@ -127,7 +127,7 @@ impl BluezBackend {
 
 #[async_trait]
 impl TrainerBackend for BluezBackend {
-    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError> {
+    async fn connected_trainers(&self) -> Result<Vec<SystemTrainer>, TrainerError> {
         let bluetooth_unavailable = |_| TrainerError::BluetoothUnavailable;
         let adapter = self
             .powered_adapter()
@@ -139,7 +139,7 @@ impl TrainerBackend for BluezBackend {
             .await
             .map_err(bluetooth_unavailable)?;
         let mut found = Vec::new();
-        // BlueZ can remove a device while we are reading its properties. Keep the rest of the list.
+        // A device can be gone by the time its handle is opened, so that one is skipped. Any other read failure fails the whole snapshot, which the trainer status treats as unknown: it keeps the last list rather than mistaking a failed read for an empty one.
         for address in addresses {
             let Ok(device) = adapter.device(address) else {
                 continue;
@@ -170,7 +170,7 @@ impl TrainerBackend for BluezBackend {
                 .ok()
                 .flatten()
                 .unwrap_or_else(|| "Unnamed trainer".to_owned());
-            found.push(DiscoveredTrainer {
+            found.push(SystemTrainer {
                 id: TrainerId::new(address.to_string()),
                 name,
             });

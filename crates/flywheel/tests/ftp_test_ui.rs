@@ -32,7 +32,7 @@ const SHORTFALL_NOTE: &str = "Power stayed below the target, so the test ended."
 const STOP_QUESTION: &str = "Stop the ride?";
 const KEEP_RIDING: &str = "Keep riding";
 const STOP_RIDE: &str = "Stop ride";
-const RECONNECTING: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
+const TRAINER_LOST: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 const NO_RESULT: &str = "No FTP result";
 const NO_RESULT_BODY: &str = "The test needs at least one full minute of power above the warm-up.";
@@ -945,7 +945,7 @@ fn a_drop_during_an_ftp_test_is_a_pause_and_the_new_trainers_power_scores() {
         ride_at_power(ui, &clock, &backend, 300, 29);
 
         backend.set_system_connected(TRAINER_A_ID, false);
-        wait_for_label(ui, &window, RECONNECTING);
+        wait_for_label(ui, &window, TRAINER_LOST);
         backend.set_system_connected(TRAINER_A_ID, true);
         wait_for_label(ui, &window, RECONNECTED);
         click(&find_button(&window, "Resume").expect("the Resume button"));

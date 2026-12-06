@@ -2,7 +2,7 @@
 
 use flywheel_trainer::fake::FakeBackend;
 use flywheel_trainer::{
-    ConnectionState, DiscoveredTrainer, Feature, Features, Trainer, TrainerBackend, TrainerError,
+    ConnectionState, Feature, Features, SystemTrainer, Trainer, TrainerBackend, TrainerError,
     TrainerId,
 };
 
@@ -176,7 +176,7 @@ async fn a_trainer_that_was_never_added_cannot_be_connected() {
 
 #[test]
 fn ids_and_names_stay_out_of_debug_output() {
-    let found = DiscoveredTrainer {
+    let found = SystemTrainer {
         id: TrainerId::new("fake-trainer-1"),
         name: "Test Trainer A".to_owned(),
     };
