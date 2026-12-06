@@ -35,7 +35,7 @@ const RAMP: &str = "Ramp test";
 const GRAPH: &str = "ride-profile";
 const STOP_QUESTION: &str = "Stop the ride?";
 const STOP_RIDE: &str = "Stop ride";
-const RECONNECTING: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
+const TRAINER_LOST: &str = "The trainer disconnected. Reconnect in Bluetooth Settings.";
 const RECONNECTED: &str = "Trainer reconnected. Press Resume to continue.";
 
 /// A clock that moves only when the test moves it, so a ride takes no real time.
@@ -1291,7 +1291,7 @@ fn a_trainer_lost_and_found_again_leaves_a_break_in_the_power_trace() {
         ride_with_power(ui, &window, &clock, &backend, 5, 200);
 
         backend.set_system_connected(TRAINER_A_ID, false);
-        wait_for_label(ui, &window, RECONNECTING);
+        wait_for_label(ui, &window, TRAINER_LOST);
         backend.set_system_connected(TRAINER_A_ID, true);
         wait_for_label(ui, &window, RECONNECTED);
         click(&find_button(&window, "Resume").expect("the Resume button"));

@@ -2,14 +2,15 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use relm4::tokio::time::{Instant, MissedTickBehavior, interval};
+use relm4::tokio::time::{Instant, sleep};
 
 use adw::prelude::*;
 use flywheel_core::RememberedTrainer;
 use flywheel_trainer::{
-    ConnectionState, DiscoveredTrainer, Reading, Trainer, TrainerBackend, TrainerError, TrainerId,
+    ConnectionState, Reading, SystemTrainer, Trainer, TrainerBackend, TrainerError, TrainerId,
 };
 use relm4::prelude::*;
 use relm4::tokio::sync::broadcast::error::RecvError;
@@ -21,8 +22,8 @@ use crate::trainer_dialog::{TrainerDialog, TrainerDialogInput, TrainerDialogOutp
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
     Disconnected,
-    Connecting(DiscoveredTrainer),
-    Connected(DiscoveredTrainer),
+    Connecting(SystemTrainer),
+    Connected(SystemTrainer),
 }
 
 /// A connected trainer, with the receivers that were subscribed as soon as it connected. Subscribing at that point means that no reading is lost before the status starts forwarding them.
@@ -53,6 +54,8 @@ impl fmt::Debug for Link {
 
 /// Reads the system's device list without starting Bluetooth discovery.
 const TRAINER_LIST_INTERVAL: Duration = Duration::from_millis(500);
+/// The same read, at a slower pace, while nothing the rider sees depends on it. It is only the fallback that notices a link that BlueZ stopped reporting.
+const IDLE_LIST_INTERVAL: Duration = Duration::from_secs(2);
 /// An available trainer can briefly refuse control while it is coming back.
 const RIDE_ATTACH_RETRY: Duration = Duration::from_secs(2);
 
@@ -103,17 +106,17 @@ pub enum TrainerStatusOutput {
 pub enum TrainerStatusInput {
     OpenDialog,
     DialogClosed,
-    Pick(DiscoveredTrainer),
+    Pick(SystemTrainer),
     Disconnect,
     Forget,
     RideActive(bool),
     Available {
         started_at: Instant,
-        result: Result<Vec<DiscoveredTrainer>, TrainerError>,
+        result: Result<Vec<SystemTrainer>, TrainerError>,
     },
     Connected {
         generation: u64,
-        device: DiscoveredTrainer,
+        device: SystemTrainer,
         selection: Selection,
         result: Result<Link, TrainerError>,
     },
@@ -125,6 +128,21 @@ pub enum TrainerStatusInput {
         generation: u64,
         reading: Reading,
     },
+}
+
+/// Looks a system-connected trainer up by the id that Flywheel saved, which is what every comparison here is about.
+trait ListedTrainers {
+    fn find_id(&self, id: &str) -> Option<&SystemTrainer>;
+
+    fn has_id(&self, id: &str) -> bool {
+        self.find_id(id).is_some()
+    }
+}
+
+impl ListedTrainers for [SystemTrainer] {
+    fn find_id(&self, id: &str) -> Option<&SystemTrainer> {
+        self.iter().find(|device| device.id.as_str() == id)
+    }
 }
 
 #[derive(Default)]
@@ -176,7 +194,7 @@ pub struct TrainerStatus {
     error: Option<TrainerError>,
     availability_error: Option<TrainerError>,
     reading: Option<Reading>,
-    available: Vec<DiscoveredTrainer>,
+    available: Vec<SystemTrainer>,
     checking: bool,
     remembered: Option<RememberedTrainer>,
     history: Vec<RememberedTrainer>,
@@ -194,6 +212,8 @@ pub struct TrainerStatus {
     link_lost_at: Option<Instant>,
     trainer: Option<Arc<dyn Trainer>>,
     dialog: Option<Controller<TrainerDialog>>,
+    /// Whether the list is worth reading at the short interval, because a picker is open, a ride is running, or a trainer is still to be attached.
+    polling: Arc<AtomicBool>,
     tasks: Tasks,
 }
 
@@ -246,6 +266,7 @@ impl SimpleComponent for TrainerStatus {
             link_lost_at: None,
             trainer: None,
             dialog: None,
+            polling: Arc::new(AtomicBool::new(true)),
             tasks: Tasks::default(),
         };
         model.watch_available();
@@ -260,8 +281,7 @@ impl SimpleComponent for TrainerStatus {
             TrainerStatusInput::Pick(chosen) => {
                 if !self.ride_active
                     && matches!(self.status, Status::Disconnected)
-                    && let Some(device) =
-                        self.available.iter().find(|device| device.id == chosen.id)
+                    && let Some(device) = self.available.find_id(chosen.id.as_str())
                 {
                     self.connect(device.clone(), Selection::Picked);
                 }
@@ -329,12 +349,7 @@ impl TrainerStatus {
         let unavailable = self
             .history
             .iter()
-            .filter(|entry| {
-                !self
-                    .available
-                    .iter()
-                    .any(|device| device.id.as_str() == entry.id)
-            })
+            .filter(|entry| !self.available.has_id(&entry.id))
             .cloned()
             .collect();
         View {
@@ -347,20 +362,33 @@ impl TrainerStatus {
             available: self.available.clone(),
             unavailable,
             checking: self.checking,
-            can_stop: !self.ride_active,
+            can_stop_using: !self.ride_active,
         }
     }
 
     fn refresh(&self) {
+        self.polling
+            .store(self.needs_live_list(), Ordering::Relaxed);
         if let Some(dialog) = &self.dialog {
             dialog.emit(TrainerDialogInput::Show(self.snapshot()));
         }
+    }
+
+    /// Whether the trainer list can change what the rider sees or what Flywheel does next. It can while a picker is open, a ride is running or paused, a link is attached or being attached, or the remembered trainer has not been tried yet.
+    fn needs_live_list(&self) -> bool {
+        self.dialog.is_some()
+            || self.ride_active
+            || self.ride_reconnect.is_some()
+            || !matches!(self.status, Status::Disconnected)
+            || (self.remembered.is_some() && !self.tried_remembered)
     }
 
     fn open_dialog(&mut self) {
         if self.dialog.is_some() {
             return;
         }
+        // Read the list again as the picker opens, so it does not show the snapshot that the idle poll left behind.
+        self.watch_available();
         let dialog =
             TrainerDialog::builder()
                 .launch(self.snapshot())
@@ -378,11 +406,9 @@ impl TrainerStatus {
     fn watch_available(&mut self) {
         let backend = Arc::clone(&self.backend);
         let input = self.input.clone();
+        let polling = Arc::clone(&self.polling);
         self.tasks.available = Some(relm4::spawn(async move {
-            let mut tick = interval(TRAINER_LIST_INTERVAL);
-            tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
-                tick.tick().await;
                 let started_at = Instant::now();
                 let result = backend.connected_trainers().await;
                 if input
@@ -391,6 +417,12 @@ impl TrainerStatus {
                 {
                     break;
                 }
+                let wait = if polling.load(Ordering::Relaxed) {
+                    TRAINER_LIST_INTERVAL
+                } else {
+                    IDLE_LIST_INTERVAL
+                };
+                sleep(wait).await;
             }
         }));
     }
@@ -398,7 +430,7 @@ impl TrainerStatus {
     fn update_available(
         &mut self,
         started_at: Instant,
-        result: Result<Vec<DiscoveredTrainer>, TrainerError>,
+        result: Result<Vec<SystemTrainer>, TrainerError>,
         sender: &ComponentSender<Self>,
     ) {
         self.checking = false;
@@ -422,7 +454,7 @@ impl TrainerStatus {
                 self.available = trainers;
                 self.availability_error = None;
                 if let Status::Connected(current) = &self.status
-                    && !self.available.iter().any(|device| device.id == current.id)
+                    && !self.available.has_id(current.id.as_str())
                 {
                     self.lose_link(sender);
                 }
@@ -439,11 +471,10 @@ impl TrainerStatus {
     }
 
     fn select_available(&mut self) {
-        let remembered = self.remembered.as_ref().and_then(|remembered| {
-            self.available
-                .iter()
-                .find(|device| device.id.as_str() == remembered.id)
-        });
+        let remembered = self
+            .remembered
+            .as_ref()
+            .and_then(|remembered| self.available.find_id(&remembered.id));
         if remembered.is_none() {
             self.tried_remembered = false;
         }
@@ -453,10 +484,7 @@ impl TrainerStatus {
         if self.ride_active {
             if let Some(recovery) = &self.ride_reconnect
                 && Instant::now() >= recovery.retry_at
-                && let Some(device) = self
-                    .available
-                    .iter()
-                    .find(|device| device.id == recovery.id)
+                && let Some(device) = self.available.find_id(recovery.id.as_str())
             {
                 self.connect(device.clone(), Selection::ReturningToRide);
             }
@@ -479,10 +507,11 @@ impl TrainerStatus {
             self.tasks.cancel_connect();
             self.status = Status::Disconnected;
         }
+        // Ending a ride cancels the wait for that ride's trainer, and the usual post-ride rule follows: an available remembered trainer is attached again for the next ride, until the rider stops using it.
         self.select_available();
     }
 
-    fn connect(&mut self, device: DiscoveredTrainer, selection: Selection) {
+    fn connect(&mut self, device: SystemTrainer, selection: Selection) {
         if selection == Selection::ReturningToRide {
             log::info!("reconnecting to the trainer");
         } else {
@@ -509,7 +538,7 @@ impl TrainerStatus {
 
     fn finish_connection(
         &mut self,
-        device: DiscoveredTrainer,
+        device: SystemTrainer,
         selection: Selection,
         result: Result<Link, TrainerError>,
         sender: &ComponentSender<Self>,
@@ -658,5 +687,35 @@ impl TrainerStatus {
         });
         self.end_link();
         let _ = sender.output(TrainerStatusOutput::Lost);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flywheel_trainer::Features;
+    use flywheel_trainer::fake::FakeTrainer;
+
+    fn trainer() -> Arc<dyn Trainer> {
+        Arc::new(FakeTrainer::new(Features::default()))
+    }
+
+    #[test]
+    fn a_link_shows_nothing_of_its_trainer_in_debug_output() {
+        let link = Link::new(trainer());
+
+        assert_eq!(format!("{link:?}"), "Link(<redacted>)");
+        assert_eq!(format!("{link:#?}"), "Link(<redacted>)");
+    }
+
+    #[test]
+    fn a_connected_trainer_shows_nothing_of_itself_in_debug_output_alone_or_inside_an_output() {
+        let connected = ConnectedTrainer(trainer());
+
+        assert_eq!(format!("{connected:?}"), "ConnectedTrainer(<redacted>)");
+        assert_eq!(
+            format!("{:?}", TrainerStatusOutput::Connected(connected)),
+            "Connected(ConnectedTrainer(<redacted>))"
+        );
     }
 }

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use async_trait::async_trait;
 use tokio::sync::{broadcast, watch};
 
-use crate::backend::{DiscoveredTrainer, TrainerBackend, TrainerId, prepare};
+use crate::backend::{SystemTrainer, TrainerBackend, TrainerId, prepare};
 use crate::{ConnectionState, Feature, Features, Reading, SimulationParams, Trainer, TrainerError};
 
 /// Readings a slow subscriber can fall behind by before it starts missing them.
@@ -327,7 +327,7 @@ impl FakeBackend {
 
 #[async_trait]
 impl TrainerBackend for FakeBackend {
-    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError> {
+    async fn connected_trainers(&self) -> Result<Vec<SystemTrainer>, TrainerError> {
         let state = self.lock();
         if state.bluetooth_off {
             return Err(TrainerError::BluetoothUnavailable);
@@ -336,7 +336,7 @@ impl TrainerBackend for FakeBackend {
             .devices
             .iter()
             .filter(|(_, device)| device.system_connected)
-            .map(|(id, device)| DiscoveredTrainer {
+            .map(|(id, device)| SystemTrainer {
                 id: TrainerId::new(id),
                 name: device.name.clone(),
             })

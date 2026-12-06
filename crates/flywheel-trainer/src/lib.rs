@@ -11,7 +11,7 @@ use std::fmt;
 use async_trait::async_trait;
 use tokio::sync::{broadcast, watch};
 
-pub use backend::{DiscoveredTrainer, TrainerBackend, TrainerId};
+pub use backend::{SystemTrainer, TrainerBackend, TrainerId};
 
 /// What a trainer advertises in its Fitness Machine Feature characteristic (0x2ACC).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

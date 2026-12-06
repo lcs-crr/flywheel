@@ -33,14 +33,14 @@ impl fmt::Debug for TrainerId {
 
 /// A system-connected trainer that is ready to attach over FTMS. Its name is what the rider reads in the list, and it is redacted from debug output.
 #[derive(Clone, PartialEq, Eq)]
-pub struct DiscoveredTrainer {
+pub struct SystemTrainer {
     pub id: TrainerId,
     pub name: String,
 }
 
-impl fmt::Debug for DiscoveredTrainer {
+impl fmt::Debug for SystemTrainer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DiscoveredTrainer")
+        f.debug_struct("SystemTrainer")
             .field("id", &self.id)
             .finish_non_exhaustive()
     }
@@ -50,7 +50,7 @@ impl fmt::Debug for DiscoveredTrainer {
 #[async_trait]
 pub trait TrainerBackend: Send + Sync {
     /// Returns a snapshot of system-connected trainers whose FTMS services are resolved and exposed.
-    async fn connected_trainers(&self) -> Result<Vec<DiscoveredTrainer>, TrainerError>;
+    async fn connected_trainers(&self) -> Result<Vec<SystemTrainer>, TrainerError>;
     /// Attaches logically to an already connected trainer `id`, reads what it advertises, and asks for control. It never establishes or ends the system Bluetooth link.
     async fn connect(&self, id: &TrainerId) -> Result<Arc<dyn Trainer>, TrainerError>;
 }

@@ -27,6 +27,8 @@ use tempfile::TempDir;
 
 const TRAINER_A_ID: &str = "fake-trainer-1";
 const TRAINER_A: &str = "Test Trainer A";
+const TRAINER_B_ID: &str = "fake-trainer-2";
+const TRAINER_B: &str = "Test Trainer B";
 const WORKOUT: &str = "Steady ride";
 
 const NO_TRAINER: &str = "Connect a trainer to ride this workout.";
@@ -563,6 +565,111 @@ fn a_lost_trainer_waits_for_a_manual_connection_in_bluetooth_settings() {
         assert!(
             shows(&window, "Elapsed 0:10"),
             "the ride moved while disconnected"
+        );
+    });
+}
+
+#[test]
+fn a_different_trainer_arriving_leaves_the_lost_ride_paused() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        backend.set_system_connected(TRAINER_A_ID, false);
+        wait_for_label(ui, &window, TRAINER_LOST);
+        let attempts = backend.connect_attempts();
+
+        // A different trainer becomes available in Bluetooth Settings while the ride waits for the one it lost.
+        backend.add_trainer(TRAINER_B_ID, TRAINER_B, ride_features());
+        ui.pump_for(Duration::from_secs(3));
+
+        assert_eq!(
+            backend.connect_attempts(),
+            attempts,
+            "Flywheel attached to a different trainer while waiting for the lost one"
+        );
+        assert!(
+            shows(&window, TRAINER_LOST),
+            "the page stopped waiting for the lost trainer"
+        );
+        assert!(
+            find_button(&window, "Resume").is_some_and(|button| !button.is_sensitive()),
+            "Resume is available before the lost trainer is back"
+        );
+        advance(ui, &clock, secs(30));
+        assert!(
+            shows(&window, "Elapsed 0:10"),
+            "the ride moved on after a different trainer arrived"
+        );
+    });
+}
+
+#[test]
+fn stopping_while_the_trainer_is_lost_leaves_the_ride_and_stops_waiting() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        backend.set_system_connected(TRAINER_A_ID, false);
+        wait_for_label(ui, &window, TRAINER_LOST);
+        let attempts = backend.connect_attempts();
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "Stop does not leave the ride while the trainer is lost"
+        );
+        ui.pump_for(Duration::from_secs(3));
+        assert_eq!(
+            backend.connect_attempts(),
+            attempts,
+            "Flywheel kept waiting for the trainer after the ride ended"
+        );
+    });
+}
+
+#[test]
+fn the_trainer_picker_is_not_available_during_a_ride() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        ride_for_ten_seconds(ui, &window, &backend, &clock);
+
+        // The picker lives in the library's header, which the ride page replaces. That is what keeps Stop using trainer and Forget trainer away from a running ride.
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || status_button(&window).is_none()),
+            "the trainer picker stays reachable during a ride"
+        );
+
+        click(&find_button(&window, "Stop").expect("the Stop button"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || library_ride_button(&window, WORKOUT)
+                .is_some()),
+            "Stop does not return to the library"
+        );
+        click(&status_button(&window).expect("the trainer button is back in the library"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || {
+                find_button(&window, "Stop using trainer")
+                    .is_some_and(|button| button.is_sensitive())
+            }),
+            "Stop using trainer is not offered once the ride has ended"
+        );
+        assert!(
+            find_button(&window, "Forget trainer").is_some_and(|button| button.is_sensitive()),
+            "Forget trainer is not offered once the ride has ended"
         );
     });
 }

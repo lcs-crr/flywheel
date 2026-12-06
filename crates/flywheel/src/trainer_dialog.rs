@@ -2,7 +2,7 @@
 
 use adw::prelude::*;
 use flywheel_core::RememberedTrainer;
-use flywheel_trainer::{DiscoveredTrainer, Reading, TrainerError};
+use flywheel_trainer::{Reading, SystemTrainer, TrainerError};
 use relm4::prelude::*;
 
 use crate::trainer_status::Status;
@@ -24,11 +24,11 @@ pub struct View {
     pub error: Option<TrainerError>,
     pub reading: Option<Reading>,
     /// Trainers currently reported by the system Bluetooth service.
-    pub available: Vec<DiscoveredTrainer>,
+    pub available: Vec<SystemTrainer>,
     /// Previously used trainers that are not currently available.
     pub unavailable: Vec<RememberedTrainer>,
-    /// Whether Stop and Forget are allowed while a ride is active.
-    pub can_stop: bool,
+    /// Whether Stop using trainer and Forget trainer are allowed. They are not while a ride is active.
+    pub can_stop_using: bool,
     /// Whether the initial system trainer query is still running.
     pub checking: bool,
 }
@@ -39,7 +39,7 @@ pub enum TrainerDialogInput {
     /// The trainer status sent a new view.
     Show(View),
     /// The rider chose a trainer with an active Bluetooth link.
-    Pick(DiscoveredTrainer),
+    Pick(SystemTrainer),
     /// The rider pressed Stop using trainer.
     Disconnect,
     /// The rider pressed Forget trainer.
@@ -51,7 +51,7 @@ pub enum TrainerDialogInput {
 /// What the dialog tells the trainer status.
 #[derive(Debug)]
 pub enum TrainerDialogOutput {
-    Pick(DiscoveredTrainer),
+    Pick(SystemTrainer),
     Disconnect,
     Forget,
     Closed,
@@ -165,13 +165,13 @@ impl SimpleComponent for TrainerDialog {
                             gtk::Button {
                                 set_label: "Stop using trainer",
                                 #[watch]
-                                set_sensitive: model.view.can_stop,
+                                set_sensitive: model.view.can_stop_using,
                                 connect_clicked => TrainerDialogInput::Disconnect,
                             },
                             gtk::Button {
                                 set_label: "Forget trainer",
                                 #[watch]
-                                set_sensitive: model.view.can_stop,
+                                set_sensitive: model.view.can_stop_using,
                                 connect_clicked => TrainerDialogInput::Forget,
                             },
                         },
