@@ -210,11 +210,12 @@ fn the_header_button_opens_the_trainer_dialog() {
 }
 
 #[test]
-fn available_trainers_are_listed_once_by_name() {
+fn the_picker_follows_system_connections_and_hides_unused_offline_trainers() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);
     write_settings(&path, r#"{"version": 1, "ftp": 200}"#);
     let backend = backend();
+    backend.set_system_connected("fake-trainer-3", false);
     run(move |ui| {
         let controller = launch(ui, &path, &backend);
         let window = controller.widget();
@@ -225,11 +226,17 @@ fn available_trainers_are_listed_once_by_name() {
                 && trainer_row(window, TRAINER_B).is_some()),
             "the dialog does not list both system-connected trainers"
         );
-        ui.pump_for(Duration::from_millis(300));
-        assert_eq!(
-            trainer_row_count(window),
-            2,
-            "a trainer is listed more than once, or a system-connected trainer is missing"
+        assert_eq!(trainer_row_count(window), 2);
+        assert!(trainer_row(window, TRAINER_C).is_none());
+        backend.set_system_connected("fake-trainer-2", false);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_B).is_none()),
+            "an unused trainer stays visible after Bluetooth disconnects"
+        );
+        backend.set_system_connected("fake-trainer-2", true);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || trainer_row(window, TRAINER_B).is_some()),
+            "a trainer does not reappear after reconnecting in Bluetooth Settings"
         );
     });
 }
@@ -319,7 +326,18 @@ fn picking_a_trainer_connects_and_live_power_and_cadence_update() {
 fn a_picked_trainer_is_remembered_and_the_ftp_is_kept() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);
-    write_settings(&path, r#"{"version": 1, "ftp": 240}"#);
+    write_settings(
+        &path,
+        &json!({
+            "version": 1,
+            "ftp": 240,
+            "trainer_history": [
+                {"id": "fake-trainer-2", "name": TRAINER_B},
+                {"id": "fake-trainer-1", "name": TRAINER_A}
+            ]
+        })
+        .to_string(),
+    );
     let backend = backend();
     run(move |ui| {
         let controller = launch(ui, &path, &backend);
@@ -343,14 +361,17 @@ fn a_picked_trainer_is_remembered_and_the_ftp_is_kept() {
                 "version": 1,
                 "ftp": 240,
                 "trainer": {"id": "fake-trainer-1", "name": TRAINER_A},
-                "trainer_history": [{"id": "fake-trainer-1", "name": TRAINER_A}]
+                "trainer_history": [
+                    {"id": "fake-trainer-1", "name": TRAINER_A},
+                    {"id": "fake-trainer-2", "name": TRAINER_B}
+                ]
             })
         );
     });
 }
 
 #[test]
-fn a_new_window_on_the_same_settings_file_reconnects_without_the_dialog() {
+fn a_remembered_trainer_waits_until_it_is_live_then_reconnects_without_the_dialog() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);
     write_settings(&path, r#"{"version": 1, "ftp": 200}"#);
@@ -369,12 +390,26 @@ fn a_new_window_on_the_same_settings_file_reconnects_without_the_dialog() {
             ui.wait_until(SHOWN_DEADLINE, || saved(&path).get("trainer").is_some()),
             "the picked trainer is not written to the settings file"
         );
+        assert_eq!(backend.connect_attempts(), 1);
+        backend.set_system_connected("fake-trainer-1", false);
         window.destroy();
         drop(first);
 
         let second = launch(ui, &path, &backend);
         let relaunched = second.widget();
         relaunched.present();
+
+        ui.pump_for(Duration::from_millis(700));
+        assert_eq!(
+            backend.connect_attempts(),
+            1,
+            "the remembered trainer is connected before the system reports it live"
+        );
+        assert!(
+            trainer_dialog(relaunched).is_none(),
+            "waiting for the remembered trainer opens the picker"
+        );
+        backend.set_system_connected("fake-trainer-1", true);
 
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || shows_tooltip(
