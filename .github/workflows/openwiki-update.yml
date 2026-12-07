@@ -51,7 +51,7 @@ jobs:
       - name: Keep only the wiki's own changes
         id: scope
         if: ${{ !cancelled() }}
-        # Drops the transient run state, then discards every other change (tracked and untracked), including AGENTS.md, CLAUDE.md, the Flatpak manifest and this workflow file, so nothing outside openwiki/ is committed or merged.
+        # Drops the transient run state, then discards every other change (tracked and untracked), including AGENTS.md, the Flatpak manifest and this workflow file, so nothing outside openwiki/ is committed or merged.
         run: |
           rm -f -- openwiki/.run.json
           git restore --source=HEAD --staged --worktree -- . ':!openwiki'
@@ -65,7 +65,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          # Never the workflow file, AGENTS.md, CLAUDE.md or the Flatpak manifest. A GITHUB_TOKEN push may not touch a workflow file.
+          # Never the workflow file, AGENTS.md or the Flatpak manifest. A GITHUB_TOKEN push may not touch a workflow file.
           add-paths: |
             openwiki
           branch: openwiki/update
