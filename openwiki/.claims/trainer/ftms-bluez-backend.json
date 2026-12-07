@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a60f83463443389533352a4ff03859c22ba32c29a2b3ec9690516daed4b1c939",
+  "pageVersion": "sha256:985ee76aebfdae4715b2accc545d9e022142b0d33f1afe3c4ebae4c412207441",
   "claims": [
     {
       "id": "claim_a6257abbc6d34428affe3db923765b66",
@@ -31,11 +31,11 @@
       "statement": "The FTMS service and its Fitness Machine Feature, Indoor Bike Data and Control Point characteristics are identified by the Bluetooth SIG's assigned 16-bit numbers 0x1826, 0x2ACC, 0x2AD2 and 0x2AD9 widened onto the Bluetooth base UUID, and a unit test pins them to their published UUID text.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L21-L32",
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L18-L29",
           "version": "repo-lines-v1:sha256:919d8e13f26f1f4edd3b09309d593d18b5ab109a7567150af588c854a3d133cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNDU0YmNjYTMxMDJkMjBkYmZhMGI1YjFlNjI4MTI2MThmMmNkZjZmOWEwMDhlM2VjYjdkMTMwMGY5NzU5ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkMzEyYjhhOGZmNWUxMDRkNWM4NjZhYmU1M2M5OWMwNWQ2MTdiN2E4MWIzNWNkNDM3Y2ZiODA5MmYwYTFlN2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2N2U2N2RkNTlkOWEwNDBkOTI0Y2RjOTQzODVhM2MzZjc1OGZlOGE2NzU4YWM4ODMzYTdiOGM2YWZlZjg2NzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2MTcyOTgxNWI2Yjg3ZDdlMzI1NDNkMjUwMmU4M2ZmNDg2NTkzMGEzNDU0N2I5NDgyOTA0YjYzNTE1MzdlMDAifQ"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L514-L531",
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L490-L507",
           "version": "repo-lines-v1:sha256:93f328eebdabb5924a1799b00f9193579d77b0e6abdd956803fd87dc55926596:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzNTkxNWYwNTk3YzdhZDdiOWQ3MGRhZDAyMDEyMmMxMzE5ODc4YWI1Y2Q3NTBmODJiOWVlODEzZjE1MmM0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxMzYwZTc4OTM3Mjc0OTA3NjlhYzM4ZTYxMjRhNzZhMGIyOGZkZGJiZjFlYTM1ZDJiOTk4MDYzMjNiMWZjODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiYWJiYWI4YTMzMTFhOGNmMDZlM2RjZjA5ZDhkZTk1ZDcxNGY5NDMxNzZjYWE0YTNhZWFlMzNhNDU3NGI2MGMifQ"
         }
       ]
@@ -112,89 +112,73 @@
     },
     {
       "id": "claim_aa918e844358498cb88a53a7f138276e",
-      "statement": "BluezBackend opens its bluer session lazily on first use so constructing it touches nothing on D-Bus, and every operation needs the default adapter to be present and powered, reporting BluetoothUnavailable otherwise.",
+      "statement": "BluezBackend opens its bluer session lazily on first use so constructing it touches nothing on D-Bus, and both listing and attachment require the default adapter to be present and powered, reporting BluetoothUnavailable otherwise.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L122-L153",
-          "version": "repo-lines-v1:sha256:6e8aecb7a52b74e7cddcfb61c46cabc2cf2fe4991b2dcd0cfcdb80746db679b3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YWVlYTQzYzcxZjcyOTZkZWE2MDE2YTdlYmM2MTUxOTAzNTUwYTk4OWM3YTdlYzgzZTkwNzMyZTk2NzQ2YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3YzU3MTA1MDM4YjRhZTA1MThkNGRjN2Q5OGZmYzllYzBiZTZjNDJjYTU3Y2FhMTJjM2I0ZGRiYTkwNmM5NWUifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_87ee450292bf4bd8a3e13f3a2b2e8825",
-      "statement": "A scan filters discovery to low-energy devices advertising the FTMS service and spawns a task that reports each added device that advertises FTMS, with its address as the trainer ID and its name or 'Unnamed trainer'; dropping the Scan aborts that task and ends discovery.",
+      "statement": "BluezBackend lists a snapshot of known devices only when their system links are connected, services resolved and FTMS exposed, using their addresses as IDs and a fallback name when necessary; a vanished device handle is skipped but other connection, resolution or UUID read failures fail the snapshot.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L45-L80",
-          "version": "repo-lines-v1:sha256:8116d0fa8100b52955f63ea698dceccd90269eebd344e65a61c204e604c6b0c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNWI0NWU3YjAzM2M4YTU5ZWY0ZmI5YTljOTA1YjNkYWEwZDhkNTc2OWVkZTE2NjBlNTdkNGZiYjUxODdjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NDA2MmYxMmQ3YmFmMTBhNzZlNzNjYmJiNThmZGE0ZTQyY2U5OTU3MjNkNGE2NGM3ZDg0Y2QzMjQ5NGZkZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4ZmFjZWRiOTdmYjBlN2UyZTUyYThlMjA0MGU4ZTc0MmQwZTc0OWYyOWUxOGY2NTQzNGY3M2FhZDllNDcwZTIifQ"
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L156-L174",
-          "version": "repo-lines-v1:sha256:c37951a229bde78d7ef8665e7844174a1ef0554b152a605ef9f56bd33e6e25ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZWViYTUzNWRlMDZhZjA5ODBjZmZhNzI5OTBlZTY2MDYxM2I4NjcxY2QxNjU2ZDAyOWExYjViOGE3YjY5YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MzMwZDNjNTNhOTY5ZTRmNjM5M2U2N2UwNTA0MzhiYjIzNmI3NDc3ZmM0MzViN2YwZWUzODc4ZmJlMzNhMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMjRmZTAzYTNiYWYwYTU0ODYwY2YyMTI0MmExMzE0MmQ5MDI3YmNjYjVhMzc3MWEyY2Q2NDdjZGJmZjdlNGYifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L207-L238",
-          "version": "repo-lines-v1:sha256:be10db56c9ad0419676af13c5e403cdf2338cc71465ec0a035909f8f4120130e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyYTBjZjkwMmZiNDQ2YWU1ZmYxOTQ1ODNiZWE5MmY0NTQyY2E3Y2Q5NTNhY2RkNDYxMTE5MjljNzgyZTlkNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2ODcyNjhiZTZmNWM4YjgzNDI0NzE3Y2VlYWRiYzc1ZDEyNWI1N2E0ODk5MDAxNjQ0MzgzN2VmN2E4MTE4Y2MifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_410761504ba64e29a6a1e247559139ca",
-      "statement": "connect parses the trainer ID back into an address (logging only a fixed label on failure because the parse error would carry the address), connects the device if it is not already connected, opens the FTMS session, disconnects again if opening fails, and finally passes the trainer through the shared prepare check.",
+      "statement": "BluezBackend connect parses the trainer ID without logging its address, requires an already-connected system device, opens a logical FTMS session and runs prepare; it neither establishes nor terminates the system Bluetooth link, including on attachment failure.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L176-L204",
-          "version": "repo-lines-v1:sha256:fb17f08ef3edebb7a5b85e0a291b4a2e3a40170874a2b78999a8f76ef6435448:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiOWYzMTBlNTc4MjA4ZDUzYzc1YzkwZTdmZDhmY2E0MGJmMzRmZGZkZTI3NGRlNjM2M2RlNDU0ZDU2Mjg1ZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzODg2MzBmMzAyYmM4NDNiMmY4ZGExNzEwNTQ4OWI0OTE4MzY5ZjVkNjgxNTI3MTA1NTQwODkyMTlhMTZhZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhZDgyZmQwYWJlOTViNDUzOTVjMmUxNjA5YTU4NjEzMjZkMDMwYWNjYjQ2NWMwMWNhYzBhN2JjNzVjY2MyNmEifQ"
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_7237a2c141204859b5c7048dfc0f431c",
-      "statement": "Opening a BluezTrainer waits up to 10 seconds for BlueZ to resolve the services (polling every 100 ms), reads and decodes the feature word from the FTMS service's characteristics, subscribes to Indoor Bike Data and the Control Point before any request is sent so no answer is missed, and starts reading, answer and link-watching tasks that are aborted when the trainer is dropped.",
+      "statement": "Opening a BluezTrainer waits up to 10 seconds for BlueZ to resolve services, polling every 100 milliseconds; it reads FTMS features, subscribes to Indoor Bike Data and Control Point answers before requests, and starts reading, answer and link-watching tasks that are aborted on logical disconnect or drop.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L240-L294",
-          "version": "repo-lines-v1:sha256:3da74dcc814dd1b79c0a1017f0a8e5d8edd235305e4d4d6fd3d8d5ae8a5de009:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlNDc1NjY4NTZkYjAzNzA5MTczYmQ3ZTQwOWU4MWY3ZDg1ZjRkZjZhNzNmYzk1ZDc3MGMzMGZiMmFmOTc4MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1OTRkZmY4NGRlZTllNzk0NjY2OTYxMGIyOWIxYzUxYjAwZDQyYjU5MDZkNjdlY2NhYTA3ZjNmMThkNDBkZTAifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L331-L337",
-          "version": "repo-lines-v1:sha256:c28446ffa5dfd5e5ff3b032782c1a27f659b5443368577f4258ea64bc9b6f81c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWJlYjAyZTAyMzEwZjBjYTdkNTUyY2NhNTcyNDdmYzY4OTQ0NTY2ODE0ZDI3ZGFmZDk0N2JkZmM2NmUxZDQ4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2FiNDUyNjU1ZTQwNmI0ZDMwYmE0MmEzMGZiNTgzYWFiMmU3NjBmZmIzOWIwZGQ5YjE5OWYwMTBhNmIzMjgyZSJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L387-L441",
-          "version": "repo-lines-v1:sha256:eaae29b46f065bf30d9ac0786449e7348a1925622e9e55f7c5d8959a3a95447c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3OGI0NTcwZmFkNjdiZmRkZDZjMWEyYzcxM2M3NDJlYTU1NWVhNDQyMzQxYWNkMzNiNjUyMjk5ODJiN2Q5ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxYzU3NDE2MTJhZTRiMmJjODVlZTkwZDgxOWU1YWExMjYxYWIyNDg3YWQ5MzA0Zjc4Nzg0OGVmMzUyZmI3ODgifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_30560d8b796a4cbe80911dd32165dd7d",
-      "statement": "After the link is up, both the BlueZ and the fake backend run prepare, which requires the trainer to advertise power target setting and power measurement (disconnecting and failing with FeatureNotSupported naming the first one missing) and then requests control, mapping a Control Not Permitted refusal to ControlHeldByAnotherApp and any other failure to ConnectionFailed after disconnecting.",
+      "statement": "Shared prepare requires power target setting and power measurement in that order and requests control; a missing feature or control refusal disconnects the logical session without ending the system link, with ControlNotPermitted mapped to ControlHeldByAnotherApp and other request failures to ConnectionFailed.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L9-L12",
-          "version": "repo-lines-v1:sha256:cb15eaea5f7ec65c0be0ccced485a7d1e98c9a861fae355180784cbf6ddc5f15:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWE4ZDM4ZWY2MDA2MjMyMzZlZjI2Mzc0Yjk4OTAxOTAzZTY1YzI4YzA0YjliMzRlOWE5NjdjZjM3ZmE3NWQ3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODUwZmNlOTBiNDI2MDczMWI2NmEwYjJkYzFiMzQyMzk5YzM3NmQzNjY5MzU2ZmIwNGFkNzFiZmQ1MmVlMDgwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE3YjdiY2Q3YWU1NjdkNWZkMWNkODE2ZDBiMGJhNmUyYTg0NzI0ZGFmNWYzYzMwZWE2OWYzZmE0ZWEyZmZlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmY5N2I3ODdmOGQwNTYyNmVhZDI1MWE0NjQxZWVjMTY3NzQ0NjY4ZDFhYjU1MDEyYmUwYTZjODdmYjcyOTZmMCJ9"
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L90-L111",
-          "version": "repo-lines-v1:sha256:54cfa9c9a4153afb0959786d2b3e551ed952af0a47df3ff738b0383a1d3c9f63:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjOTViNmM2OGIyZDYzYzAxNWY4OTA4MDg1ZmQzMjBkYmUxMTdmZTY0MWEzYTEzMjM1YmUyMjIxNmM4MzlhMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs",
+          "version": "repo-file-v1:sha256:294ca5054203f2fbdb00e22f6c45ac96d1895e24750be749babc2434d1a4220f"
         }
       ]
     },
     {
       "id": "claim_fb012e83e3f44d22a8027f0355aad65c",
-      "statement": "A control request is sent one at a time: it fails with NotConnected unless the link is Connected, takes a lock so each answer matches its request, subscribes to answers before writing, writes the bytes to the Control Point and waits up to 5 seconds for an answer carrying the same request opcode, treating a timeout as OperationFailed and an answer through ResultCode::into_result.",
+      "statement": "Control requests are serialized by a mutex, then checked for a Connected logical state; the sender subscribes before writing and waits up to five seconds for a response with the same opcode, skipping unrelated and lagged messages, mapping a closed channel to ConnectionFailed, a timeout to OperationFailed and a matching result through ResultCode::into_result.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L296-L328",
-          "version": "repo-lines-v1:sha256:2e705f10341036e25d992010733b3878b3b44e9fdeac3f200a05b70b13a140b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNTM3YTNlMmY0NjM1ODg0NGRlMzJmZjViN2Y3ZDY3NjFjZGU1YzJhZDFhODVkZjI4NGUyOGRiNjcxMDY0ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViOWEwOGJjMjlmNmViZWJlOWE1ZjAxOTAzZDk4NDVkYmNiNTg0MmE0NTVmMDdkNWY0MDAyZGFjMzJhNWM2MDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0MjBjN2VhMjZjYWE4Y2Y2YzNiNzgzMzFlMmVhZDhlN2E3NDA5ZDQwMTFjNzQ0NDZiNjQ0OTJhNWQxM2ZhOGYifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L33-L39",
-          "version": "repo-lines-v1:sha256:bdd4291a390d864fad7d4a30421a8a04c8fc18ebd3ecc418dbdb1e60ebb153ba:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU2NjAwOTE5YTNhNDRkOGVkZDI4ZjBmZWQ2MWJiMzYyYWMyNWM0YjRmOThhMzM0MDIzZDBmNjI0MmNlODI1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzg2Zjg3ODUwZDQ4MjcyNmNkZDE5ODY3NDhkYjA0ZTMyYThhZmNiMzdhNzRmMjU2MzU2ZDY5N2M0YWE5ZWNjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThhZWZlMjkzYjNlNmQyZjFlMDBiYzNkMThhYzI1OTZiNDg3ZDYwOTRhNjY2M2M1MjEwY2E0M2FhOGVkYjFiMSJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L498-L509",
-          "version": "repo-lines-v1:sha256:40a774c3215db88241ead05b83a194f1914db2840075873204241e42f8f24c65:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMTdlZGMxMGNjMmIyODdkNjU4MzMwZjFmOTFjMGRlZTYxYTMyNmY4M2Q5NjkzYjAwZWMyOTNiZmZlMzJiYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiYzk4ZDZiMGRjNDkyYzUwMTZkZjEwODA1YTNhNTRlYjljMTg0YTVhNjEzN2U3ZjRiZWNmYTBjMjIwNTUwZDAifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
@@ -203,7 +187,7 @@
       "statement": "Setting target power and setting simulation parameters are refused with FeatureNotSupported before any byte is written when the trainer did not advertise the matching feature, while request control, start, pause and stop are not gated on features.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L339-L377",
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L304-L342",
           "version": "repo-lines-v1:sha256:08efa16cfc4880c4ddbba1199147fcdb3aed9e142f39f74d2d2c9f77f5e5100f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlNGMzNWM0ZTJkYTIwMTczYjlkYzAxMzgzZjQ1NmUzYTExZGJiZDhiY2I5ZTJmNDc2Y2ExZjY4YThlMDYwMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4YzBkNzFjZjAxOThkOTIzNDNiZjhiODcwODY4NWVhY2UwMmQ4ZGExMmE1Njc1NDZhYTVhYWU0NjQ3NGI1ZTcifQ"
         }
       ]
@@ -213,78 +197,150 @@
       "statement": "Indoor Bike Data and Control Point notifications are decoded by tasks that broadcast readings and answers on 64-message channels, dropping a reading that does not decode and logging each control point answer by fixed request and result names.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L34-L39",
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L31-L36",
           "version": "repo-lines-v1:sha256:35610438f8472154917422041e3b0d80b76e8b91ede6ee3a7a02221c889892f1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWZiZmU3NGQ2ODJkZTZkMTMyZDFhMjlkMTA2NGFjZTczZjdhMDg1ZDcxMjcyMjY1M2ZiMmU0YWVmODFiNmQyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU2NjAwOTE5YTNhNDRkOGVkZDI4ZjBmZWQ2MWJiMzYyYWMyNWM0YjRmOThhMzM0MDIzZDBmNjI0MmNlODI1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzljZmNhNzQ4Zjk0ZTVhMzEyZmM2NDY3MjE5MDk0NjNjYzc4OTAzM2JlNjU4ZTgyZjMzMTU1MTU0ZGIzZTQyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThhZWZlMjkzYjNlNmQyZjFlMDBiYzNkMThhYzI1OTZiNDg3ZDYwOTRhNjY2M2M1MjEwY2E0M2FhOGVkYjFiMSJ9"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L443-L477",
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L409-L443",
           "version": "repo-lines-v1:sha256:4939ae63d2db55b260a7b2229cf8ac36c683761ed9a9949030471f573d788aec:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViNzJlMDU3NmU5ZmQyZjRmNjAwMzc0NzAwZDM3ZTc1NzYwZGIxMzVhMzRhY2RkOGJlM2JmYzJlYTU0YTYyMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhNTk3MWM1ZTJhY2FmMDRmMmIzMTExNTJjY2ExNGIxZTYxYWQxNTk1ODM2MjRkMmEzNGE4Y2RlMWQ4MWU0ZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhNzVhNWFiNTk4MDNiMzE2MmFkNTI0NGJhYWE0MGY1MTZiMGE3NDkxZDBiMDg0MmNkNzYxMDc5ZTRmZmVhMGQifQ"
         }
       ]
     },
     {
       "id": "claim_637dc813a7574d52b22fc838e0493d7d",
-      "statement": "A link task marks a trainer Dropped when BlueZ reports the device's Connected property going false while it was Connected, a rider-requested disconnect publishes Disconnected first so it is not mistaken for a drop, and disconnect always succeeds, logging a BlueZ refusal at Info because a device that is already gone is refused.",
+      "statement": "The BlueZ link watcher marks a Connected logical trainer Dropped only after observing Connected(false), not merely when event observation fails or ends; logical disconnect publishes Disconnected and aborts its tasks without disconnecting the system link.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L112-L120",
-          "version": "repo-lines-v1:sha256:86120f39539c7c43c4f96ef291abb36cda20c391b5b26a8ae8ce69665b1056e9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGJiYzVlZjM3YjQ5NGFlOTA2MGE5NTllZWZlZWFmNmNmMTg5OGYwYzU3MjJiMDI4NTU4ZTUyNzU1MzY5OWIxNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDJmNDVjZWE0MDlhOWJiNDg4ZTZkNDM3MzhhOTQxZWJkOTEwYjVmNTUxMzk0MjJlNzAxNmQ2NmI0YjI5MDk0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWIzY2FiNTI1Y2I3NTBjOWE5MTIwZjcwMzU5M2U1NjQ5NjgwYmJmOTAyMzIzODJlOTFiMWRiNmQ3MzYxNDI3MiJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L379-L385",
-          "version": "repo-lines-v1:sha256:0cc18e9bc054efcb8f757e7ba209fdd4ab2cee64b5dcf5aaba9c7e732a78f28a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODhjYjNjYTdjNTJmNGU5MGQyOWE1N2RiODJlNmJiYmY2YjE4YTRiNDk1NDdkMzAyNzYxYzU5NWNhZWE2YjhiNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRiZmNmODlmODEzZWJkODlhNzY1YWUwZTQ2ZWQyYjA3MzEzNWFmNjk3YjJkNDI2NjcxODBhZTE1OTgyYjRiNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNhNDc3NjA5YmQ1ZWIxNmY2MWYzMjBmNjA3Mjc4OTFhYzc0N2FkZjVjZDVmYTVjYTNjNDZiMGFkOWZlYjNmZCJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L479-L496",
-          "version": "repo-lines-v1:sha256:4af3c44f877c7e628a8f324e9a0bd933b60b59d81dc223117a9ba4aa3d91df6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3NDQzNzY1ZTllMmM0MDZkM2Q1NTY3MWZkYjQ2NGVjOTkyMWNhZjE2NzkxYTkwMzM3MmFkODE2ZmFiOTExZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYzJlY2JlNDkyZjRkM2JjZmI3Y2M0MTE5MjQ2ODZiYjk5MTczOGEwY2NhZmNiNjA4YTAzM2VhZDcxYThjZDIifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_109c4cd5895746e0bf6a490f32282141",
-      "statement": "BlueZ failures are logged as an operation and a fixed label chosen from an allow-list of data-free bluer error kinds, with every other kind (including each kind that carries data such as an address) called 'other', so neither BlueZ's error text nor a device address or name can reach the diagnostics; tests check the labels are distinct plain phrases and that an invalid-address error shares no part of the address.",
+      "statement": "BlueZ failures are logged as fixed operation names and allow-listed data-free error-kind labels, with all other kinds called other and raw BlueZ error text omitted; tests check distinct plain labels, data-carrying kinds and invalid-address redaction.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L41-L110",
-          "version": "repo-lines-v1:sha256:aa8263d8374ce0e2eac913ff63eb502b55bfa18637336846bb0caeefd3f94efe:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMDc4NTBmNzJhZmI0MGRlODUyYjdiODM2OGU5OTVjMGRlOTNkNzVlYzhhMjg4Y2M2MGQ2M2JhMDcxMDk0ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyMzg3YzdiOTdlMTI1OWZkZmQyYTQ2ZjgxMjZkOWJjNGNmNjhlODkwYjJmNmY1YzE3MjY0NGEzNmRjNGNlNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5Njk2NGI4MmE1YzE4MzE0MWQ0NGY5MmY4YzQ1N2YzZWI4YjQ3MjY1MGE3Mjc2NjM3YzVkZmU1YzAxOGRhZWEifQ"
-        },
-        {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L533-L629",
-          "version": "repo-lines-v1:sha256:d0945213d6d84a0f9b57a89fba37f87d353a0b4dc1598c8adc5e3a4bd83a0be2:eyJzZWxlY3RlZExpbmVDb3VudCI6OTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2OWQzMWIyMzUyNjA3YzYxZWQxOTVjNDUxMTc5MDliOTllY2JjN2YzZmUzZDFkMTdjMWYzM2ZhZDk2YmRhNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         }
       ]
     },
     {
       "id": "claim_86c56daed9de4f51be05016f8c9b46fb",
-      "statement": "TrainerId and DiscoveredTrainer print no address or name in Debug output, because a trainer's ID is its Bluetooth address on real hardware.",
+      "statement": "TrainerId and SystemTrainer redact the ID and name in Debug output; on real hardware the trainer ID is its Bluetooth address.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L14-L43",
-          "version": "repo-lines-v1:sha256:b2431f830a271202c9f0b3b9709f7f50828d04e21db923c498076e905e630ce8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0OWM1YTk0YzM2MWUwNzg3ZjRhZmIzOGU5MjdkZDUwYWZlZmUyNzhjMzE2ZWRkOTA3MTBkY2NhZTc2ZTE3ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2NWIwMDBkM2E3NjhhNDM2ZGEyM2NlZGVlZmI2MTdhNGE3NDU1MjM0OTJiNWMwY2M0MWYxZDBlZDg3MTFiMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzMTgzNTBjNWE4YmFjMjlmM2ExMTE5NzhlMzMyMzBhNWEwYWNjODBlNDNlMmU5Mzc3NWViYzNiZWZiOGJjZmIifQ"
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs",
+          "version": "repo-file-v1:sha256:294ca5054203f2fbdb00e22f6c45ac96d1895e24750be749babc2434d1a4220f"
         }
       ]
     },
     {
       "id": "claim_4cbc0bb24ffb40dd814d1e96fe67ea90",
-      "statement": "The BlueZ client is verified by hand rather than by the automated suite: the module note says the repository has no trainer to run it against, dev/coverage.sh lists bluez.rs apart from the library coverage total because it only talks to the real system, and the CodeRabbit brief for the trainer crate asks reviewers to say what to test by hand on a real trainer.",
+      "statement": "BlueZ's real-system behavior requires human verification despite unit tests for its pure parts; the coverage script lists the hardware-bound BlueZ client separately from the library total, and ADR 0005 records a successful KICKR CORE connection and workout on a specific setup.",
       "evidence": [
         {
-          "resource": "repo://.coderabbit.yaml#L52-L56",
-          "version": "repo-lines-v1:sha256:36afe70f9a22989bc09f93ca5c6205cd18e4a1bca5aded325698c6481d3edd46:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzA2ZjhjMGQ4ZWZkNjYwZmY1MTlmZDNkZTVmMzAwMDg2NGYwYmRhZGU3ODBjZjRlNDk2YWQ2M2EzNzczYzUzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGMxYzZkZWQzMmFjMjQ2ODVmNGE1YTMxNDI2OWMyMDFiNWQzZjk5MGRhN2UyMzUxM2M0ZjkxMTg2OGU2YzRiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzU1OWY4OWFkNjcwNzYwODZjY2ZkNTE2ZGRkODk5NTQ3NjU5YWIyNGYzZDg5YWIwZmQ3Yjg5OGI3ZGIyNDU2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjUyMDIyMDIyNmMyNTBmYjdmZWVkMjlkMGVhZjQyNWUyZmFhYzMzMzE4ZGE2MTM4M2I3ZDk3MTI4NDJmNzNjNyJ9"
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/bluez.rs#L1-L1",
-          "version": "repo-lines-v1:sha256:c4558b0c56b09c495891f9d3167aeedce6db3e9f09596f78230b46b13db4360a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ1NThiMGM1NmIwOWM0OTU4OTFmOWQzMTY3YWVlZGNlNmRiM2U5ZjA5NTk2Zjc4MjMwYjQ2YjEzZGI0MzYwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ1NThiMGM1NmIwOWM0OTU4OTFmOWQzMTY3YWVlZGNlNmRiM2U5ZjA5NTk2Zjc4MjMwYjQ2YjEzZGI0MzYwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc1YjI2YTI3NTlmZDI5YTExMzRkNDhhN2ExY2M4M2UwMjE5MTk5YzEzNmRiMmU4ZGNkMzg2YTA2Mjc1N2NkYiJ9"
+          "resource": "repo://dev/coverage.sh",
+          "version": "repo-file-v1:sha256:8af8fda52caced78a9802dd99a2002772ef9f6042c85ef989d5f0c61ca2e9549"
         },
         {
-          "resource": "repo://dev/coverage.sh#L42-L49",
-          "version": "repo-lines-v1:sha256:f986f05f3c3c3f288be73a50dceb34cf1cf729d7187d2b68db4998c1c653a927:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjgxNTkyMmJjYzNjNzhiZDZmNDUxOGVmZGRhY2QzNzZhNDBhYmY0OWY5ODdjMGQ0YzNlNWQ3NjQzN2QzZGUwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgyODZiODg4ZjBiY2NiYjM4NWQ2OWNmNmFiZDg3ZmQ1MTNmMWVhMmVmY2RjNTQyODcyMWJhNDFhNjQyYTRkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGUxYTVjMzlkNmYwNGZjMGQ3MzNmMWZmMDA3NzYzOGZjMGNkODZkZTBmN2ExZGM2ZWM4NTc3M2I1Njc0OWU3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGU2YzJjNjUxYjdhOTEyMjYyMjBhZmU2YTA3MjViZmIyMDRiN2ZlNmM3ZGNhZmIwOTQ4N2MyOGFlZjI2MzkwOCJ9"
+          "resource": "repo://docs/adr/0005-use-system-bluetooth-connections.md",
+          "version": "repo-file-v1:sha256:cd932a61334faf279ea0970031104748d91e5c700ea1125757757e609bc12f3d"
+        },
+        {
+          "resource": "repo://docs/trainer-connection-troubleshooting.md",
+          "version": "repo-file-v1:sha256:a6415606e34347ac82b2bbd3508ccfbf9d21fb6d79d2772064d89a7eba59562b"
+        }
+      ]
+    },
+    {
+      "id": "claim_5bf15d3ccb9547c9bf4c3e7d5b77ac75",
+      "statement": "GNOME Bluetooth Settings manages trainer discovery, pairing and the system link, while Flywheel attaches logically to an existing link and may automatically select a remembered trainer when it becomes available.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs",
+          "version": "repo-file-v1:sha256:33348b973b5e17b226829c6963c173ee77e833e94c3d2adf41df3724d116f1d3"
+        },
+        {
+          "resource": "repo://docs/adr/0005-use-system-bluetooth-connections.md",
+          "version": "repo-file-v1:sha256:cd932a61334faf279ea0970031104748d91e5c700ea1125757757e609bc12f3d"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed547df526f241d08bf7108b8fe78006",
+      "statement": "Trainer status polls system-connected trainers every 500 milliseconds when the live list matters and every two seconds while idle; failed listings retain the last snapshot, while a successful listing missing an attached trainer can signal loss and listings predating attachment or loss are discarded.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs",
+          "version": "repo-file-v1:sha256:33348b973b5e17b226829c6963c173ee77e833e94c3d2adf41df3724d116f1d3"
+        }
+      ]
+    },
+    {
+      "id": "claim_46f3376dfb4343748147601f22c0beb2",
+      "statement": "During a ride, link loss pauses the ride and triggers an untimed wait for the same trainer and renewed FTMS control; the rider may stop while waiting and resume after control is regained.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs",
+          "version": "repo-file-v1:sha256:33348b973b5e17b226829c6963c173ee77e833e94c3d2adf41df3724d116f1d3"
+        },
+        {
+          "resource": "repo://docs/adr/0005-use-system-bluetooth-connections.md",
+          "version": "repo-file-v1:sha256:cd932a61334faf279ea0970031104748d91e5c700ea1125757757e609bc12f3d"
+        }
+      ]
+    },
+    {
+      "id": "claim_13d59fa0813947c183eb712c5644822d",
+      "statement": "Between rides Stop using trainer clears the current selection while retaining the system connection and remembered trainer for the next launch; Forget trainer also removes it from saved choices.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/trainer_status.rs",
+          "version": "repo-file-v1:sha256:33348b973b5e17b226829c6963c173ee77e833e94c3d2adf41df3724d116f1d3"
+        },
+        {
+          "resource": "repo://docs/adr/0005-use-system-bluetooth-connections.md",
+          "version": "repo-file-v1:sha256:cd932a61334faf279ea0970031104748d91e5c700ea1125757757e609bc12f3d"
+        }
+      ]
+    },
+    {
+      "id": "claim_a0c81fb1b2c34315a1a534d32f06f150",
+      "statement": "Service resolution during BlueZ attachment is polled every 100 milliseconds for up to ten seconds; failed reads are retried with at most one failure log during the wait.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/bluez.rs",
+          "version": "repo-file-v1:sha256:3535b01842830f219ca6c72e0189127a66eb7a60856eb396524d37fa4f7f418b"
+        }
+      ]
+    },
+    {
+      "id": "claim_10c12ab6a71c4542bc3a71548a706cdd",
+      "statement": "The troubleshooting guide recommends checking trainer wakefulness, competing controllers, system Bluetooth, FTMS capability and firmware, and documents an undoable, device-specific BlueZ trust workaround tested on an original KICKR CORE.",
+      "evidence": [
+        {
+          "resource": "repo://docs/trainer-connection-troubleshooting.md",
+          "version": "repo-file-v1:sha256:a6415606e34347ac82b2bbd3508ccfbf9d21fb6d79d2772064d89a7eba59562b"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-12-07T20:34:47.949Z"
   }
 }

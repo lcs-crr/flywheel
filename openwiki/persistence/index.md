@@ -1,4 +1,4 @@
 # Files
 
-- [Settings and Workout Persistence](settings-and-workout-store.md) - How Flywheel keeps the rider's settings (FTP, remembered trainer, window size) in one JSON file under the user config folder and the rider's workouts as one JSON file each under the user data folder, including load outcomes for missing, corrupt and newer files, skip-and-report loading of unusable workouts, atomic saves, failure behaviour and what a rider keeps across versions.
-- [Workout File Import and Export (MRC, ERG, ZWO)](workout-file-formats.md) - How Flywheel reads and writes Zwift ZWO, MRC and ERG workout files in flywheel-core, how each block kind maps to elements or points, how ERG watts become whole percent of the rider's current FTP, how out-of-range values are held at the limits and reported as import notes, and how the app drives the file choosers, name clashes and the import summary.
+- [Settings and Workout Store](settings-and-workout-store.md) - Flywheel's XDG settings and workout JSON stores, including schema compatibility, trainer history, safe writes, and recovery from invalid data.
+- [Workout Import and Export](workout-file-formats.md) - How Flywheel converts MRC, ERG and ZWO workouts, enforces fidelity, reports omissions, and handles file transfer in the UI.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:305f32d5fb90cda34d4aeedc7617e20f648edef93b804150cc01b2432cb4f116",
+  "pageVersion": "sha256:5ae925eceb51ea86d024e3b52f70d3bfe85c335f57754f0941a1cb2909cb0791",
   "claims": [
     {
       "id": "claim_9878f2bf42bc47728b48604edca01626",
@@ -11,8 +11,8 @@
           "version": "repo-lines-v1:sha256:3a8c696f189cb08a0ba99669d724255c3f825e3ceacf5ee7ed06c9b7596c9c93:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0ZTEwMmM4NjFmOTk0ZDJhYWNlOTExNGQzOTJkYmMxNjIxOTBlMDBiZThmZTM1N2Q0NzIxNTBjYTQzOTYxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNiMTAzMjhkZDUyNTUzODJkNTAzYWNkZmJlNDFmYTFjMzVlODc1MWI5MGMwOTVjMmYwNGM4ZmQ3NzM5ZDc4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWUzZmUzZGFmNjQzZmQ0NjUxMGEwZWQyOGZlNzc0ZDA4OGQzNTdjYTg4MDYwNjA0Njc3YjQxY2ZlZDVkY2FiNyJ9"
         },
         {
-          "resource": "repo://README.md#L22-L28",
-          "version": "repo-lines-v1:sha256:86ba557242c764080c13d4537fd398ab85972b587d0117344e0343ca9c6b93b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTJhMjczOGQyNTA0NmJhN2VlOTMwNjU3YzFmYzkxN2RjYjdkMWQ4NGE5NWRhNDVmYzQ0OTk4MzdjMWRkMjFjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM1ZDJjZmYyMzkxMDg2NmI3ZmNmNzVlNDNhOTQ4ZTM3M2I1NzU2MjgxODM5ZTVlZDVhYjMxNGNkZmNkNTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU3ZjI4ZmI3NjRlM2U3YWNiZTc4NTI5N2QwODk4ZDg5NmU4MWE5ZGI1ZWZkNTEyMjEwNmM2MWM5MzM2MTgyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmIzYmZmMjYyYzNlYTViODdjMjFkMjAwN2FkM2IxMjk3YjFiYWViZWZhMmI0NjE1ZjcxYjZmZWQ2Nzg0MTFkYiJ9"
+          "resource": "repo://README.md#L22-L30",
+          "version": "repo-lines-v1:sha256:a457ef61dba098a021273833dffbb157281761a922d86ca558f0c370d2bc4634:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQ3MTc5NTA5ODE1M2UyMmJlZGRhZjI5MTc4NzIzOTU3YWNiM2NiZTVlNzE5MzNjYTUxMWRmZjdmN2NmZDYzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM1ZDJjZmYyMzkxMDg2NmI3ZmNmNzVlNDNhOTQ4ZTM3M2I1NzU2MjgxODM5ZTVlZDVhYjMxNGNkZmNkNTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU3ZjI4ZmI3NjRlM2U3YWNiZTc4NTI5N2QwODk4ZDg5NmU4MWE5ZGI1ZWZkNTEyMjEwNmM2MWM5MzM2MTgyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmIzYmZmMjYyYzNlYTViODdjMjFkMjAwN2FkM2IxMjk3YjFiYWViZWZhMmI0NjE1ZjcxYjZmZWQ2Nzg0MTFkYiJ9"
         },
         {
           "resource": "repo://crates/flywheel-core/src/lib.rs#L1-L1",
@@ -25,7 +25,7 @@
       "statement": "The app crate's binary does nothing but call flywheel::run(), so everything the app does, including which trainer backend it uses, is decided inside the library crate.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/lib.rs#L509-L528",
+          "resource": "repo://crates/flywheel/src/lib.rs#L552-L571",
           "version": "repo-lines-v1:sha256:aa5f9fccd6bf577880add5092fc96a05d04a5404da2cea9d87cd555ed27870a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -44,7 +44,7 @@
         },
         {
           "resource": "repo://README.md#L1-L16",
-          "version": "repo-lines-v1:sha256:bd57e4b1f18ffdf4aeb8e65d9ada530353c4e228ca4a47cbe615170abbf173f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkOTNkNjNhOTZhMjE3NDAyZjQ3NGViMDk2MDg2NGQzNmRlMmYwYTY4MGVjYzZhYjM1NGUzYmU1MzhjODM1NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MDc2OGZkMGJjOTJlMjVhZjIzMTA1YjMyZmNlOTZiMzQwYmRkZjk2ZTUyMWI3NTZkMjM5ZGQ2MWQ3OTcwOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMTM0ODZjNTRjMGY3YjBlYzhjMTc3YzlmNDc3YTZhN2NmMmMyZmQwZjc1NDJlYmJhYzZhMzczMGRkYzQ3NmQifQ"
+          "version": "repo-lines-v1:sha256:b95b5ecfee2ce1df42eb18d2c847d911525dd8da9e77e828fc98639e52f72757:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNGQ0MjFjMWE4ZGE2OTBlZGZiY2NhNGQ5ZWJhMzE4MWFjMTdjM2Q2YzMxZjQwMTBkMzlmOThjNGVlYTVlZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MDc2OGZkMGJjOTJlMjVhZjIzMTA1YjMyZmNlOTZiMzQwYmRkZjk2ZTUyMWI3NTZkMjM5ZGQ2MWQ3OTcwOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMTM0ODZjNTRjMGY3YjBlYzhjMTc3YzlmNDc3YTZhN2NmMmMyZmQwZjc1NDJlYmJhYzZhMzczMGRkYzQ3NmQifQ"
         }
       ]
     },
@@ -53,36 +53,144 @@
       "statement": "The checks that gate a change are cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings and cargo test --locked, and cargo test runs each test binary through dev/test-run.sh so tests never touch the developer's own data.",
       "evidence": [
         {
-          "resource": "repo://README.md#L39-L50",
+          "resource": "repo://README.md#L41-L52",
           "version": "repo-lines-v1:sha256:395a2b0cbbbcbc254dbebcc6bc8dfb62c8cdf6f0ecac1e7efa81e981493932b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNDdmMmExZTVkMDM2M2UxMWI4YzBkOGUyMWM0MTQ3MDdlYTFkMzM4ODQxNDEwMWI5YzQxYmJlYjdiOGM4YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YzA0ZDlhYjRmYjQ2M2ZkY2VlMWEzNTNjZDY5Y2RhYTdlZWNmNzRjZGZkYjcyY2UzN2NlY2M0ZTI0ZDU3MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZjBlZmYxZjA0OWQwOWMxOWE3YTIwZTdmMjhkNTZmYTE0NDcyZDM3N2E2MWRmZmU4MWM1ZjExNGJhYzdlYTQifQ"
         }
       ]
     },
     {
       "id": "claim_1eeb1dbd5c124f439447645e81cd3a56",
-      "statement": "The design decisions are recorded in three ADRs under docs/adr, and the project's vocabulary is defined in GLOSSARY.md.",
+      "statement": "The project's vocabulary is defined in GLOSSARY.md, and its design decisions are recorded in ADRs under docs/adr.",
       "evidence": [
         {
           "resource": "repo://GLOSSARY.md#L1-L5",
           "version": "repo-lines-v1:sha256:73c975d6e6c1e094b631d8780508160a74a50ad5bacb5280b4d780bbe32a0bdf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM0ZDQyMWMxYThkYTY5MGVkZmJjY2E0ZDllYmEzMTgxYWMxN2MzZDZjMzFmNDAxMGQzOWY5OGM0ZWVhNWVmOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQzODk1YmMwODY1ZTljYzk2MTAyMGI1N2ZlOWVlNjY3Y2JhNGY1MmEwZWQyMzZiOWQwNjNmNWIyMWIwZDQxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzIwNTQ0MzRiOTVmNzE1YzVhMWJkOWI0ZmQ5YTg1ODgwOWI1ZGQ3MTM0M2YzYjhhMWMwMmY3MjJjM2JmYzRiMSJ9"
         },
         {
-          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L1-L15",
-          "version": "repo-lines-v1:sha256:a04a786cd46cf7a9f4a6c3287f833f3355d47c771e5c998ccad15196e9b20456:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4YzU4N2RhYTMxYTk4NzNjYjQ3YjcxZmMzM2M3YmQ0NWYzMzViZDYzNmNjMTdlMDA0MDFjMjdmYjgzNGEyYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://README.md#L22-L30",
+          "version": "repo-lines-v1:sha256:a457ef61dba098a021273833dffbb157281761a922d86ca558f0c370d2bc4634:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQ3MTc5NTA5ODE1M2UyMmJlZGRhZjI5MTc4NzIzOTU3YWNiM2NiZTVlNzE5MzNjYTUxMWRmZjdmN2NmZDYzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODM1ZDJjZmYyMzkxMDg2NmI3ZmNmNzVlNDNhOTQ4ZTM3M2I1NzU2MjgxODM5ZTVlZDVhYjMxNGNkZmNkNTVhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzU3ZjI4ZmI3NjRlM2U3YWNiZTc4NTI5N2QwODk4ZDg5NmU4MWE5ZGI1ZWZkNTEyMjEwNmM2MWM5MzM2MTgyMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmIzYmZmMjYyYzNlYTViODdjMjFkMjAwN2FkM2IxMjk3YjFiYWViZWZhMmI0NjE1ZjcxYjZmZWQ2Nzg0MTFkYiJ9"
         },
         {
-          "resource": "repo://docs/adr/0002-trainer-control-through-ftms-only.md#L1-L14",
-          "version": "repo-lines-v1:sha256:d619654da9cae29dacaeac9e9226b186b93336f2720c9a82fee4f118e32d055a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwNGFjNDczMGE4MzlkNDdmMzcwZmUwMTAwOGUzNTQ1ZDk5YzVmZjVmOWJiMzg1Y2U5ZjcxNmI2MTdkYWYwY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OThhNjhmZGJiYTcwNTE5OTBlZmUwOWM1MjQ2M2NlMTAxMTczMThjMDBmZWY4MzJjNzQxNjdlZmI0NmJjZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://docs/adr/0007-offer-standard-power-zones.md",
+          "version": "repo-file-v1:sha256:75424148a366f05cf41f53fbfa16b51dc6f07651dcf17b72aef592ac529fe534"
+        }
+      ]
+    },
+    {
+      "id": "claim_02ce97cf045e46fcb63d7c3f66cc529a",
+      "statement": "The workspace requires Rust 1.95 or newer, GTK 4.14 or newer and libadwaita 1.8 or newer; on Fedora the documented development setup installs the Rust tools, GTK and libadwaita development packages and dbus-daemon before running cargo run.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L18-L26",
+          "version": "repo-lines-v1:sha256:673f5d695d85611d1a3705a3afd407c4aea57cc99f00955c67f9e07a74227851:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc3NDY2ZDVhYmI1OTQ1NWVlMjg4NTkyMjg1OWFiNzQxMWE1YTkzMzkyZWUwZGY1M2U1NjYwM2ZmYjA2MGQzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ5MGRiOThmNzUyNjViMjM2MWE1MWRlYjA4YzRmZmM4NjM5Y2FhNDczNDdmOTIyZTI0YzcyYTIyZjhmYzMwNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDY5ZTJmM2Y5OGU2YjkyY2U1YjA2OTRlYTE4Y2I3NzI1OThkZTljMTE5ZmQ1NjZlODU1YWRmOGZiNzRmNjNlNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGU5MmM1ZjU4NWM0YTg0MTRiZmQ1MjA1N2VhNTU2MzgxNzc3MzE5Mzc5YTQ0ZWMwNGZlZDY2Mjc1ZjkzYTlkYyJ9"
         },
         {
-          "resource": "repo://docs/adr/0003-test-the-interface-by-driving-real-components.md#L1-L10",
-          "version": "repo-lines-v1:sha256:5e08cf6e24b0d8986b51b18d14ea8e5cb685c904a01d60fa9bf3abc25c3e8c2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OGZiMTViYWZhMTJiMmVkNTg5YjkwNzU4YWFmYTgyMjVmN2FlODRhMTMyNDg5N2FlOGRiYTE5YWVjZTliNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1NWEyZDVhM2I2YWNhMDk5MzEzOTZlMDZkZGRiMzBiZTdiOWMwMzVlNzQ4NjIxMTIwNjZjNmY4ODE5NmE5YjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://Cargo.toml#L5-L14",
+          "version": "repo-lines-v1:sha256:b6c26b8cc9c5cb49224e6c4dfd971112090dbfd47802f7c48cc074b68fbe1e3e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4Njk0MTJhMmU4ZDVmM2JhYjQxODg2YzEzYTA2YzZmMDk5MzM4N2NkZTcxMWQ4MzI2ZWRiOGQ1Nzc0ZWM5OWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZjE3MWJmNTI3MzBmYWJiNjExZWYxMDcwZTBjOWE0OGI0N2Y3NmQyOTQzZjA3NWQ4M2E5MjM0Yjc2ZmM4OTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFlZWM2OGNmMmM5YmY5ZWYwN2VhMWM0NWIxNWE1MDkyYTk2MzMxZmE0YmFmZTExN2UyZTA0NjNkZTg3N2QxZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1ZmE1YWZkOWRmZWQxYTBjMGNkYjk0MTRhOTc3NTFiNjg2M2EzYWE1ZDAwNzI4YjAwODAwNzk2NzA5NTRlZGUifQ"
+        },
+        {
+          "resource": "repo://README.md#L32-L39",
+          "version": "repo-lines-v1:sha256:ede60d68f4cf17fe6dd6aa1f919db05464857382434d9cadc77be051d73eae76:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQwMzViMjI3OWQzYmFlNDRkYjc2MWZiYTg5ZDE1OTdiNzZmYTc5OTU2MGQ0ODU2ODU0MmRlYWRkZTVkZWFkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTYzMDI1OTJmZjE3YmU5NTMzMDIyOWFmYmZhOTNmNjEzNTU0MGQ4NjgwOWFiNWQzMGQyMjUxNzAxYTNjNzU5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc4MzliZDI0MGUwMzFiOThmNjMzNTIwN2UwYTliMjk4OWQ5NjE3OTcwNjVjYWM3M2ExNTkzOGU2OTg2OTkxMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b95b01c124564ed79aebe6653f36ae42",
+      "statement": "Real trainer control requires Linux BlueZ and an FTMS-capable Bluetooth trainer, which the rider first connects in GNOME Settings and then selects in Flywheel.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L18-L20",
+          "version": "repo-lines-v1:sha256:bfb92b8b7e0c77fbe3609844bc157f557a936774880e56a983716f8caa44fa1f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg0MTZmMTg2M2NlNTI5MGYwZjQxZmE1MzNmYjllMTBmZWY1ZDQwNWMxMzAwYzAzZTI3NmEwYTg5NDM4MmI2MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RhMTc5NjQ1ZTUxMDMwZGZmYmNmYzc2N2MwZmY5NDUxMmRkMjdmZTA0NGFiNjljMTY5NDE1NmYxMTNjMjQ2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDk4OWJiOWQ1Y2Y1YmFmOTQ1MWExYjZkZjZjYmUwYjMxZGFhMGYwZjE2ZGEwNjM3MWYyYTIyYmMzNmJjM2QzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2U4MDcwNzM3MWQ4MjFlZThkNDA0NzAyOWQ2NDA4YmE4MGFiNDM4YjEzY2NlYjUwM2Y5NGM4MjBjOTUzYzlkNyJ9"
+        },
+        {
+          "resource": "repo://docs/adr/0005-use-system-bluetooth-connections.md",
+          "version": "repo-file-v1:sha256:cd932a61334faf279ea0970031104748d91e5c700ea1125757757e609bc12f3d"
+        }
+      ]
+    },
+    {
+      "id": "claim_0f7c1e25391549839006009eccadd450",
+      "statement": "The replay example runs the app without a physical trainer, uses a synthetic recording by default, and isolates its settings and workouts from the normal app.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L87-L101",
+          "version": "repo-lines-v1:sha256:9958825187c78145ca49569051b0a9136e3c393674288af9a10410b38bc6e7cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1MTIzOWZmYzNhZDM5YWIwM2VkYjZmYjRkM2NlZjY1YzY2YzllMTQ5Y2I5NjY3NTIwYjkyNDJiMWQ4ZGMwMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmMDc2Njg5NGVlMTFmZWM1NGUxODI4MzQzOGE3YjgyZjJiYmRiNzk2MjE2ZjdkYjBmMjE5NTMzMTM5YzNmNDAifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs#L130-L150",
+          "version": "repo-lines-v1:sha256:486af0db78c2dd44e493ee787d3d88ac38575999e29d31ab48c0a65760e25a67:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1ZWE5NzI0YWRlMmQyMWI4ODk4ZDBjZjhmYjY4MTY1NzM0ZTZmZjE5N2Y5ZGE4NTIxZjFhMGZiYTlhMjg1ZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3MmE4MjcxZDA0NzNmMTMzMmRhZWI2NjFjMmFkNWQ4NTlhODIyZWIzMTYzYjcyYTNjMWVhMDI3ZjlhOGFjYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMDE3OTFmZDE2MGI3N2Q2NTNhMmUyMTVmNTE2YTZhNjkwOWJjMTQ5OTE5NTc4ZjJkMTMxZmU1NjBiYWQ0OWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_20f4f3cf3be9474b9df880921275dd5d",
+      "statement": "On Unix, the Cargo runner gives test binaries temporary XDG directories and an unreachable session bus; UI tests create a private bus and Broadway display, while real system integrations require manual verification.",
+      "evidence": [
+        {
+          "resource": "repo://.cargo/config.toml#L1-L3",
+          "version": "repo-lines-v1:sha256:60265671239bc4d1e88d22413d497aef25b9ff5f452f91d17c78002d6027777d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZiY2VjMmM2MmY5Yjc1M2FmYmI0ODM2OWE1YWJlNjk0MDUzMDc0OWY5MDY4NzI0YmI1ZmQyODYzNGZhZWY4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhmMGY2YzVkMmI4OWE0ZDc2YTIxMzhkMzBjMGJlNWY4NmQyYTdiOGRlZjIxMDNjNDU3NTQxZjBjNjFlNDU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://README.md#L47-L51",
+          "version": "repo-lines-v1:sha256:c6f7d6776b8c1c4cceb91f1a78fb2e0ef007f8df758b4b181ecec7a8bf9d8104:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdjMDZjNTYxZDVjMzI3MzQzNjg1MjY4YTQ2YjMzOTFmMzk5OGVlZTg5MGQyYmU1MWYwZDIxY2M0YTUzYWU2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI0M2QwMTVkZDlkYTBkZjBkZDlkYjU1Y2NlMThkMjZmNmNkNmQxMjM5ZDVlNzdlZjk3MmIzNTIzYTg1MzdlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBlNjJkNzk2OTM2ZDBmYTA2YzA0OTk2ZDNmMTY5ZWQ1MmU2MmQ5MWIwMTI5Mjk4MDc4M2VhMzQxNWQyYWM0MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkNjI4M2VmZTExODA3ODAwMDE5MDVhY2QzOTNmZDRkZGJiNTM3NWYxMzU0ZDcyZmI2NjkxODJjMThlODcxOCJ9"
+        },
+        {
+          "resource": "repo://dev/test-run.sh#L1-L16",
+          "version": "repo-lines-v1:sha256:5b33b85b19b140429a82d8db8ca6bd0c4892d0224cde6c85a195f54ff6b4b911:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MDc2ZDNkMjhkMjFlMDIwMTJiMjBlYWY3ZGJmNzU0MDlhNjI3NzEzNDQzOTAyNWYyODJlMzY4ZTMzMDVhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZDc4MTllYjQ2MjQ5OWQzZTJlZGQ1OGJlZGQzNjczZDkxNDc2OWIyODAyNTgzYjVlYmY1OTM4MmQ3MTA2MDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_725fa8a5341740e8bdb713e2b2c1f75d",
+      "statement": "A normal pull request has exactly one version bump: minor for a new feature or change to user-kept data, patch otherwise; Renovate and OpenWiki update workflow pull requests are exempt.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L20-L25",
+          "version": "repo-lines-v1:sha256:6b032fca84894b577a55b8a9e5117ba9151192a1b04144862b38dec867c2b52a:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDY3NGMyZWI2YWIyMDdiNDRhNmU4ZmY1MDQ1NWUxZmQ3Yzg3NTcyODk1MDMyZjlhZWZlODEyMGYzOTIwOWNkZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU2MWVhMjgyYzJmM2ZkZjJjMzNkYmQxYWQ1NmM1ZWI1NDcwYjY5Zjc1YWNmOTEyYzZhODM4NjdmZTBiNWFhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmVkNjI4M2VmZTExODA3ODAwMDE5MDVhY2QzOTNmZDRkZGJiNTM3NWYxMzU0ZDcyZmI2NjkxODJjMThlODcxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDc3ZmM3YzRhNTg3ZmUyYjU5ZmNjY2NhNmE1MGIzYjI2NWFiMjM3MjZmMGNjNTNmMTExMTljZDM4MDZhYjBiMyJ9"
+        },
+        {
+          "resource": "repo://README.md#L53-L66",
+          "version": "repo-lines-v1:sha256:0d8739ec4ae86db0edddd7106980c7f5bdf1e4f9f93a35917f8aa187fb00b0e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNTllOTE3YWZmMTYyMWJlNmFiN2Q5N2YwOGYzMzAwNjQxM2QxNTAzY2E2Y2RmMTVlYjBkMzA0YTMxN2IyOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1ZjAwN2I5ZDVhOWFjYzRiN2I5MzAyODFhN2FlMjc0NjFhNTc1MzExMTE1N2EyNmYxZDQ4YzMyODlhYWE0YzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiMzVkZjI2Y2ViMmM1NTE5YTI1OGJiNmYwNDBmMmEwNTE1NjIxYmViOGMyNjM0NDVlZjI5ODRhODk4MTY3N2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_de368166bbdb4510a9f6753d8cb8352c",
+      "statement": "The repository is public, so personal information must be replaced with placeholders and test fixtures must use synthetic or anonymised data; agent-written commits require a Co-Authored-By trailer and the Flatpak manifest is human-written.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L5-L17",
+          "version": "repo-lines-v1:sha256:47ed38820aa402bad1399012fe205130f27775cae8058570e66a288848d72c3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNThhNWJjMWRiM2Y2YzUwMDVlMWY3N2E3OTFjNzFiOGUxYzM0NmIyZWExOTgzZGE0NmNiMTM2M2Q4YTVmNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzZTNkZTRlYWM4MmJhMzZmNTc2ZWE1MGRjZmUxNzkwODYzOTFiNTg3OWYyYjMzOTQzNjEyZDk2NjVmM2UxOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MjU2Y2JkOWYzNTE2N2Q1YTYwYjMyOWQ1NDE2NzlmN2NmNzBkNDcyNzRjYmRmZTcwOGFmMDM1MDcxNGVhNzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8aa431342a664b6e882285835bb62963",
+      "statement": "OpenWiki is optional just-in-time context: agents use retrieval tools when warranted, fall back to the quickstart if unavailable, verify against source and tests, and do not hand-edit generated pages unless explicitly asked.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md#L42-L54",
+          "version": "repo-lines-v1:sha256:0e1c55cac9923f82ef9c68870c10786d6ab29626c07049ad83c7b1b7769928bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5Zjc4NzE0ODkzYWE3Nzk0MmNlYTFjNGEyZTAyMzFkYmI3ZmEyYTQxYTcwYzgxNDYwYTNjNjc1NjJkYTNhYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5YjQ4YzFjOTNhZjYzMmQwZDU0ZjM3NWYzNGJlNjNiZmUwODRkYTIxZGJmOThkODlmMmM1MTc0ZjRmNTY2ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bea7d29106ee44ba81bd7c0af59d2471",
+      "statement": "Workout import and export refuse files or exports when Flywheel cannot preserve the workout settings.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L7-L14",
+          "version": "repo-lines-v1:sha256:f96b7763ceb1edd03c714303910add74fa1458ce0ad51ce6d23b28d2acf90d0d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYThjMGU3ZTUzOTI1ZDVlN2FlMTVmMjZlYmQ5ZjNiN2JlMmJjMmYxMGVjMGJhMzQ3NWE4MjRiM2EyOTc0ZjM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDg2MDZjZDkzMWE5YmE4OGJlZDhkZjYyNDEzMzAwNzY1ZDUzODNhMDEyYTgyMzY4ZmEzM2Y3NmRjMTljZTlmZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY2NDQzYjk0NWI2YWNhZjBlNjZlZWJiYWM0YWY4NjM2MTQyNGJmZmJhODkwZjAxYzVlYWY0NGRhNDQxODE2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDk4OWJiOWQ1Y2Y1YmFmOTQ1MWExYjZkZjZjYmUwYjMxZGFhMGYwZjE2ZGEwNjM3MWYyYTIyYmMzNmJjM2QzZiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/formats/mod.rs",
+          "version": "repo-file-v1:sha256:2d6c9375c2064dbd64885d6542a0e7270dcf1ad0ecf436e28777d754fc374fa5"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-12-07T20:34:47.949Z"
   }
 }

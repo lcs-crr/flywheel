@@ -1,14 +1,16 @@
 ---
 type: trainer
 title: Trainer Abstraction, Fake and Replay Backends
-description: The flywheel-trainer public seam — the TrainerBackend scan and connect trait, the Trainer trait, advertised Features and the required-feature check, connection state, readings, simulation parameters and the error vocabulary — and the two backends that need no Bluetooth, the scriptable fake used by every UI test and the replay backend that plays a recorded ride so the interface can be previewed without a trainer.
+description: The trainer backend snapshot and logical attachment contract, connected trainer capabilities and errors, and the fake and replay implementations used without Bluetooth hardware.
 tags: [trainer, trainer-trait, trainer-backend, features, connection-state, fake-trainer, replay, recording, flywheel-trainer]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
   - id: openwiki-source-63b50a6123f4373d1a5f7a9b
     resource: repo://crates/flywheel-trainer/src/backend.rs
+  - id: openwiki-source-532950c3dd45331a2dfc4c00
+    resource: repo://crates/flywheel-trainer/src/bluez.rs
   - id: openwiki-source-4d1a27f20679d315a1a8d46c
     resource: repo://crates/flywheel-trainer/src/fake.rs
   - id: openwiki-source-3d8e7cfd504b42f29f448b49
@@ -33,31 +35,45 @@ sources:
     resource: repo://crates/flywheel/src/trainer_status.rs
   - id: openwiki-source-c81c5a11486d0d583d05ba30
     resource: repo://crates/flywheel/tests/replay_sample.rs
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
 # Trainer Abstraction, Fake and Replay Backends
 
-<!-- openwiki: broken internal link [/openwiki/trainer/ftms-bluez-backend.md] link "/openwiki/trainer/ftms-bluez-backend.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Everything the rest of Flywheel knows about a bike trainer goes through two traits in the `flywheel-trainer` crate: `TrainerBackend`, which finds trainers and connects to one, and `Trainer`, which is a connected one. ADR 0002 puts the whole FTMS client behind this seam so that a fake can stand in for tests and for development without hardware. There are three implementations: the real one over Bluetooth ([FTMS Protocol and BlueZ Backend](/openwiki/trainer/ftms-bluez-backend.md)), a scriptable **fake**, and a **replay** backend built on the fake. The app crate depends only on the traits, and `run_with` takes any backend, so the real app can be started on the fake or replay one ([Application Shell](/openwiki/app/application-shell.md), [Workspace Architecture](/openwiki/architecture/workspace-overview.md)).
+Flywheel accesses trainers through two traits in `flywheel-trainer`: `TrainerBackend` lists system-connected trainers and attaches to one, while `Trainer` represents the logical session. The implementations are the real [FTMS BlueZ backend](ftms-bluez-backend.md), a scriptable **fake**, and a **replay** backend built on the fake. The app accepts a backend through `run_with`, so the same interface can run with fake or replay equipment ([Application Shell](../app/application-shell.md), [Workspace Architecture](../architecture/workspace-overview.md)).
 
-## Finding and connecting: `TrainerBackend`
+## Listing and attaching: `TrainerBackend`
 
-A backend has two operations.
+The system owns Bluetooth discovery and the physical connection. Connect the trainer in system Bluetooth settings first; Flywheel does not start discovery or establish or end that link.
 
-- **`scan()`** starts looking for trainers and returns a `Scan`. Each trainer is reported on the scan as it is seen, with `scan.next().await`, as a `DiscoveredTrainer` holding an opaque `TrainerId` and the name the rider reads in the list. A trainer seen twice is reported twice, so the caller decides what to do about duplicates. Dropping the `Scan` stops it, because the backend supplies a stop callback that runs once on drop.
-- **`connect(id)`** connects to the trainer with that ID, reads what it advertises, asks for control, and returns an `Arc<dyn Trainer>` that is **ready to ride**. Both real and fake backends finish with the same `prepare` check, described below.
+- **`connected_trainers()`** returns a snapshot of system-connected trainers with resolved, exposed FTMS services. Each `SystemTrainer` has an opaque `TrainerId` and a rider-facing name. BlueZ skips devices that are disconnected, unresolved or lack FTMS; a failed snapshot is an error, not an empty list.
+- **`connect(id)`** attaches logically to an already connected trainer, reads its features and requests control, returning an `Arc<dyn Trainer>` ready to ride. A link that disappeared before attachment can fail. Both real and fake backends finish with the shared `prepare` check below.
 
-`TrainerId` is an opaque string that tells one trainer from another across scans and launches. For BlueZ it is the device address, so `TrainerId` prints as `TrainerId(<redacted>)` in `Debug` output and `DiscoveredTrainer`'s `Debug` leaves out the name, which can identify the rider's equipment. A test checks that neither ID nor name appears in debug output.
+```mermaid
+sequenceDiagram
+    participant System as System Bluetooth
+    participant Status as Trainer status
+    participant Backend as Trainer backend
+    participant Trainer as Logical trainer
+    System->>Backend: Connected devices and FTMS services
+    Status->>Backend: connected_trainers
+    Backend-->>Status: Snapshot
+    Status->>Backend: connect selected ID
+    Backend->>Trainer: Open session and check required features
+    Backend->>Trainer: Request control
+    Backend-->>Status: Prepared trainer or error
+    Status->>Trainer: Subscribe to readings and state
+```
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The app uses the backend in one place, the trainer status button: it starts a scan with `backend.scan()`, forwards each sighting to the dialog, and connects when the rider picks one or when a remembered trainer is reconnected at launch ([Ride Screen](/openwiki/app/ride-screen.md) covers the reconnect flow). `lib.rs` of the app builds the real `BluezBackend` in `run()` and takes any backend in `run_with(RunOptions { .. })`.
+The status polls a system snapshot, then attaches and subscribes to the logical session.
+
+`TrainerId` distinguishes a trainer across snapshots and launches. For BlueZ it is the device address, so its `Debug` output is `TrainerId(<redacted>)`; `SystemTrainer`'s `Debug` also leaves out the name. A test checks that neither ID nor name appears.
+
+The trainer status polls `connected_trainers()` every 500 ms while a picker, ride, attachment or remembered-trainer decision needs a live list, and every two seconds otherwise. The picker can attach to a listed trainer; a remembered trainer is tried once per system connection, while a paused ride waits for the same trainer and retries a failed attachment after two seconds. A failed listing keeps the previous snapshot rather than declaring a loss; a successful listing without the current trainer or a reported link drop triggers loss handling. Generations and listing timestamps prevent stale session messages or snapshots from overriding newer state. See [Ride Screen](../app/ride-screen.md) for recovery. The app's `run()` builds `BluezBackend`; `run_with(RunOptions { .. })` accepts any backend.
 
 ### The check after connecting: `prepare`
 
-`prepare` runs once the link is up and belongs to both the BlueZ and the fake backend, so the same rules apply in tests. The required features are **power target setting** (ERG mode) and **power measurement**, the two capabilities Flywheel cannot ride without. If either is missing, the trainer is disconnected and the connection fails with `FeatureNotSupported(feature)` naming the first missing one. Otherwise `prepare` requests control: a refusal with `ControlNotPermitted` becomes `ControlHeldByAnotherApp`, any other failure becomes `ConnectionFailed`, and the trainer is disconnected in both cases so nothing is left half-connected.
+`prepare` runs after a logical session is opened by either the BlueZ or fake backend. The required features are **power target setting** (ERG mode) and **power measurement**, checked in that order. If either is missing, the logical session is disconnected and attachment fails with `FeatureNotSupported(feature)` naming the first missing one. Otherwise `prepare` requests control: `ControlNotPermitted` becomes `ControlHeldByAnotherApp`, any other failure becomes `ConnectionFailed`, and the logical session is disconnected in both cases. Cleanup leaves the system Bluetooth link alone.
 
 ## A connected trainer: `Trainer`
 
@@ -66,19 +82,18 @@ The app uses the backend in one place, the trainer status button: it starts a sc
 | `features()` | What the trainer advertised when it connected |
 | `connection_state()` | A `watch` receiver of the link state, published as it changes |
 | `readings()` | A `broadcast` receiver of `Reading`s; a subscriber gets only readings sent after it subscribed |
-| `request_control()` | Ask for control; other requests fail until it is granted |
+| `request_control()` | Ask for control; control commands require it to be granted |
 | `set_target_power(watts)` | Hold `watts` (ERG mode) |
 | `set_simulation_params(params)` | Set the indoor-bike simulation |
 | `set_simulation_grade(percent)` | Default method: simulation at that road grade with no wind and a typical road bike's resistance (rolling resistance 0.004, wind resistance 0.51 kg/m), so it needs simulation parameters |
 | `start()`, `pause()`, `stop()` | Run commands; Resume is a `start` |
-| `disconnect()` | Drop the link; control goes with it, so a later connection must ask again |
+| `disconnect()` | End Flywheel's logical session and subscriptions without disconnecting system Bluetooth; a later attachment requests control again |
 
-Every method returns `TrainerError` on failure. The trait is `Send + Sync` and async, because the real implementation does Bluetooth I/O.
+The trait is `Send + Sync`; its operations that perform I/O are async and return `TrainerError` on failure. The feature and receiver accessors are synchronous.
 
 **Features.** `Features` has eight flags: average speed, cadence, total distance, resistance level, heart rate, power measurement, power target setting and simulation parameters, and `Feature` names each one. `supports(feature)` asks, `without(feature)` removes one, and `Display` gives the rider's words (for example "target power control" for power target setting), which are what "This trainer does not support …, which Flywheel needs." shows.
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-**Connection state.** `ConnectionState` is `Disconnected` (the default), `Connecting`, `Connected`, or `Dropped`. `Dropped` is the one the ride reacts to: the link was up and went down without the rider asking, as against `Disconnected`, which is what the rider's own disconnect leaves. The ride page pauses on a drop and reconnects ([Ride Screen](/openwiki/app/ride-screen.md)).
+**Connection state.** `ConnectionState` is `Disconnected` (the default), `Connecting`, `Connected`, or `Dropped`. `Dropped` is the one the ride reacts to: the link was up and went down without the rider asking, as against `Disconnected`, which is what the rider's own disconnect leaves. The ride page pauses on a drop and reconnects ([Ride Screen](../app/ride-screen.md)).
 
 **Readings and parameters.** A `Reading` has speed (km/h), cadence (rpm), power (watts, signed because the specification allows negative power) and heart rate (bpm), each an `Option` that is `None` when the trainer did not send it. `SimulationParams` holds wind speed, road grade, rolling resistance and wind resistance, and `SimulationParams::at_grade` fills in the typical-road-bike values.
 
@@ -94,27 +109,26 @@ Every method returns `TrainerError` on failure. The trait is `Send + Sync` and a
 | `NotConnected` | a request needs a connected trainer and none is |
 | `OpCodeNotSupported`, `InvalidParameter`, `OperationFailed`, `ControlNotPermitted` | the trainer's own rejection of a control request |
 
-The trainer dialog gives three of these their own words (Bluetooth is off, a feature the trainer lacks, held by another app) and reports every other error as a failed connection. The ride sends its commands through one function that maps Start and Resume to `start`, a target to `set_target_power` (clamped to 16 bits), a grade to `set_simulation_grade`, and Pause and Stop to their calls. The link a connected trainer gives the app subscribes to readings and connection state at the moment of connecting, so no reading is lost before the status starts forwarding them, and neither the link nor the connected trainer shows in debug output.
+The trainer dialog gives three of these their own words (Bluetooth is off, a feature the trainer lacks, held by another app) and reports every other error as a failed connection. The ride sends its commands through one function that maps Start and Resume to `start`, a target to `set_target_power` (clamped to 16 bits), a grade to `set_simulation_grade`, and Pause and Stop to their calls. Immediately after `connect` returns, the app creates a link and subscribes to readings and connection state before status forwarding starts. Broadcast readings sent before subscription are not retained, and slow subscribers can lag. Neither the link nor the connected trainer shows in debug output.
 
 ## The fake: `FakeTrainer` and `FakeBackend`
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The fake implements both traits with no Bluetooth. Tests use it for every ride and trainer-button test, and for the trainer seam test that drives it through the `Trainer` trait object with no window ([Test Strategy](/openwiki/testing/test-strategy.md)).
+The fake implements both traits with no Bluetooth. Tests use it for every ride and trainer-button test, and for the trainer seam test that drives it through the `Trainer` trait object with no window ([Test Strategy](../testing/test-strategy.md)).
 
-**`FakeTrainer`** is built connected, with the features it was given and control **not** yet granted. It checks requests the way a real trainer does, in this order: a request needs a connection (`NotConnected`), a gated request needs its feature (`FeatureNotSupported`), and every request except requesting control needs control to have been granted (`ControlNotPermitted`). `request_control` is granted unless the test called `refuse_control`. What a test can do to it:
+**`FakeTrainer`** is built logically connected, with the features it was given and control **not** yet granted. For target, simulation and run requests it checks, in order: a connection (`NotConnected`), the required feature where applicable (`FeatureNotSupported`), and granted control (`ControlNotPermitted`). `request_control` also requires a connection and grants control unless the test called `refuse_control`. `disconnect` ends the logical session without requiring control. What a test can do to it:
 
 - `inject_reading(reading)` sends a reading to every subscriber (buffer of 64); nobody listening is not an error;
 - `drop_connection()` revokes control and publishes `Dropped`, and `disconnect()` revokes control and publishes `Disconnected`;
 - `set_features`, `without_feature` and `refuse_control` change what it advertises or grants;
-- `last_target_power`, `target_history`, `simulation_params`, `commands` and `sent` read back what it accepted. `commands` holds the run commands (`Command::{Start, Pause, Stop}`), and `sent` holds everything in order as `Sent::Run`, `Sent::Target(watts)` or `Sent::Grade(percent)`, so a test can assert exactly what a ride asked and in what order. A grade set through `set_simulation_grade` is recorded in `sent`, while parameters set directly are kept as `simulation_params` only.
+- `last_target_power`, `target_history`, `simulation_params`, `commands` and `sent` read back what it accepted. `commands` holds the run commands (`Command::{Start, Pause, Stop}`), and `sent` holds run commands, targets and grades in order as `Sent::Run`, `Sent::Target(watts)` or `Sent::Grade(percent)`. A grade set through `set_simulation_grade` is recorded in `sent`, while parameters set directly are kept as `simulation_params` only.
 
-**`FakeBackend`** is a list of trainers a test adds with an ID, a name and features. Adding a trainer does **not** announce it: `show(id)` sends it to every scan that is running, as a real advertisement would, so tests control when the rider sees it. It can also switch Bluetooth off (`set_bluetooth_available(false)` makes scans and connects fail with `BluetoothUnavailable`), make one trainer refuse control, fail the next N connection attempts with `ConnectionFailed` (a trainer out of range), and report `active_scans`, `connect_attempts` and `last_connected` (the `FakeTrainer` behind the latest connection, ready or not, so a test can inject readings and check the link). A connection to an ID that was never added fails. A successful connection builds a `FakeTrainer` with the chosen features and passes it through `prepare`, so a trainer without target power or power measurement, or one that refuses control, fails exactly as a real one would.
+**`FakeBackend`** stores trainers added with an ID, name and features; each starts system-connected and appears in the next snapshot, sorted by ID. `set_system_connected(id, false)` removes it from snapshots and drops its active logical trainer; setting it true makes it available for a new attachment. Logical disconnect or failed preparation does not change the system connection. Tests can switch Bluetooth off (making snapshots and attachments fail with `BluetoothUnavailable`), make a trainer refuse control, or fail the next N attachment attempts with `ConnectionFailed`. `connect_attempts` counts attempts and `last_connected` exposes the latest constructed fake, even if preparation failed.
 
-`tests/fake_backend.rs` covers the discovery seam (scan results, duplicates, stopping on drop, a ready trainer, each missing-feature and held-by-another-app failure, Bluetooth off, an unknown ID, redacted debug output and plain-words feature names), and `tests/trainer_defaults.rs` covers the default grade request, the feature helpers and short-packet decoder paths.
+An attachment counts the attempt, checks Bluetooth, the failure counter, the ID and system-link state in that order, constructs a fake and runs `prepare`. An unknown or system-disconnected ID fails with `ConnectionFailed`. `tests/fake_backend.rs` covers snapshots, a ready trainer, both missing features, control refusal without ending the system link, system-link loss, Bluetooth off, unknown IDs and redaction. `tests/trainer_defaults.rs` covers the default grade request, feature helpers and short-packet decoder paths.
 
 ## The replay backend
 
-`ReplayBackend` plays a recorded ride through a trainer so the whole interface can be previewed without sitting on the bike. It wraps a `FakeBackend` that offers a single trainer with a fixed ID and the name "Replay trainer", advertising every feature except total distance and resistance level. Once the app has connected, a task sends the recording's readings at the times they were recorded, **whatever the ride asks of the trainer**: it accepts target powers, grades and run commands exactly as the fake does and ignores them. `connect` must run inside a Tokio runtime because it starts that task, and `ReplayBackend::new` panics on a speed that is not a positive finite number.
+`ReplayBackend` plays a recorded ride through a trainer so the whole interface can be previewed without sitting on the bike. It wraps a `FakeBackend` that offers a single trainer with a fixed ID and the name "Replay trainer", advertising every feature except total distance and resistance level. Once the app has connected, a task sends recorded readings independently of target powers and grades. It accepts those requests as the fake does, while run commands control whether playback is running. `connect` must run inside a Tokio runtime because it starts that task, and `ReplayBackend::new` panics on a speed that is not a positive finite number.
 
 ### The recording
 
@@ -128,8 +142,6 @@ The `replay` task holds only a weak reference to the trainer and ends when the t
 
 ### The `replay` example
 
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`cargo run --example replay -- [--replay RECORDING.csv] [--speed FACTOR]` in the app crate runs the **real app** on a `ReplayBackend`. Without `--replay` it plays an embedded synthetic ten-minute ride made around an FTP of 200 W, and `--speed` runs the ride and the recording faster than real time, above 0 and at most 1000. The example needs the ride clock to run at the same factor, so it supplies a `ScaledClock` that multiplies the system clock, through the same `RideClock` seam that tests use with a manual clock ([Ride Engine](/openwiki/domain/ride-engine.md)).
+`cargo run --example replay -- [--replay RECORDING.csv] [--speed FACTOR]` in the app crate runs the **real app** on a `ReplayBackend`. Without `--replay` it plays an embedded synthetic ten-minute ride made around an FTP of 200 W, and `--speed` scales both the ride and the recording by a factor above 0 and at most 1000. The example needs the ride clock to run at the same factor, so it supplies a `ScaledClock` that multiplies the system clock, through the same `RideClock` seam that tests use with a manual clock ([Ride Engine](../domain/ride-engine.md)).
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The preview is kept apart from the rider's own data. It uses its own settings and workouts folders named for the preview under the user's config and data folders, it seeds a settings file with an FTP of 200 W when there is none (so the first-launch prompt does not interrupt every preview) and otherwise leaves an existing file alone, and it uses the application ID with a `.Replay` suffix so that it starts its own window when the installed app is running and does not just activate that one. Unreadable arguments or recordings print a message and exit with a failure code. `crates/flywheel/tests/replay_sample.rs` keeps the sample recording valid, ten minutes long, with a gap of at least ten seconds, and hard enough (from below 140 W to above 220 W around the 200 W FTP) to show the whole chart ([Test Strategy](/openwiki/testing/test-strategy.md)), and `crates/flywheel-trainer/tests/replay.rs` covers parsing and its errors, the playback rules above (a reading due once, a gap staying a gap, the restart at the end, pause and stop) and the backend replaying while the trainer runs and again after it reconnects.
+The preview is kept apart from the rider's own data. It uses its own settings and workouts folders named for the preview under the user's config and data folders, it seeds a settings file with an FTP of 200 W when there is none (so the first-launch prompt does not interrupt every preview) and otherwise leaves an existing file alone, and it uses the application ID with a `.Replay` suffix so that it starts its own window when the installed app is running and does not just activate that one. Unreadable arguments or recordings print a message and exit with a failure code. `crates/flywheel/tests/replay_sample.rs` keeps the sample recording valid, ten minutes long, with a gap of at least ten seconds, and hard enough (from below 140 W to above 220 W around the 200 W FTP) to show the whole chart ([Test Strategy](../testing/test-strategy.md)), and `crates/flywheel-trainer/tests/replay.rs` covers parsing and its errors, the playback rules above (a reading due once, a gap staying a gap, the restart at the end, pause and stop) and the backend replaying while the trainer runs and again after it reconnects.

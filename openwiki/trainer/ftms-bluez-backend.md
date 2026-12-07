@@ -1,155 +1,137 @@
 ---
-type: trainer
-title: FTMS Protocol and BlueZ Backend
-description: How Flywheel speaks to a real bike trainer — the pure FTMS encoders and decoders (feature word, control point requests and answers, indoor bike data), the BlueZ backend that scans for FTMS trainers, connects, subscribes and matches each control request to its answer, the checks that follow every connection, how link drops and Bluetooth errors are reported without leaking identity, and why this code is verified by hand.
-tags: [trainer, ftms, bluez, bluer, bluetooth, control-point, indoor-bike-data, adr-0002, diagnostics]
+type: trainer integration
+title: FTMS and BlueZ Integration
+description: How Flywheel attaches to system-connected trainers through BlueZ, exchanges FTMS control and readings, and handles failures without exposing Bluetooth identity. Includes operational troubleshooting and hardware verification boundaries.
+tags: [trainer, ftms, bluez, bluetooth, control-point, indoor-bike-data, diagnostics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
-  - id: openwiki-source-44d77985ad29194abad2384a
-    resource: repo://.coderabbit.yaml
   - id: openwiki-source-63b50a6123f4373d1a5f7a9b
     resource: repo://crates/flywheel-trainer/src/backend.rs
   - id: openwiki-source-532950c3dd45331a2dfc4c00
     resource: repo://crates/flywheel-trainer/src/bluez.rs
   - id: openwiki-source-ac6a874962c6abce10daf489
     resource: repo://crates/flywheel-trainer/src/ftms.rs
+  - id: openwiki-source-4aaa1c8c46a0ce017d11f18a
+    resource: repo://crates/flywheel-trainer/tests/fake_backend.rs
+  - id: openwiki-source-5a62296dd847b5dad0723106
+    resource: repo://crates/flywheel/src/trainer_status.rs
   - id: openwiki-source-9ed0c4ec074831dd0fd0372b
     resource: repo://dev/coverage.sh
   - id: openwiki-source-43a1a1baf69160c35416a4f1
     resource: repo://docs/adr/0002-trainer-control-through-ftms-only.md
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+  - id: openwiki-source-af21b0ad95d49823eaa9fe49
+    resource: repo://docs/adr/0005-use-system-bluetooth-connections.md
+  - id: openwiki-source-5e41de67fb7e2c2add31f616
+    resource: repo://docs/trainer-connection-troubleshooting.md
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
-# FTMS Protocol and BlueZ Backend
+# FTMS and BlueZ Integration
 
-Flywheel controls a trainer through one standard only: the Bluetooth **Fitness Machine Service (FTMS)**, version 1.0. ADR 0002 records the decision. Flywheel requests control, sets a target power, sets simulation parameters for free-ride blocks, and reads power and cadence from the trainer's notifications. A brand's proprietary protocol was rejected because it is undocumented and tied to one brand, and a Cycling Power Service or ANT+ fallback was rejected because neither can set a target power, so neither can drive a ride. The consequence is that a trainer without FTMS, such as one still on old firmware, is not supported, and that at connect Flywheel reads the Fitness Machine Feature characteristic and tells the rider what the trainer lacks instead of failing mid-ride.
+Flywheel controls trainers through the standard Bluetooth **Fitness Machine Service (FTMS)**. It requests control, sets target power or simulation parameters and reads power and cadence. [ADR 0002](../../docs/adr/0002-trainer-control-through-ftms-only.md) rejects a proprietary, brand-specific protocol and a Cycling Power Service or ANT+ fallback that cannot set target power. A trainer without FTMS is unsupported; Flywheel checks its capabilities before a ride.
 
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The code is two layers in the `flywheel-trainer` crate, behind the `Trainer` and `TrainerBackend` traits described in [Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md):
+The [Trainer Abstraction](trainer-abstraction.md) separates `TrainerBackend` and `Trainer` from their implementations. `ftms.rs` is pure byte encoding and decoding, while `bluez.rs` exchanges those bytes with BlueZ via `bluer`. The application constructs a `BluezBackend`, but its D-Bus session opens lazily on first use. A missing or unpowered default adapter or failure to obtain it produces `BluetoothUnavailable`.
 
-- `ftms.rs` is **pure**: functions between bytes and values, with no Bluetooth, so the byte layouts are pinned by unit tests against the specification.
-- `bluez.rs` is the **BlueZ client**: it scans, connects and exchanges those bytes through `bluer`, the Rust client for the BlueZ daemon (the `bluetoothd` feature, with libdbus built from source so no system `dbus-1.pc` is needed).
+## System links and logical attachment
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Workspace Architecture](/openwiki/architecture/workspace-overview.md) shows where the crate sits, and [Test Strategy](/openwiki/testing/test-strategy.md) explains how the rest of the app is tested without it.
+[ADR 0005](../../docs/adr/0005-use-system-bluetooth-connections.md) assigns discovery, pairing and the Bluetooth link to GNOME Bluetooth Settings. Flywheel does not start discovery or establish or terminate that system link. The rider connects the trainer in Settings, then picks it in Flywheel; a remembered trainer may be selected automatically when available.
 
-## The four identifiers
+`connected_trainers` reads a snapshot of the default adapter's known devices and includes only devices that are connected, have resolved services and expose the FTMS UUID. Their `TrainerId` is the address and their display name falls back to `Unnamed trainer`. A device whose handle can no longer be opened is skipped; failures reading connection, service resolution or UUIDs fail the snapshot rather than pretending the list is empty. Name lookup failure uses the fallback. Trainer status polls every 500 ms while the live list matters and every two seconds when idle. On a failed snapshot it retains the last list; a successful snapshot missing the active trainer can signal loss. Results predating attachment or a link loss are ignored.
 
-The service and its three characteristics are the Bluetooth SIG's assigned 16-bit numbers, widened to full UUIDs on the Bluetooth base UUID.
+```mermaid
+sequenceDiagram
+    actor Rider
+    participant Settings as Bluetooth Settings
+    participant Status as Trainer status
+    participant Backend as BluezBackend
+    participant Trainer as BluezTrainer
+    participant Bike as Trainer over BlueZ
+    Rider->>Settings: Connect trainer
+    Settings->>Bike: Establish system Bluetooth link
+    Status->>Backend: connected_trainers
+    Backend->>Bike: Check connection and resolved FTMS services
+    Backend-->>Status: Connected trainer snapshot
+    Rider->>Status: Select trainer
+    Status->>Backend: connect trainer ID
+    Backend->>Bike: Verify existing link
+    Backend->>Trainer: Open logical FTMS session
+    Trainer->>Bike: Read features and subscribe to data and answers
+    Backend->>Trainer: prepare and request control
+    Trainer->>Bike: Write Control Point request
+    Bike-->>Trainer: Indicate matching response
+    Trainer-->>Status: Ready trainer
+    Bike-->>Trainer: Indoor Bike Data notifications
+    Trainer-->>Status: Broadcast readings
+```
 
-| Number | What it is | Direction |
+The sequence shows successful system connection, logical attachment and FTMS control; failure paths are described below.
+
+`connect(id)` parses the address without logging its contents, obtains the device and requires it already to be connected. A bad ID or a link that is no longer connected yields `ConnectionFailed`. It opens a logical `BluezTrainer` and runs the shared `prepare` check. Opening or preparation failure never disconnects the system Bluetooth link.
+
+Opening waits up to 10 seconds for service resolution, polling every 100 ms. Failed resolution reads are retried and logged at most once during that wait. It locates characteristics only within FTMS, reads and decodes the feature word, then subscribes to Indoor Bike Data and the Control Point before sending any request. Missing characteristics or a timeout fail attachment. Three owned tasks pump readings, pump control responses and watch the link; they are aborted on logical disconnect or drop.
+
+`prepare` requires **power target setting** and **power measurement**, in that order. If either is missing, it disconnects the logical session and returns `FeatureNotSupported` for the first missing feature. It then requests control: `ControlNotPermitted` becomes `ControlHeldByAnotherApp`, and another failure becomes `ConnectionFailed`; both clean up the logical session. The fake backend uses the same preparation, so a successful attachment is ready for control in either implementation.
+
+## FTMS identifiers and encoding
+
+The Bluetooth SIG's assigned 16-bit numbers are widened onto the Bluetooth base UUID. A unit test pins the resulting UUIDs.
+
+| Number | Meaning | Use |
 | --- | --- | --- |
-| `0x1826` | the Fitness Machine Service, which a trainer advertises and which is the scan filter | advertised |
-| `0x2ACC` | Fitness Machine Feature | read once at connect |
-| `0x2AD2` | Indoor Bike Data | notifications to Flywheel |
-| `0x2AD9` | Control Point | requests written by Flywheel, answers indicated back |
+| `0x1826` | Fitness Machine Service | Identifies an eligible resolved service |
+| `0x2ACC` | Fitness Machine Feature | Read during attachment |
+| `0x2AD2` | Indoor Bike Data | Notifications to Flywheel |
+| `0x2AD9` | Control Point | Requests and response indications |
 
-A unit test pins each widened UUID to its published text form.
+### Feature word
 
-## Decoding what the trainer is: the feature word
+`decode_features` reads two little-endian 32-bit words; fewer than eight bytes is `Malformed`. The machine word keeps average speed (bit 0), cadence (1), total distance (2), resistance level (7), heart rate (10) and power measurement (14). The target setting word keeps power target setting (3) and simulation parameters (13). Other bits are ignored.
 
-`decode_features` reads the 8 bytes of the Fitness Machine Feature characteristic as two little-endian 32-bit words, the machine word and the target setting word, with bit numbers from FTMS v1.0 Tables 4.3 and 4.4. A shorter value is `Malformed`, carrying the characteristic's name and the length it got. Only eight capabilities are kept:
+### Control Point requests and answers
 
-| Word | Bit | Capability |
-| --- | --- | --- |
-| machine | 0 | average speed |
-| machine | 1 | cadence |
-| machine | 2 | total distance |
-| machine | 7 | resistance level |
-| machine | 10 | heart rate |
-| machine | 14 | power measurement |
-| target setting | 3 | power target setting (ERG) |
-| target setting | 13 | simulation parameters |
-
-Every other bit is ignored. Two of these are required to ride, as described under [the checks after connecting](#the-checks-after-connecting).
-
-## Writing to the trainer: control point requests
-
-`encode_control_request` turns a `ControlRequest` into an opcode followed by little-endian parameters.
+`encode_control_request` writes an opcode followed by little-endian parameters:
 
 | Request | Bytes |
 | --- | --- |
 | Request Control | `00` |
 | Reset | `01` |
-| Set Target Power | `05` then watts as a signed 16-bit value; watts above the signed 16-bit maximum saturate to it |
-| Start (also used for resume) | `07` |
+| Set Target Power | `05`, then signed 16-bit watts, saturated at the signed maximum |
+| Start or resume | `07` |
 | Stop | `08 01` |
 | Pause | `08 02` |
-| Set Simulation Parameters | `11` then wind speed (signed 16-bit, thousandths of m/s), grade (signed 16-bit, hundredths of a percent), rolling resistance (unsigned 8-bit, ten-thousandths) and wind resistance coefficient (unsigned 8-bit, hundredths of kg/m) |
+| Set Simulation Parameters | `11`, then signed 16-bit wind speed in thousandths of m/s and grade in hundredths of a percent, unsigned 8-bit rolling resistance in ten-thousandths and wind resistance coefficient in hundredths of kg/m |
 
-Simulation values are scaled, rounded to the nearest unit and clamped to the range of their field, so an out-of-range grade cannot wrap around. Stop and Pause share the opcode `08` and differ only in the control information byte.
+Simulation values are scaled, rounded and clamped to the field range. Stop and Pause share an opcode. A response begins with `80`, the request opcode and a result code; optional trailing parameters are ignored. Codes `01`–`05` mean Success, Op Code Not Supported, Invalid Parameter, Operation Failed and Control Not Permitted. Short frames, non-responses and reserved codes are `Malformed`; `ResultCode::into_result` maps rejections to the corresponding `TrainerError`.
 
-## Reading the answer: control point responses
+For each request, `send` first acquires a mutex, then checks that the logical state is Connected. It subscribes to the answer broadcast before writing and waits up to five seconds for the same request opcode. Other opcodes and lagged messages are skipped, a closed channel yields `ConnectionFailed`, and timeout yields `OperationFailed`. A matching result is converted to success or rejection. Target power and simulation requests are feature-gated before writing; request control, start, pause and stop are not.
 
-A response is an indication that begins with the response opcode `80`, then the opcode of the request it answers, then a result code, then optional parameters that are ignored. `decode_control_response` accepts result codes `01` to `05` and maps them to Success, Op Code Not Supported, Invalid Parameter, Operation Failed and Control Not Permitted. A frame that is too short, is not a response, or carries a reserved code is `Malformed`. `ResultCode::into_result` turns each rejection into the matching `TrainerError` variant, so a caller sees the same errors from the real and the fake trainer.
+### Indoor Bike Data
 
-Two helpers name opcodes and codes in fixed words for diagnostics (for example "set target power" and "control not permitted"). Stop and Pause share one name because an answer does not say which of the two was sent, and a code the decoder would reject is named "unknown".
+`decode_indoor_bike_data` reads a 16-bit flags word and fields in bit order, skipping unexposed fields by size. The resulting `Reading` has optional speed, cadence, signed power and heart rate:
 
-## Reading the ride: indoor bike data
+- Bit 0 is inverted: speed is present when clear, in hundredths of km/h.
+- Bit 2 set means cadence is present, in half-rpm units. The decoder follows the GATT definition and observed trainers rather than the opposite reading printed in FTMS v1.0 Table 4.10.
+- Bit 6 supplies signed instantaneous power; bit 9 supplies one-byte heart rate.
+- Average speed and cadence, distance, resistance, average power, energy, metabolic equivalent, elapsed time and remaining time are skipped.
 
-`decode_indoor_bike_data` reads a 16-bit flags word and then the optional fields in bit order, skipping by size the ones Flywheel does not expose. It produces a `Reading` with speed, cadence, power and heart rate, each `None` when the trainer did not send it.
+A packet truncated inside a required field is `Malformed`. The reading task drops malformed packets. Readings and decoded answers use 64-message broadcast channels; subscribers receive messages from the point of subscription. Answers are logged using fixed request and result names, including `unknown` for an unrecognized code.
 
-- **Bit 0 is inverted:** instantaneous speed (hundredths of km/h) is present when the bit is clear.
-- **Bit 2 means cadence is present when set** (half-rpm units). The code notes that FTMS v1.0 Table 4.10 prints this bit the other way round, but the GATT definition of Indoor Bike Data says set means present and real trainers send it that way, so the decoder follows the GATT definition.
-- **Bit 6 is instantaneous power**, read as a signed 16-bit value because the specification allows negative power.
-- **Bit 9 is heart rate** (one byte).
-- Average speed, average cadence, total distance, resistance level, average power, energy, metabolic equivalent, elapsed time and remaining time are skipped by their sizes.
+## Link loss and recovery
 
-A packet that ends inside a field it should contain is `Malformed`, naming Indoor Bike Data and the packet's length. The unit tests in `ftms.rs` pin the offsets of power, resistance and heart rate, that every optional field is skipped correctly, that a negative power reads as negative, and that short or reserved frames are rejected.
+A logical trainer starts Connected. The link watcher changes it to **Dropped** only on an observed BlueZ `Connected(false)` event while it is still Connected. Failure to open the event stream or the stream ending does not itself prove a drop; the listing poll can detect a missing trainer. Logical `disconnect` publishes Disconnected and aborts the tasks, returning success without calling BlueZ disconnect. This avoids confusing a rider-requested stop with a link loss and leaves the system link intact.
 
-## The BlueZ backend
+During a ride, Flywheel pauses on loss and waits for the same system-connected trainer, retrying FTMS attachment; the rider can stop while waiting and resume after control is regained. See [Ride Screen](../app/ride-screen.md) and [ADR 0005](../../docs/adr/0005-use-system-bluetooth-connections.md). Between rides, **Stop using trainer** clears the selection for the launch but keeps the remembered choice and Bluetooth link; **Forget trainer** also removes the saved choice.
 
-`BluezBackend` holds a lazily opened `bluer` session, so constructing it touches nothing on D-Bus. Every operation first takes the default adapter, and a failure to open the session, find the adapter or read its power state, or an adapter that is switched off, is reported to the rider as `BluetoothUnavailable`.
+## Privacy and troubleshooting
 
-### Scanning
+A real `TrainerId` contains a Bluetooth address. `TrainerId` and `SystemTrainer` redact IDs and names in `Debug`. BlueZ failures are logged using fixed operation names and allow-listed, data-free error-kind labels; all other kinds are `other`, and raw BlueZ error text is never logged. Invalid-address parsing logs only a fixed label. Tests check plain, distinct labels, data-carrying kinds and an invalid-address example. See [Repository Conventions](../operations/repository-conventions.md).
 
-`scan` sets a discovery filter for the FTMS service on the low-energy transport, starts discovery and spawns a task that reports each device. The task reads each added device's advertised service list, passes on only those that advertise FTMS, takes the device's name (or "Unnamed trainer" when it has none) and sends a `DiscoveredTrainer` whose ID is the device address. The returned `Scan` aborts the task when it is dropped, which drops the discovery stream and ends the scan, and the task also ends if nobody is listening.
+For a missing trainer, wake it, close competing controllers, enable Bluetooth and connect it in **Settings → Bluetooth**. If connected but unavailable in Flywheel, check FTMS, firmware, power measurement and target power support; control permission is separate from a Bluetooth link. The [troubleshooting guide](../../docs/trainer-connection-troubleshooting.md) includes a narrowly scoped BlueZ trust workaround for an original KICKR CORE, instructions to undo it, and privacy-conscious reporting guidance. Use it only for a device you can identify and intend to trust.
 
-### Connecting
+## Testing and hardware verification
 
-`connect(id)` parses the ID back into an address (a bad one is a `ConnectionFailed` logged only as "invalid address", because the parse error would carry the address text), gets the device, connects it if it is not already connected, and opens the FTMS session. If opening fails, the device is disconnected again before the error is returned. A connected `BluezTrainer` is then passed through `prepare`, the check shared with the fake backend.
+Pure FTMS unit tests cover byte layouts, flags, offsets, truncation and response codes. BlueZ unit tests cover UUIDs and safe diagnostic labels. [Fake backend tests](../../crates/flywheel-trainer/tests/fake_backend.rs) cover snapshots, attachment without scanning, required capabilities, control refusal, Bluetooth unavailability and a system link drop; they also verify failed preparation leaves the system link available. See [Test Strategy](../testing/test-strategy.md).
 
-Opening a session (`BluezTrainer::open`) goes in this order:
-
-1. Wait for BlueZ to resolve the trainer's services, polling every 100 ms for up to 10 seconds, after which the connection has failed.
-2. Find the characteristics, looking only inside the FTMS service, and read and decode the feature word. A missing characteristic is a failed connection.
-3. Subscribe to Indoor Bike Data and to the Control Point **before** any request is sent, so no answer can be missed.
-4. Start three tasks owned by the trainer: one decodes indoor bike data into a broadcast of `Reading`s (a packet that does not decode is dropped), one decodes control point answers into a broadcast of responses (and logs each), and one watches the link. All three are aborted when the trainer is dropped.
-
-### The checks after connecting
-
-`prepare` in `backend.rs` runs after the link is up on both the BlueZ and the fake backend. A trainer must advertise **power target setting and power measurement**; if either is missing it is disconnected and the connection fails with `FeatureNotSupported` naming the first one missing, which is what lets the app say what the trainer lacks. Then it requests control. A refusal with Control Not Permitted becomes `ControlHeldByAnotherApp`, any other failure becomes `ConnectionFailed`, and in both cases the trainer is disconnected so it is not left half-connected. A trainer that comes back from `connect` is ready to ride.
-
-### Sending one request at a time
-
-`send` is the control point handshake, used by `request_control`, `start`, `pause`, `stop`, `set_target_power` and `set_simulation_params`:
-
-1. It fails with `NotConnected` unless the link state is Connected.
-2. It takes a lock that holds **one request at a time**, so each answer can be matched to the request that caused it.
-3. It encodes the request, remembers its opcode, and subscribes to the answer broadcast before writing, so the answer cannot arrive unseen.
-4. It writes the bytes to the Control Point, then waits up to 5 seconds for an answer carrying the same request opcode. Answers for other opcodes and missed (lagged) messages are skipped, and a closed channel is a failed connection.
-5. A timeout is `OperationFailed`. An answer is turned into success or the matching rejection with `ResultCode::into_result`.
-
-Two requests are gated on the advertised features, so an unsupported one fails with `FeatureNotSupported` before any byte is written: Set Target Power needs power target setting, and Set Simulation Parameters needs simulation parameters. Request Control, Start, Pause and Stop are not gated.
-
-### Link state and disconnecting
-
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The trainer publishes its `ConnectionState`: it starts Connected, and a link task turns it to **Dropped** when BlueZ reports the device's Connected property going false, but only if it was Connected. A disconnect the rider asked for publishes Disconnected first, so it is never mistaken for a drop. `disconnect` always returns success: BlueZ refuses to disconnect a device that is already gone, which leaves the same state, so the refusal is logged at Info rather than as a warning. Readings and answers are broadcast channels of 64 messages, and a subscriber sees only what arrives after it subscribes ([Ride Screen](/openwiki/app/ride-screen.md) shows how the ride consumes them, and how a drop is handled).
-
-## Keeping Bluetooth identity out of the logs
-
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The repository is public and a trainer's ID is its Bluetooth address, so the BlueZ code never logs a `bluer` error's text. Each failure is logged as `<operation> failed: <label>` where both parts are fixed words. The label comes from an allow-list of the data-free `bluer` error kinds, each mapped to a lowercase phrase of letters and spaces with no digits, and every kind not on the list, including each kind that carries data such as an address or a name, is called "other". Tests check that each label is distinct and plain, that every data-free kind has its own, that the data-carrying kinds get the catch-all, and that an invalid-address error from the IANA documentation address range shares no octet with its label. `TrainerId` and `DiscoveredTrainer` print no address or name in `Debug` output either, and control point answers are logged by request and result names only ([Repository Conventions](/openwiki/operations/repository-conventions.md) states the public-repository rule behind this).
-
-## Why this code is verified by hand
-
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The module's own note says the repository has no trainer to run it against: the code compiles and its pure parts are tested, and what a real adapter and trainer do is left to a human check. What the suite does cover is the byte layout in `ftms.rs`, the identifiers and label rules in `bluez.rs`, and everything above the `Trainer` trait through the fake backend, which shares `prepare` with this one ([Test Strategy](/openwiki/testing/test-strategy.md)). What only a real trainer can show is the part that talks to BlueZ: discovery filtering, connecting and service resolution, finding the characteristics, subscribing to notifications and indications, the answers a trainer really sends, and the link dropping.
-
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The same stance appears in three places: ADR 0003 has the BlueZ client checked by hand, `dev/coverage.sh` lists `bluez.rs` apart from the library coverage total, and the CodeRabbit review brief for this crate asks reviewers to say what to test by hand on a real trainer and to watch for unchecked lengths, flags and endianness in notifications, control point requests sent before control is granted or without waiting for the response, reconnects that leave stale state, and tasks not cancelled when the ride ends ([Repository Conventions](/openwiki/operations/repository-conventions.md)). The Flatpak build grants the app talk access to the system bus name of BlueZ ([CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md)).
+The BlueZ module states that real-system behavior requires human verification, and `dev/coverage.sh` lists it separately from the library coverage total. Hardware checks should exercise the system-managed connection, service resolution, subscriptions, control responses, readings and link loss rather than assume the fake verifies D-Bus behavior. ADR 0005 records a KICKR CORE workout with live readings and power changes after GNOME connected it; the troubleshooting guide documents the tested environment and one-time trust setting. This is evidence for that setup, not a guarantee for every adapter or trainer.

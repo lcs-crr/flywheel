@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6bb624552ca0d8938539d44b709934672dab27333aad869aa4ef448d07be6f42",
+  "pageVersion": "sha256:f55b0637f080cd6059da23a9acfe210f54524174a9b106eb221d3238dc1286ed",
   "claims": [
     {
       "id": "claim_e13c09ac25c04220bdc9595e098a54fe",
@@ -21,8 +21,8 @@
       "statement": "The first-launch prompt and Preferences both parse the rider's typed text into an Ftp, so the same validation applies in both.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/preferences.rs#L83-L83",
-          "version": "repo-lines-v1:sha256:4b6cbe46237639490032ce23c1560dcb6a651f8baafa18c4c9603b4b70b4f1fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI2Y2JlNDYyMzc2Mzk0OTAwMzJjZTIzYzE1NjBkY2I2YTY1MWY4YmFhZmExOGM0Yzk2MDNiNGI3MGI0ZjFmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI2Y2JlNDYyMzc2Mzk0OTAwMzJjZTIzYzE1NjBkY2I2YTY1MWY4YmFhZmExOGM0Yzk2MDNiNGI3MGI0ZjFmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2FkZDNlMmE5Y2FiOTdlNzdlMGZlNGM0ZGVmZjA3Mjc3ZWI2NGRmZDk4ZDcyYjliOTk4ZmI2MTNmMTYzYTI3YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM5MDI2YzQyY2MxNTc2ZDQwZmYzODZhYWZjMjRmNWFhZjNhMWRhYjMwN2YxMzAwNWI4NmJjYjI5MTljODY5ZiJ9"
+          "resource": "repo://crates/flywheel/src/preferences.rs#L377-L377",
+          "version": "repo-lines-v1:sha256:8b8b98430581b132bede2ad1891553c8e0c484d80a93c110b79bb313133b9444:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI4Yjk4NDMwNTgxYjEzMmJlZGUyYWQxODkxNTUzYzhlMGM0ODRkODBhOTNjMTEwYjc5YmIzMTMxMzNiOTQ0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI4Yjk4NDMwNTgxYjEzMmJlZGUyYWQxODkxNTUzYzhlMGM0ODRkODBhOTNjMTEwYjc5YmIzMTMxMzNiOTQ0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2FkZDNlMmE5Y2FiOTdlNzdlMGZlNGM0ZGVmZjA3Mjc3ZWI2NGRmZDk4ZDcyYjliOTk4ZmI2MTNmMTYzYTI3YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM5MDI2YzQyY2MxNTc2ZDQwZmYzODZhYWZjMjRmNWFhZjNhMWRhYjMwN2YxMzAwNWI4NmJjYjI5MTljODY5ZiJ9"
         },
         {
           "resource": "repo://crates/flywheel/src/prompt.rs#L100-L100",
@@ -32,15 +32,15 @@
     },
     {
       "id": "claim_bc4bda27303f4e979a2222312a232964",
-      "statement": "The three built-in tests are a ramp test (5 minutes at 50% then 30 one-minute steps from 55% to 200%), a 20-minute test (a 15-minute warm-up then one 20-minute free-ride effort) and an 8-minute test (a warm-up and routine, then two 8-minute free-ride efforts with a 10-minute recovery), all in percent of FTP, with stable ids and listed in that order.",
+      "statement": "The only built-in FTP test is the ramp test, identified by ramp-test and a stable workout ID; its 35-minute FTP-relative plan has a five-minute warm-up at 50% followed by 30 one-minute steps from 55% to 200% in five-point increments.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/builtin.rs#L13-L49",
-          "version": "repo-lines-v1:sha256:7ce31d39c10114f6cc1df6caaeb4faea5606568ce46f33a18b3dd28d41eb472d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllOThlMzJhZGE4NjBjOGYzYTM0MGMwZWVmMGEyMGFkMTE3ZGIxMWJhN2I3ZGQyMGIwOTY1ZDYxZjkwYzA3ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0NzU5NWQ4MjM4ODMxOWZlMjljYTUwN2VmYmE3NWZiODg0MzQ4MzU3YWU1MGQ0ZjliMTY0Y2I3ZjM1MjkwYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzMTA4MWZjMzNmNTg1YWNlYTFhN2U1NTMyYzQ2YTAxY2Q1YjUwY2IzZjNhMGNiNjRmMGNhMWFkNTc5NzkwMDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MDYwYjFmYTNmZWQ5NWRiOGRmM2E1YjZkMzA1M2Y5Mzg0MzQ0YWFjNWM0OTc5ZjMwMWE4MmQ2NzAyYzE5MmIifQ"
+          "resource": "repo://crates/flywheel-core/src/builtin.rs",
+          "version": "repo-file-v1:sha256:abb617fa8ce312367b6bdf9e3a671b2c8e51d0c8f9bfdb6d3c30e7a711eecff6"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/builtin.rs#L82-L155",
-          "version": "repo-lines-v1:sha256:d5be9d2f3120f61fb675553a8f94aeb2a9e9b1274e684a85e130b732ffe90fb4:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkYWRhZGUwM2VmNDU3MmYxOWEwMWI5ODdmOTg2ZWRmOTU0NjAzZWNmZjUyMWYyMWZhODI0YWU1NzJhOGI4NWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel-core/tests/builtin.rs",
+          "version": "repo-file-v1:sha256:3c76560c57ea165a824520c488693f92b417a1c3d8acbf56f30c47bc1a0e4569"
         }
       ]
     },
@@ -49,68 +49,68 @@
       "statement": "Built-in workouts are never saved or edited, and duplicating one yields a plain Workout with a new id, the same blocks and no test.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/builtin.rs#L1-L1",
-          "version": "repo-lines-v1:sha256:478173a77de118d97a2c6a76c31426f97c77affff39aa4e9512c0b2e05348259:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDc4MTczYTc3ZGUxMThkOTdhMmM2YTc2YzMxNDI2Zjk3Yzc3YWZmZmYzOWFhNGU5NTEyYzBiMmUwNTM0ODI1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDc4MTczYTc3ZGUxMThkOTdhMmM2YTc2YzMxNDI2Zjk3Yzc3YWZmZmYzOWFhNGU5NTEyYzBiMmUwNTM0ODI1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGY0MTRhMmU4M2Y0ZDg0ZTM3YTU0NTI0OTIzNGE4MjgxZWM3NzU0YTBkYjUwMDNkYWU2OGM0NTY2MTIwOTEyMCJ9"
+          "resource": "repo://crates/flywheel-core/src/builtin.rs",
+          "version": "repo-file-v1:sha256:abb617fa8ce312367b6bdf9e3a671b2c8e51d0c8f9bfdb6d3c30e7a711eecff6"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/builtin.rs#L58-L80",
-          "version": "repo-lines-v1:sha256:7a02cf2a1eea6ffaebf9867506e4a4dd3b154ebb0042ad6d9658259ac399e260:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZjRlOGIxMjQ4YmNmMmFiNDNkOGY0YTJkMzE5ZGM1ZDgxNDJhZGYwMWI4YmM3YTYwOWY2MDBiYTEyNjBhOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4YTIyZGU3NjJhZDRkYzZjOTZkMTUyYzNhYjUyOWI4NTBiMGY0M2E1MDlmODMyMDA0N2Q2MDc5M2Q1YzgwZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMGU3ZDdkNGYxYTRjNzA2YTg0NDkxYTY3MWVlOGE4MTk1OGJhN2Q3YjNkYWMyMWRkOGVjNWFjZmI0NGY0NmMifQ"
+          "resource": "repo://crates/flywheel-core/tests/builtin.rs",
+          "version": "repo-file-v1:sha256:3c76560c57ea165a824520c488693f92b417a1c3d8acbf56f30c47bc1a0e4569"
         }
       ]
     },
     {
       "id": "claim_53a868201a15404892d2440faa2e7220",
-      "statement": "A test's efforts are the free-ride blocks of its workout (none for the ramp, one for the 20-minute, two for the 8-minute), and in_effort over those spans decides whether a pause voids a test, so a ramp test never voids; the ramp scores blocks from index 1 while effort tests keep power from every block.",
+      "statement": "The ramp test scores only blocks from index 1 onward, so the ride screen logs available raw power during its steps but excludes the warm-up.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L80-L112",
-          "version": "repo-lines-v1:sha256:8b349376733bd206824f0c4ec58761778d2113d3a7d5d08a035b56211a75f8e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmMzc4YjYzN2Q0OWRhZDMyOWU4ZGNhYzFkZTVkZDIyNGRmOTU2YWM1YTgzMDE5MDc2YTM4MWRjYTQzN2Q1YzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMTlmNWVlZjg2YmIxNmMyZjZmNTg4ZjRkZmY0OGIzMDc3NjZjMDMwYmRmMDcwOGM0ZTAyNDBlZWU2YWJmMzgifQ"
+          "resource": "repo://crates/flywheel-core/src/ftp_test.rs",
+          "version": "repo-file-v1:sha256:f168f7aded43a902ea579e281898b021a33e6fdae9b70424393821b14c5c8339"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
         }
       ]
     },
     {
       "id": "claim_f16d6dc462e74903b1221a125e08dc3f",
-      "statement": "Scores are 75% of the best minute for the ramp test, 95% of the effort's average for the 20-minute test and 90% of the better effort's average for the 8-minute test, rounded half up, and a result is None when the percent result is outside the valid Ftp range.",
+      "statement": "The ramp score is 75% of the best minute rounded half up; no full minute or a computed FTP outside the valid 50–600 W range yields no result rather than a clamped value.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L114-L151",
-          "version": "repo-lines-v1:sha256:e5c2d0fa3730e393aee84446ec22e09082daeed0580e61f68d5890c7377f9a59:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZWZkZjIyNTY1ZmNiZTkyY2RhNmRmZjFhNDhlZmQxZjM4ZWQxMjNlYWQ2ODAwNDFmODNjODcxYjE0YmUyYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzNDAwNjU4ZTQ5M2Q4MjRjY2RkZTE5MzVkZTA3NzEwM2ZhOTdmNjZlNjE4YTFlOTNiNmUwNTMxNWQwNzk5M2EifQ"
+          "resource": "repo://crates/flywheel-core/src/ftp_test.rs",
+          "version": "repo-file-v1:sha256:f168f7aded43a902ea579e281898b021a33e6fdae9b70424393821b14c5c8339"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L20-L25",
-          "version": "repo-lines-v1:sha256:39dc0e0b1e61820fe73068d1d2264a08e24359e40c6412d1c1dc9aa112637c66:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM0MzJkNGEwNjYxNGFjNzU3MDE2ODM5NDBhMzJhZWZkNGZhZTZiY2U5Nzc3ZDdhNGVkZDYwNjY5OWYyZTdjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRlYzk5NzQ5YzRlMGUxYjBlMDMxNzBmM2I0ZTNlOWRiOTA2NjI1ZTAzZWU4MzY1OGYzZWM4ZDNlZjNhZWNlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg0MmMzNzZlMTAyNDg5OTg2OTIyZWUzNTcwNWM0YWQyOThjOGNkNTUwMjY5YTY2YTdjYzg1OGE2ZTgwZTRmZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWYzOGI1YjM4NTY4YTg1YzMwYzYyMWQ5YWY1ZmQ1YTE3NDdlNTM2ZjU2Y2FjYzEzYmU2NWI4MWE5MTE2NTNhNCJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L70-L78",
-          "version": "repo-lines-v1:sha256:39e4f6a37bf1222334543950cc6efcd3e814fef593affbf73365de0060f861df:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBiYzU1YjNkZjkxZGEwNmVjMjEyNjA4NDI5ZGI3NDFiN2M4MjM3NWM3N2JkYTFkNGJiMDM0YTgyOTIwZjg5MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjMwYWE2MmE4NWNjZWEyNGVlYmE3OWM2ZTVmOTRmYmYxNGQ5MmU4YjM2MjM4NzU0MDFkNTBmMWY3ZmY0ZmNhMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFkMmQwZWY1YzI1NjlmYmUyYmM4MzIzNjJjMzA2YjFjYTU2ZjRlNDlmYzk2MzNmN2RmMDMwYjliNjU2NGQ5MCJ9"
+          "resource": "repo://crates/flywheel-core/tests/ftp_test.rs",
+          "version": "repo-file-v1:sha256:0074510925560f97cdef4920d33834f92b7e6544bad91180708c47acdf66d6b2"
         }
       ]
     },
     {
       "id": "claim_83351da84341499793f29bc92f8a4c9b",
-      "statement": "The ramp test scores whatever the outcome, while an effort test scores only when the ride ran to at least the end of its last effort, so a stopped effort-test ride has no result, and an effort with no readings is left out of the better-of choice.",
+      "statement": "Completion, the Stop button and a shortfall all finish a ramp test and score its accumulated log, whereas confirming the leave action discards the test without scoring.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L126-L151",
-          "version": "repo-lines-v1:sha256:6bd8833cf02a25fd3cb85b1c6d9ebbe1d033222d2680101326fb2569d3f13521:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjMmIzZWQxZDE2OWUxMzVkYjhjM2I5ZTc1ZDVlOWYxM2NkM2I2NmJlMTA3ZjY1ODRmMmUxNWUyMWUyN2VmZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWJkZWZlZWFjYTYzNDBlMDI5MGRjODZlODg5Yzg5ZDVlMTg5YWE1YmE0NGI1ODViM2I3MDczNGY0YTYyZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzNDAwNjU4ZTQ5M2Q4MjRjY2RkZTE5MzVkZTA3NzEwM2ZhOTdmNjZlNjE4YTFlOTNiNmUwNTMxNWQwNzk5M2EifQ"
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_test_ui.rs",
+          "version": "repo-file-v1:sha256:0c29f3ff2c5b2cb20fcaf689af3d47a82b785ad52417d9febed4eebbeb930c72"
         }
       ]
     },
     {
       "id": "claim_cf0f1bffd7be42229f0b8daf9c4b84d2",
-      "statement": "The power log keeps samples in stretches that a pause ends, finds the best minute as a 60-second window of at least 58 seconds between first and last samples averaged and rounded half up, and averages an effort over whole seconds with each reading held 5 seconds and unheld seconds counted as 0 W.",
+      "statement": "The power log stores samples in stretches separated on pause and resume and finds the best minute from sample-started windows shorter than 60 seconds whose first and last samples are at least 58 seconds apart, using the sample mean rounded half up.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/power_log.rs#L39-L92",
-          "version": "repo-lines-v1:sha256:210773c90c63f78eb51f3fedeb3df774c3d3ef78c50f3884c1882217f1aa2207:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMzFjN2I3NGQwNmMwNTBjZTU2YzRkYmYyNDJkZTYxNDdmMGZkMTY4ODRmYzY3NDE2ZWY0YTNiN2Y2ZTRhMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyZmIxODg1M2FiNGNkYzYwOWEwZTVlNDQyNWNkZjQ4ZTY4MTAxNGM1YmNmMDdiMGE1ZjM5M2I0YzkzODJlYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjNzdjNmUyMDUwMGU4MjFhODQyNTRiNTFjMmZmMjg1YWQ1MWYzOGExN2Y0Njk3NzQ1MGNjMzFjNmQ2Zjg2NGEifQ"
+          "resource": "repo://crates/flywheel-core/src/power_log.rs",
+          "version": "repo-file-v1:sha256:cde550694aeb4c48115350dbc7aa791c26b6fadb43855aa8df7e31edf46b6b89"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/power_log.rs#L9-L14",
-          "version": "repo-lines-v1:sha256:229f4150d26f4a3f6e62cef98d6406f2975326d98dc8d028b0b7353f4550cc56:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4YjUyYzRmZDM4NzNjMTZiYTQxMTBjNjBmYWI5YWQ3MDIzNTVlNzhlNTc2N2E0MGQ1NTUyYWY2MTJiZDY2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMyZGYzMTk2Nzc1OGEwNDgyY2RlZDlhNjliMWJjYzFmNzE2ZGM4Mzg0Mjg4MjZmZmFkNjY5YTYxYzBlMzBlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2U2YTVhMTE5ODJhMGJiYWU3NGYyNTNiMDc4ODA1NWU5NjMxOTQ5MjNiODZmZGI4OTMyM2ZkZDM1MGY5MTc1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjU3NDZkOWI5MTcxYjA0N2E0YTk5YTZjNWY3NDc3Mjk5NTAzM2IyZDczMWU4NjE3YzViYTA1NWIwYTk3ZDkyNiJ9"
-        },
-        {
-          "resource": "repo://crates/flywheel-core/src/power_log.rs#L95-L118",
-          "version": "repo-lines-v1:sha256:83fcb3a235eb391633063d1123e92f97b4f023a0daf4e4e48d7266b132653a75:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3N2RmMDVkMWJjNzI1YTQxYmFmNWMwOWJjNWJkNjdiMWMyOWM1YjFhNDYwMWMzNmRlOWRiNDNkNWE4MDJkNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
         }
       ]
     },
@@ -119,46 +119,208 @@
       "statement": "A shortfall ends a test when power stays strictly below 75% of the step's target for 10 seconds; the first 5 seconds after a step change and the whole warm-up are not counted, and a pause or resume resets the count.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L13-L18",
+          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L11-L16",
           "version": "repo-lines-v1:sha256:baaa4aa827abdc3b225fc080c8d1fd9834e7b65468987204ee0b5a78e2c654db:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY4MWJlZTkzMmU1YjE1NTNjMDBlZDY4NjhlZWI4YTRiZjk0YmVlZWU2OGUxNzc5MDhmMWU2Zjg1YTJhMDBkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg2MmViN2E5NDExODE0N2ViOTkyYTQ4MTczODFmMDIwYTJlNDE2M2FiYmI3NTU1ZDQwODRhODU5NDdmNzQ4ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjAwMTUxYmUyMDYyNjNhNTBlNDkwNGVjYjc4OTg1ZmZhNDY4ZjViOThkYmI4ZjQyZWJmZTNkNjc3NWE1NDU2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmE0NDE1Yjg1YmUyNGUzOGJhMmY4MjQ4NzkwYTNhNjEzN2M4MGQ2MWYwZDgxOGJiOTljMGQwZGI3ZmI1NDQ4NyJ9"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L154-L206",
+          "resource": "repo://crates/flywheel-core/src/ftp_test.rs#L61-L113",
           "version": "repo-lines-v1:sha256:3c189af72b52b1e9b7fa051012a515d0d4ba51fb39092c2a83f09fc586ba9bbd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YWQ1NDBlYWI4Y2ZkOWM0ZmVmMmU2MGYyY2ZhY2I0ZTA0OTQxZDU0Y2ZiMzBjZWM1ZjI4M2JmZGNlMGYzMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_d5d59fb890f54371adfb4bf4da7eece4",
-      "statement": "Only the ramp test ends early on a shortfall; the ride page feeds the tracker the ramp step index and averaged live power, while the 20-minute and 8-minute tests ride their routine whatever the power.",
+      "statement": "While a ramp test is riding, the ride screen supplies the shortfall tracker with the scored block index, current target and averaged live power, defaulting absent readings to zero, and stops the session if sustained shortfall is detected.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/ride_screen.rs#L1035-L1063",
-          "version": "repo-lines-v1:sha256:0c70974421d80babd3356a7589568a1ab0c142ee137ffb08298a6b20ba52ae17:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYWY4MTVlYTU1NzA3YWIwMTEzMjBlZWU5Y2U1OTBlZDE1Y2M4N2Q0MjRjMDNiOWE2NDIxOGRlYTg5NjYxM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1Y2RlZjgwODVhZTc0YWI2MzZkNjQ1OWY1YzZkNWZiZmIwZGIyNjRmMWIwZDc1YmFjNTE5YzliM2Y2NzE3YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzY2VkZTVkODMzYjYzNzRmNDI1MTEwNTI1Yjk5ZjlhODgxY2UxYmRhZDViZmM0YTMyZDdiNTZiYTQyZDRjYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhOWM3MjA5YzhmMDliYzI4MTdmMGY2NDg2ODMzZTY2ZmY0MTM2OThhOTNiMTRkMmM0MGRiMjQ1OThjZDAwYTgifQ"
+          "resource": "repo://crates/flywheel-core/src/ftp_test.rs",
+          "version": "repo-file-v1:sha256:f168f7aded43a902ea579e281898b021a33e6fdae9b70424393821b14c5c8339"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
         }
       ]
     },
     {
       "id": "claim_3c46e3be28fe4ad68086eecb0bfbd55b",
-      "statement": "The built-in test workouts and rules are pinned without a display by flywheel-core tests, including the 35-minute ramp and 20-minute tests and the 49-minute 8-minute test, and by Broadway tests of the library section, score dialog, voiding pauses and shortfall endings.",
+      "statement": "Core tests pin the ramp workout, score, power-window and shortfall rules and the standard-zone bands, while UI tests exercise the ramp ride, score selection and standard-zone replacement.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/tests/builtin.rs#L40-L70",
-          "version": "repo-lines-v1:sha256:c42c384d37e29f8f195e272a634dabc38ff9d821e54e722ee3ac9549c3aef427:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5ZGNhYTE2MmJkZjk1OWQ2Y2FlODlmYTA1ZTA3NzE0NTQ4ZTc5MGE5NWIxMWVkN2U2NTkzNTQ5ZGM2YzEzNjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1NzIzYjQxODljOThmZTE0OTFjYjkxMjk2ZGNlOGJlMGVhYzBiNWZlMzk4MWNhYTFjOTg5ZjE2NzViNjVkNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkODQ5MmVmODJiYjMwMGViMDAzMGQxZDI5YTBmYTgzNzM5MmYxNGQ5OWJiZTY4OTlhMzYxNDNkOTc0MDgwMWIifQ"
+          "resource": "repo://crates/flywheel-core/tests/builtin.rs",
+          "version": "repo-file-v1:sha256:3c76560c57ea165a824520c488693f92b417a1c3d8acbf56f30c47bc1a0e4569"
         },
         {
-          "resource": "repo://crates/flywheel-core/tests/eight_minute_test.rs#L96-L120",
-          "version": "repo-lines-v1:sha256:b943fb991a57b3aafe40eec5f86c6d24a4dcf145903a0404f374b7cc263143d1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5ZGM1NTZiMTJmYmIwZDg5MmJhZmUwYjM1NDllOGM3YTI3Y2U5OTZjOWRlNmJmZDk5NjcxMGYzYjdmOGFmNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2Q0ZGI0OGEzNTBlOGYwYjQ3OTQ0YzQ2ZTNmZmRiYmExMzJkMjI5MGE5MWQ3MDEyYjU2ZWI0NmM4YWI0ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiZjU5MWJlMjI0YTY0MjU4OGQwOGY0NmFlMWIzYTA3OGFiYzdlYjY4ZjAyMzAwMWVhOWQxNGFhYzU2Mzk3N2IifQ"
+          "resource": "repo://crates/flywheel-core/tests/ftp_test.rs",
+          "version": "repo-file-v1:sha256:0074510925560f97cdef4920d33834f92b7e6544bad91180708c47acdf66d6b2"
         },
         {
-          "resource": "repo://crates/flywheel-core/tests/ftp_test.rs#L85-L110",
-          "version": "repo-lines-v1:sha256:0ec4cc16e1e6d385057b056e7e792ea50c2025ed51e20a48a2293d85fbbca34f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMDUxMTc3M2M2ODI4OWRlODIzZWYxZDEyOWI0ODA0ODQwMGU5YTE5MzVhN2QzNDM3YWQ2Y2JmNjA4MTRiOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmOWFkNDYzYmU3MWM1ZjQyMDk0NmFmYmYwN2QwZmU5ZjVmMTFkYTgyZjFlOTQ5MDNjYzMzOTVkOGMxYTBiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5OWUyN2I3YTExZjc5ZDBjYzIzNjIwMmRkZWE2N2Y1MmFhMTg0ODRiMTA4YmVkOTBmMmNhYjZmMWE3NWEwZGIifQ"
+          "resource": "repo://crates/flywheel-core/tests/power_log.rs",
+          "version": "repo-file-v1:sha256:56695009b7c203a9ef381b82c5c5ee39496146756dfe0a9e24650a51d95ff200"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/zones.rs",
+          "version": "repo-file-v1:sha256:de1a6c3ac156d5f8bac94e3b70f2070259085e3bb67c5f02e7fcdfd59b6418c9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_test_ui.rs",
+          "version": "repo-file-v1:sha256:0c29f3ff2c5b2cb20fcaf689af3d47a82b785ad52417d9febed4eebbeb930c72"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_ui.rs",
+          "version": "repo-file-v1:sha256:5333827999e155d5ef7a78b6796888f5c28c1468609b026a9f679a0abf839ad5"
+        }
+      ]
+    },
+    {
+      "id": "claim_2e85a2cb55884bc1b1c493cd549b8129",
+      "statement": "A power zone has a trimmed nonempty name of at most 100 characters and inclusive ordered whole-percent FTP bounds from 1 to 300, enforced both on construction and deserialization; a configured list need not be contiguous or nonoverlapping.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/limits.rs",
+          "version": "repo-file-v1:sha256:31cd9035458a7f9cd7c4b575d0f34c24072137e57ca68ca1e624d696eb8798df"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs",
+          "version": "repo-file-v1:sha256:9feb2bc1540b2707d0d3e7dbe896a6f56322f7b55f05c04686c7933c3f78f227"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/preferences.rs",
+          "version": "repo-file-v1:sha256:92df2f127da14b984d026d12e12955b0c83434be6ec5aa5c4d52b4bd2901ae6e"
+        }
+      ]
+    },
+    {
+      "id": "claim_071c269277da4904b589c8e2b96bf86e",
+      "statement": "Preferences saves each valid zone draft while preserving its last valid saved value during invalid edits and omitting new invalid drafts; removals still take effect even when other drafts are invalid.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/preferences.rs",
+          "version": "repo-file-v1:sha256:92df2f127da14b984d026d12e12955b0c83434be6ec5aa5c4d52b4bd2901ae6e"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/main_window.rs",
+          "version": "repo-file-v1:sha256:1cc0e9525d5dcc5a6d268c321fb938e382873381fe06b81da29386ed5f1095f8"
+        }
+      ]
+    },
+    {
+      "id": "claim_9e5580a4e25542ab9964e7e35c1aec28",
+      "statement": "The six, seven and eight standard power-zone sets have the specified named FTP-relative bands; they are ordered and contiguous, seven adds Neuromuscular power to six, and eight narrows Tempo and inserts Sweet spot.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/zones.rs",
+          "version": "repo-file-v1:sha256:6d689f484936ac059d729293e85b93a7e916cb45817a469c30f52c3ce43aa15a"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/zones.rs",
+          "version": "repo-file-v1:sha256:de1a6c3ac156d5f8bac94e3b70f2070259085e3bb67c5f02e7fcdfd59b6418c9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d099434316da452d8517608e57c663e2",
+      "statement": "Applying a standard zone choice replaces the current zones, immediately if the list is empty and otherwise only after confirmation; cancel preserves the list, and the resulting zones are ordinary editable settings rather than a live preset binding.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/preferences.rs",
+          "version": "repo-file-v1:sha256:92df2f127da14b984d026d12e12955b0c83434be6ec5aa5c4d52b4bd2901ae6e"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_ui.rs",
+          "version": "repo-file-v1:sha256:5333827999e155d5ef7a78b6796888f5c28c1468609b026a9f679a0abf839ad5"
+        },
+        {
+          "resource": "repo://docs/adr/0007-offer-standard-power-zones.md",
+          "version": "repo-file-v1:sha256:75424148a366f05cf41f53fbfa16b51dc6f07651dcf17b72aef592ac529fe534"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad21765f3d0a4e2ead2d1f1cfbf67fac",
+      "statement": "Zone changes are sent to the main window, saved in settings and propagated to an open composer; settings predating zones load an empty list, and FTP-relative zones rescale in watts as FTP changes.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/settings.rs",
+          "version": "repo-file-v1:sha256:9feb2bc1540b2707d0d3e7dbe896a6f56322f7b55f05c04686c7933c3f78f227"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs",
+          "version": "repo-file-v1:sha256:5be0e6879ac799c627e37db00734887e49ddad83c59c1667dcbbe4a58441c069"
+        },
+        {
+          "resource": "repo://docs/adr/0007-offer-standard-power-zones.md",
+          "version": "repo-file-v1:sha256:75424148a366f05cf41f53fbfa16b51dc6f07651dcf17b72aef592ac529fe534"
+        }
+      ]
+    },
+    {
+      "id": "claim_0ef4aa63d5c14d3eb7d067925ca47e91",
+      "statement": "The composer offers configured zones as power targets and saves the selected name and bounds in the workout; zone targets send their midpoint at the ride FTP in ERG mode.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/block.rs",
+          "version": "repo-file-v1:sha256:86decc6d5dedc0f4390e327c7e4961856f45fa7129fc05aed59ef97b2c00efaa"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/step_editor_ui.rs",
+          "version": "repo-file-v1:sha256:cdc34e796845bbf2c8791323cdfa897257f5cb6012a3335b7b0673a01a4d5c53"
+        }
+      ]
+    },
+    {
+      "id": "claim_b1c62688719c449b95b12c285643e2c3",
+      "statement": "The first-launch FTP prompt defaults to 200 W and requires a valid FTP to continue, while Preferences emits valid FTP edits immediately and retains the previously saved value for invalid input.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/preferences.rs",
+          "version": "repo-file-v1:sha256:92df2f127da14b984d026d12e12955b0c83434be6ec5aa5c4d52b4bd2901ae6e"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/prompt.rs",
+          "version": "repo-file-v1:sha256:674fcb428f0139e893eb934a99de7e935f54a6b95a6210d865cdd6e77ff05de2"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_ui.rs",
+          "version": "repo-file-v1:sha256:5333827999e155d5ef7a78b6796888f5c28c1468609b026a9f679a0abf839ad5"
+        }
+      ]
+    },
+    {
+      "id": "claim_bdffb75b6fb7482c9b1cd7d9318475f5",
+      "statement": "The ramp test disables intensity changes and skipping, permits pause and resume, and splits the score log and resets shortfall on both transitions; a lost trainer also pauses the ride.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_test_ui.rs",
+          "version": "repo-file-v1:sha256:0c29f3ff2c5b2cb20fcaf689af3d47a82b785ad52417d9febed4eebbeb930c72"
+        }
+      ]
+    },
+    {
+      "id": "claim_0b4a7d52b1924e75861cfc4d7bd19247",
+      "statement": "After a valid ramp score, the ride screen shows measured, current and proposed FTP and emits FtpChosen only for Set; Keep or closing the dialog does not change FTP, and a missing or out-of-range score uses the no-result dialog.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs",
+          "version": "repo-file-v1:sha256:5be0e6879ac799c627e37db00734887e49ddad83c59c1667dcbbe4a58441c069"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_test_ui.rs",
+          "version": "repo-file-v1:sha256:0c29f3ff2c5b2cb20fcaf689af3d47a82b785ad52417d9febed4eebbeb930c72"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-12-07T20:34:47.949Z"
   }
 }

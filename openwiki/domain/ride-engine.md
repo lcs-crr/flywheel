@@ -1,116 +1,133 @@
 ---
-type: "Reference"
-title: "Ride Engine: State Machine, Readings and Power Trace"
-openwiki_generated: true
+type: concept
+title: Ride Planning and State Machine
+description: How workouts become ride plans and how the pure ride state machine accounts for time, resolves targets, and generates trainer commands.
+tags: [ride, workout, state-machine, trainer, power]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
   - id: openwiki-source-faf3c25a5bff4928437670b3
     resource: repo://crates/flywheel-core/src/power_trace.rs
   - id: openwiki-source-337d6024ab15d256d40addf8
     resource: repo://crates/flywheel-core/src/readings.rs
-  - id: openwiki-source-7e5106018a08d240e49008cd
-    resource: repo://crates/flywheel-core/src/reconnect.rs
   - id: openwiki-source-d650ee1a9f9bee02af98146b
     resource: repo://crates/flywheel-core/src/ride.rs
   - id: openwiki-source-383d86f1cad33a19bd06d4d9
     resource: repo://crates/flywheel-core/src/viewport.rs
-  - id: openwiki-source-08eefb2fda53b8bbf6496e83
-    resource: repo://crates/flywheel-core/tests/reconnect.rs
   - id: openwiki-source-76347e81e885ad752ccc23fb
     resource: repo://crates/flywheel-core/tests/ride_out_of_turn.rs
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+  - id: openwiki-source-73ec30728355e87e80d01946
+    resource: repo://crates/flywheel-core/tests/ride.rs
+  - id: openwiki-source-753d65ea4ae0effea3b86422
+    resource: repo://crates/flywheel/src/ride_screen.rs
+  - id: openwiki-source-db91a674a2eae93b0b85ac22
+    resource: repo://crates/flywheel/src/ride.rs
+  - id: openwiki-source-5a62296dd847b5dad0723106
+    resource: repo://crates/flywheel/src/trainer_status.rs
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
+# Ride Planning and State Machine
 
-# Ride Engine: State Machine, Readings and Power Trace
-
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Everything a ride decides lives in `flywheel-core` as plain values and pure functions. Nothing in it reads a clock or talks to a trainer. Time is pushed in as durations, and every call that changes the ride returns the `RideCommand`s the trainer must be sent. The app's `Session` in `ride.rs` owns the real clock and the trainer queue and maps each command to a `Trainer` call; see [Ride Screen](/openwiki/app/ride-screen.md) for that side and [Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md) for the trait behind it. The blocks a ride is planned from are described in [Workout and Block Model](/openwiki/domain/workout-model.md), and the scoring of FTP tests that rides these plans is in [FTP and FTP Tests](/openwiki/domain/ftp-and-tests.md).
+The ride logic in `flywheel-core` uses plain values and supplied durations; it neither reads a clock nor talks to a trainer. State-changing calls return the `RideCommand`s caused by the change. The app's `Session` owns the clock and command queue. See [Ride Screen](../app/ride-screen.md) and [Trainer Abstraction](../trainer/trainer-abstraction.md) for that boundary, [Workout and Block Model](workout-model.md) for the source blocks, and [FTP and FTP Tests](ftp-and-tests.md) for test scoring.
 
 ## From workout to plan
 
-`plan(&Workout)` turns the blocks into a `Plan`: a list of `PlannedBlock`s, each holding its source `Block` and its `PlannedPart`s in ride order. An empty workout is the only planning failure (`PlanError::Empty`, "Nothing to ride: this workout has no blocks."). A part has a `PartTarget`:
+`plan(&Workout)` turns the blocks into a `Plan`: a list of `PlannedBlock`s, each retaining its source `Block` and its `PlannedPart`s in ride order. An empty workout is the only reported planning failure (`PlanError::Empty`, “Nothing to ride: this workout has no blocks.”). The workout model's constructors and validation enforce block and step constraints; planning is not a substitute for that validation.
 
-- `Hold(percent)` for a steady block, each step of a stepped ramp, and each work, rest or pattern part;
-- `Ramp { start, end }` for a ramp block, one part that moves in a straight line from its start percent to its end percent;
-- `Free` for a free-ride block, which has no target at all.
+A part has a duration, an optional repetition label, an open-ended flag and a `PartTarget`:
 
-<!-- openwiki: broken internal link [/openwiki/app/composer-and-library.md] link "/openwiki/app/composer-and-library.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Intervals blocks plan a work part then a rest part per repetition (a rest of 0 s is left out, and the last repetition still ends with its rest). Pattern blocks plan every part once per repetition. Both label each part with a `PartLabel` that prints as "Work 2 of 4", "Rest 2 of 4" or "Part 1 of 3, repetition 2 of 4". `Plan::total()` sums the blocks, and `Plan::needs_simulation()` is true when any part is `Free`, which is what the library and composer use to require a trainer with simulation mode (see [Workout Library and Composer](/openwiki/app/composer-and-library.md)).
+- `Hold(percent)` for a steady block, each step of a stepped ramp, and each work, rest or pattern part.
+- `Range { lower, upper }` for a custom power range or zone with distinct bounds; equal bounds become a hold.
+- `Ramp { start, end }` for a continuous ramp, interpolated over its duration.
+- `Free` for a free ride, which has no power target and uses simulation mode.
+
+Intervals plan work then rest for each repetition, including the last; a 0 s rest is omitted. Patterns plan every part per repetition. Custom `Step` blocks plan their step's target, while `Repeat` expands each child step for each repetition. A custom stepped ramp becomes multiple hold parts, with only the last part open-ended when its logical step is open-ended. Labels identify work, rest or the child part and repetition, for example “Work 2 of 4” and “Part 1 of 3, repetition 2 of 4”. `Plan::total()` sums planned durations, and `needs_simulation()` detects any free part. The [library and composer](../app/composer-and-library.md) use the app's readiness check to gate rides.
 
 ## The `Ride` state machine
 
-A `Ride` is a plan, an `Ftp`, a phase and a few counters. It is created with `Ride::new` for a normal ride or `Ride::test` for an FTP test, which is the same except that intensity changes and skipping are refused so the test is ridden as written. The phases the rider sees are `RideState`: `Ready`, `Countdown`, `Riding`, `Paused`, `Complete` and `Stopped`. Internally a running or paused ride keeps a stage, either the countdown with its elapsed time, or a block, part and time into that part.
+`Ride::new(plan, ftp)` creates a normal ride; `Ride::test` locks intensity changes and skipping so an FTP test is ridden as written. Public `RideState` distinguishes `Ready`, `Countdown`, `Riding`, `Paused`, `Complete` and `Stopped`. Internally, running and paused phases retain either the countdown or the current block, part and time into that part.
 
-| Call | What it does | Commands returned |
+```mermaid
+stateDiagram-v2
+    [*] --> Ready
+    Ready --> Countdown: start
+    Ready --> Stopped: stop
+    Countdown --> Riding: advance through countdown
+    Countdown --> Paused: pause
+    Riding --> Paused: pause
+    Paused --> Countdown: resume countdown
+    Paused --> Riding: resume part
+    Riding --> Complete: finish or skip final block
+    Paused --> Complete: skip final block
+    Countdown --> Stopped: stop
+    Riding --> Stopped: stop
+    Paused --> Stopped: stop
+```
+
+The diagram shows public states; resume returns to whichever stage was paused. Advancing the final open-ended step also completes the ride.
+
+| Call | Effect | Commands returned |
 | --- | --- | --- |
-| `start` | Begins the 5 s countdown. Only from `Ready`; a second call does nothing. | `Start` |
-| `advance(by)` | Moves the clock through the countdown and every part it reaches. Does nothing unless the ride is running. | the first part's target when the countdown ends, a target at each part change, `Stop` at the end |
-| `pause` | Freezes the clock. Only while running. | `Pause` |
-| `resume` | Unfreezes. Only while paused. | `Resume`, and in a part the part's target again, because the trainer may have lost it |
-| `stop` | Ends the ride. | `Stop` from running or paused; nothing from `Ready` (the ride goes to `Stopped` without telling the trainer) or after the end |
-| `skip_block` | Jumps to the start of the next block, past the rest of an intervals or pattern block. | the next target while running; nothing while paused (the resume sends it); `Stop` and `Complete` when the last block is skipped |
+| `start` | From `Ready`, begin the 5 s countdown. | `Start` |
+| `advance(by)` | While running, move through the countdown and timed parts, stopping at an open-ended part until explicitly advanced. | First and subsequent part targets, ramp updates, and `Stop` on completion. |
+| `pause` / `resume` | Freeze / restore the current stage. | `Pause` / `Resume`; resuming a part also resends its target because the trainer may have lost it. |
+| `stop` | End the ride. | `Stop` from running or paused; none from `Ready`, which still becomes `Stopped`, or after the end. |
+| `skip_block` | Jump past the rest of the current block, when running or paused and not locked. | The next target while running; none while paused; `Stop` and `Complete` when skipping the last block. |
+| `advance_step` | Leave an open-ended custom step for the next logical step, including within a repeat; skip remaining stages of the same stepped ramp. | The next target while running, deferred until resume while paused, or `Stop` on the last step. |
 
-Out-of-turn calls are inert by design: pausing a ride that has not started, resuming a running one, starting twice, or stopping an ended ride all return no commands and keep the ride's place (`tests/ride_out_of_turn.rs`).
+Out-of-turn calls are inert: for example, pausing before start, resuming a running ride, starting twice, or stopping an ended ride returns no commands and keeps the ride's place. Both forms of skipping are refused in locked tests. The screen chooses `advance_step` for an open-ended current step and `skip_block` otherwise.
 
 ### Time accounting
 
-`advance` is the only thing that moves the clock, and it moves it only while the phase is running. So paused time and the countdown never count: `elapsed()` is the riding time so far, and `position()` is the ride's place on the workout's own axis (the time of the blocks and parts before it plus the time into the current one), which is zero during the countdown and after a stop, the plan's total once complete, and does not move while paused. A skip moves `position` to the start of the next block but adds nothing to `elapsed`, which is why the two differ. A single large `advance` crosses any number of part boundaries and emits their commands in order (`one_big_advance_emits_every_block_change_in_order`).
+Only `advance` moves ride time, and only while running. Countdown and paused time do not count in `elapsed()`. `position()` is the plan-axis time of preceding blocks and parts plus the current part's time: zero during the countdown and after a stop, and the plan total after completion. A skip moves position without adding elapsed time. One large advance crosses timed part boundaries and emits commands in order, with one `Stop` when the plan completes.
 
-### What the trainer is told
+An open-ended part continues beyond its estimated duration until `advance_step`, while elapsed time keeps growing. Position is capped at the part's planned end and remaining planned time saturates at zero; an open-ended ramp holds its endpoint. Advancing early is also allowed and jumps to the next logical step. These rules keep the workout graph on its planned axis rather than drawing the overrun as additional plan time.
 
-`command` is the single place a part becomes a `RideCommand`: a `Free` part is `SetSimulationGrade(grade)` and any other part is `SetTargetWatts(w)`. The watts come from `resolve`, which is the only place the ride-wide intensity is applied, so what the trainer is sent and what the rider is shown cannot disagree:
+### Targets and trainer commands
 
-- watts are `FTP × target% × intensity%` in integer arithmetic, rounded half up, and a ramp's target is interpolated linearly between its start and end over the part's duration;
-- the percent shown is the plan's percent (rounded half up for a ramp), not scaled by intensity;
-- a ramp part sends a new `SetTargetWatts` at **every whole second**, so a ramp reaches the trainer as a staircase of one-second targets, and a hold or free part sends once on entry.
+`command` maps a `Free` part to `SetSimulationGrade(grade)` and other parts to `SetTargetWatts(watts)`. `resolve` supplies the target shown and sent, applying ride-wide intensity in one place:
+
+- Watts use FTP, target percent and intensity in integer arithmetic, rounded half up. A ramp is interpolated linearly at the current duration, capped at its endpoint.
+- A range uses its exact fractional midpoint before rounding watts; the displayed percent is rounded half up and is not scaled by intensity.
+- A ramp sends a target at each whole second into the part and at its endpoint, before entering the next part. Hold, range and free parts send on entry; resume or rider adjustments can resend them. Once an open-ended ramp reaches its endpoint it holds without further periodic commands.
 
 ### Intensity and grade
 
-Intensity ("nudge") starts at 100% and moves in steps of 5 within 50 to 150. A nudge scales every target of the ride, past and future, but sends the active target again only while running; in the countdown or while paused it sends nothing and the next resume sends the new level. Intensity is refused in a free-ride part (there is no target to scale), after the ride is over, and always in an FTP test. `intensity_history` records each change with the position at which it was made, starting with the starting 100% at position zero; a change at the same position replaces the last entry, so positions are strictly increasing. The ride page uses this history to draw the profile "as sent": already-ridden parts keep what was sent and only the future follows a later nudge.
+Intensity (“nudge”) starts at 100% and moves in steps of 5 within 50 to 150. It scales ride targets and resends the active target only while running in a part; a change in the countdown or while paused sends nothing. Intensity is refused in a free part, after the ride is over, and throughout an FTP test. `intensity_history` records changes at plan positions, starting with 100% at zero; a change at the same position replaces the last entry, so positions are strictly increasing. The ride page uses this history for the profile as sent.
 
-Grade applies only inside a free-ride part, from -10% to +20% in steps of 1. Every free ride starts at grade 0 (`enter` resets it), a change is sent as `SetSimulationGrade` only while running, and a paused change waits for the resume.
+Grade applies only inside a free part, from -10% to +20% in steps of 1. Each free ride starts at grade 0. A change sends `SetSimulationGrade` only while running; a paused change waits for resume.
 
 ### Describing the ride
 
-The state machine also answers what the rider reads: `countdown_secs_left` (rounded up), `block_index`, `time_left_in_block` and `time_left_in_workout` (the rest of the part plus every later part and block), `purpose`, `part_label`, `target_percent` and `target_watts` (none in a free ride), and `next_text`, the "Next: Steady 60% (120 W), 5:00" line, which says "Next: Finish" on the last block and shows a steady block's watts at the ride's current intensity.
+The state machine supplies `countdown_secs_left` rounded up, `block_index`, time left in the block and workout, `purpose`, `part_label`, `target_percent`, `target_watts`, and `next_text`. The latter describes the next block, or says “Next: Finish” on the last block; a steady next block's watts reflect current intensity. Power targets are absent in a free ride.
+
+## App and trainer boundary
+
+`Session::start` anchors the supplied `RideClock`; `tick` passes the saturating difference from the last clock reading to `advance` and queues its commands. Pause, resume, skip, step advance, nudge and grade changes first sync the ride, so time before the action belongs to the old state and paused time is discarded. The monotonic app clock and hand-moved test clock implement the same trait.
+
+`CommandQueue` sends commands sequentially on the app runtime. Start and Resume both call trainer `start`, target watts are clamped to `u16`, and grade, pause and stop map to their trainer methods. A refused command is logged and the ride continues; a flush marker signals that earlier commands have been processed, not that all succeeded. Before a ride, `blocked_reason` checks for a trainer, a nonempty plan, simulation support if needed, and FTP, in that order.
+
+On link loss the ride screen pauses the session. Trainer status tracks the lost trainer and, when it is again available during the ride, attempts to attach it; after a failed attach it waits 2 seconds before trying again. On connection the screen switches queues and reading subscriptions but does not automatically start the replacement trainer: the rider must resume. These are app-boundary responsibilities, not a core reconnect module. See [Ride Screen](../app/ride-screen.md).
 
 ## Live readings
 
-`LiveReadings` is what the ride page asks for each tick, with every time a ride-clock time so it runs on a hand-moved clock in tests:
-
-- **Power** is the mean of the samples in the last 3 s, rounded half up to whole watts (integer maths, no floats). A sample is dropped from memory once it is more than 3 s older than the newest, so the buffer is bounded however long the ride is. No sample in the window gives `None`.
-- **Cadence and heart rate** are the latest values and go stale after 5 s. `heart_rate_reported` stays true once a heart rate has ever arrived, so the page can keep showing the field (as a dash) after it goes stale, and never shows it for a trainer that never reported one.
-
-## Reconnect delay
-
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`retry_delay(retry)` gives the wait before reconnect attempt `retry`, counting from 0: 1 s, 2 s, 4 s and 8 s, then 10 s for every later attempt, however large the count. The ride page holds the failure count, calls this function for the next attempt time, and asks the trainer link to reconnect (see [Ride Screen](/openwiki/app/ride-screen.md)). The core only supplies the schedule.
+`LiveReadings` uses supplied ride-clock times. Power is the mean of samples no more than 3 s old, rounded half up to whole watts; older samples are discarded on recording, and no sample in the window gives `None`. Cadence and heart rate are the latest readings and go stale after 5 s. `heart_rate_reported` stays true once a heart rate has arrived, so the page can show a dash after it goes stale and omit the field for a trainer that never reported one.
 
 ## Power trace
 
-`PowerTrace` is the rider's power over the ridden part of the workout, kept as **runs** of `TracePoint { position, watts }` so a gap is never drawn as a line.
-
-- `sample(ride, readings, now)` records only while the ride is `Riding` and a power average exists. Any other sample ends the open run. A negative average is recorded as 0 W. The point's place is `ride.position()`, so the trace shares the profile's axis.
-- A point joins the open run only if it is no more than `MAX_JOIN_GAP` (2 s) after the run's last point, otherwise it starts a new run. Within one whole second a point replaces the last, so a run holds about one point per second.
-- `end_run` is called by the ride page at pause, resume and skip, because the position can move by less than the join gap across those and the trace must still break.
+`PowerTrace` stores runs of `TracePoint { position, watts }` on the workout axis, so a gap is not drawn as a line. It samples only while the ride is `Riding` and a power average exists; any other sample ends the open run, and a negative average is recorded as 0 W. A point joins an open run only within `MAX_JOIN_GAP` (2 s) of its last position; within one whole second it replaces the last point. The screen ends the run at pause, resume and skip or step advance. During an open-ended overrun, samples remain at the capped plan position and the latest replaces the previous point there.
 
 ## Viewport and the Now marker
 
-`Viewport` is the stretch of workout time the ride screen shows: 600 s wide, with the Now marker 150 s (a quarter) after its start, held inside the workout so it never starts before it or ends after it, and a workout of 600 s or less shows whole. `ViewControl` adds the rider's scrolling on top:
+`Viewport` is 600 s wide, with the Now marker 150 s after its start when following, held inside the workout; a workout of 600 s or less shows whole. `ViewControl` layers scrolling over it:
 
-- the view follows the ride until `scroll_by` or `scroll_to` moves it, after which it is "away" at a held start (kept as a float so small trackpad steps add up, a NaN start counts as 0);
-- a scroll that would leave a following view where it was does nothing and keeps following; a view already away stays away and each scroll restarts the wait;
-- `tick(at)` returns the view to following once `RETURN_AFTER` (10 s) has passed since the last scroll, and `restart_wait` lets a held drag keep it away; `back_to_now` returns at once;
-- times are passed in as ride-clock durations, which keep counting through a pause, so the return is not suspended by one;
-- `Viewport::seconds_for_pixels` converts a pixel offset to seconds through the plot width, and answers 0 for a zero-width plot rather than dividing by zero.
+- The view follows until `scroll_by` or `scroll_to` moves it away; its held start is a float so small steps add up, and NaN is treated as zero.
+- A scroll that leaves a following view where it was keeps following. An away view stays away and every scroll restarts the wait.
+- `tick(at)` returns to following after 10 s since the last scroll; `restart_wait` keeps a held drag away and `back_to_now` returns immediately. The supplied clock continues through a pause.
+- `Viewport::seconds_for_pixels` returns zero for a zero-width plot rather than dividing by zero.
 
-## Tests
+## Focused tests
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`crates/flywheel-core/tests/ride.rs` (the largest, about 2,100 lines) pins command order for every block kind, ramps sent each second, half-up rounding of watts, intervals and pattern labelling, nudge and skip in each phase, free-ride grade, the next line and position. `ride_out_of_turn.rs` covers calls made in the wrong state, `reconnect.rs` the retry schedule up to `u32::MAX`, `readings.rs` and `power_trace.rs` the windows and runs, and `viewport.rs` the geometry, scrolling and return rule. All run without GTK. See [Test Strategy](/openwiki/testing/test-strategy.md).
+[`crates/flywheel-core/tests/ride.rs`](../../crates/flywheel-core/tests/ride.rs) covers plan expansion, command order, ramps, rounding, ranges, open-ended steps, nudges, skips and positions. [`ride_out_of_turn.rs`](../../crates/flywheel-core/tests/ride_out_of_turn.rs) checks invalid transition calls. Core tests for readings, power trace and viewport exercise their windows and runs without GTK. App ride tests cover the session and trainer-facing behavior; see [Test Strategy](../testing/test-strategy.md).

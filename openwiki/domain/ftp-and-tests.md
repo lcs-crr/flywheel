@@ -1,99 +1,125 @@
 ---
 type: domain
-title: FTP Value and FTP Test Protocols
-description: The validated Ftp type, the three built-in FTP tests (ramp, 20-minute, 8-minute) and how each builds its workout, which blocks it scores, how the power log yields a best minute or an effort average, how a shortfall ends a ramp test, and how a proposed FTP results.
-tags: [ftp, ftp-test, scoring, power-log, shortfall, flywheel-core]
+title: FTP, Power Zones and Ramp Test
+description: Validated FTP and editable FTP-relative power zones, including standard zone replacement and the built-in ramp test from shortfall detection to a proposed FTP.
+tags: [ftp, power-zones, ftp-test, scoring, power-log, shortfall, flywheel-core]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
+  - id: openwiki-source-67748ca4004ed7957fb9ec6e
+    resource: repo://crates/flywheel-core/src/block.rs
   - id: openwiki-source-b5bfd731858f7aecfbadfd04
     resource: repo://crates/flywheel-core/src/builtin.rs
   - id: openwiki-source-196e1c20ce9273c2c52f9692
     resource: repo://crates/flywheel-core/src/ftp_test.rs
   - id: openwiki-source-10032b6028d7d0d50e70b513
     resource: repo://crates/flywheel-core/src/ftp.rs
+  - id: openwiki-source-ecec217f0bcddfec5e508d03
+    resource: repo://crates/flywheel-core/src/limits.rs
   - id: openwiki-source-a2434a942dcc9119545888f6
     resource: repo://crates/flywheel-core/src/power_log.rs
+  - id: openwiki-source-3965b429f178231fe2eb595e
+    resource: repo://crates/flywheel-core/src/settings.rs
+  - id: openwiki-source-de7d6bc3cbf4a6faad053c5e
+    resource: repo://crates/flywheel-core/src/zones.rs
   - id: openwiki-source-6ee8f1f786362af00e526fad
     resource: repo://crates/flywheel-core/tests/builtin.rs
-  - id: openwiki-source-fd564815dd9a9f1ffdad441d
-    resource: repo://crates/flywheel-core/tests/eight_minute_test.rs
   - id: openwiki-source-635763e5e2cca40ecfc26f46
     resource: repo://crates/flywheel-core/tests/ftp_test.rs
+  - id: openwiki-source-acdfdc04ec5fe68c9218eb87
+    resource: repo://crates/flywheel-core/tests/power_log.rs
+  - id: openwiki-source-2e55cf6a885df000ea3e0bd8
+    resource: repo://crates/flywheel-core/tests/zones.rs
+  - id: openwiki-source-233ea4fc10c4f95b1920f2df
+    resource: repo://crates/flywheel/src/lib.rs
   - id: openwiki-source-b07e4f0f9449a334f3d7e8e2
     resource: repo://crates/flywheel/src/preferences.rs
   - id: openwiki-source-7267c25f5c9e4897d994ad6b
     resource: repo://crates/flywheel/src/prompt.rs
   - id: openwiki-source-753d65ea4ae0effea3b86422
     resource: repo://crates/flywheel/src/ride_screen.rs
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+  - id: openwiki-source-9c22c0a1d9b86af9743b914f
+    resource: repo://crates/flywheel/tests/ftp_test_ui.rs
+  - id: openwiki-source-68eb3c8b40154a12c8e52747
+    resource: repo://crates/flywheel/tests/ftp_ui.rs
+  - id: openwiki-source-cdee302e94fbcc4d9c473553
+    resource: repo://crates/flywheel/tests/main_window.rs
+  - id: openwiki-source-a6f1a21f2e60c27186c69566
+    resource: repo://crates/flywheel/tests/step_editor_ui.rs
+  - id: openwiki-source-f53dff4af8904e7fd9b45752
+    resource: repo://docs/adr/0007-offer-standard-power-zones.md
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
-# FTP Value and FTP Test Protocols
+# FTP, Power Zones and Ramp Test
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-All of this lives in `flywheel-core` (`ftp.rs`, `ftp_test.rs`, `power_log.rs`, `builtin.rs`) and has no GTK or Bluetooth dependency. The ride page that runs a test, shows the score dialog and applies the result is described in [Ride Screen](/openwiki/app/ride-screen.md). Why FTP is the one required global value is in [Workspace Architecture](/openwiki/architecture/workspace-overview.md) (ADR 0001).
+`flywheel-core` owns the validated FTP, zone definitions and ramp-test rules without GTK or Bluetooth dependencies. Preferences edits FTP and zones; the [Ride Screen](../app/ride-screen.md) runs the test and offers its score. See also the [Workout Model](workout-model.md), [Ride Engine](ride-engine.md), and [Settings and Workout Store](../persistence/settings-and-workout-store.md).
 
 ## The `Ftp` value
 
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`Ftp` is a newtype over whole watts. Its bounds are part of the type: `Ftp::MIN` is 50 and `Ftp::MAX` is 600, so an `Ftp` that exists is always valid. `Ftp::new(i64)` is the only constructor. `FromStr` trims surrounding spaces and accepts only a whole number, reporting `NotAWholeNumber` for anything else and `OutOfRange { watts }` for a number outside the bounds. Serde goes through `i64` in and `u32` out (`try_from` / `into`), so a settings file holding an out-of-range FTP fails to load instead of producing an invalid value. The first-launch prompt and Preferences both parse the rider's text with `FromStr`; see [Application Shell](/openwiki/app/application-shell.md).
+`Ftp` is a newtype over whole watts, valid from 50 to 600 inclusive. `Ftp::new(i64)` checks the bounds. `FromStr` trims surrounding spaces and distinguishes `NotAWholeNumber` from `OutOfRange { watts }`. Serde reads through `i64` and validates, so an out-of-range value in settings fails to load rather than creating an invalid FTP.
 
-## The three tests
+The first-launch prompt and Preferences both parse the typed text as `Ftp`. The prompt starts at 200 W and requires a valid value to continue; Preferences sends valid changes immediately and leaves the last saved FTP in place while the entry is invalid.
 
-An `FtpTest` (`Ramp`, `TwentyMinute`, `EightMinute`) is attached to a built-in workout through `BuiltIn.test`. A built-in has a stable string id (`ramp-test`, `twenty-minute-test`, `eight-minute-test`) and a fixed id for its workout, because built-ins are never saved or edited; `built_in_workouts()` returns them in library order (ramp, 20-minute, 8-minute). `BuiltIn::copy` makes a plain, editable `Workout` with a new id, the same blocks and no test, so a duplicate is an ordinary workout. All targets are percent of FTP, so every test scales to the rider.
+## Editable and standard power zones
 
-| Test | Workout | What is scored | Score |
+A `PowerZone` has a trimmed, nonempty name of at most 100 characters and inclusive whole-percent FTP bounds from 1 to 300, with lower no greater than upper. Deserialization uses the same validation. The rider can add, rename, edit and remove zones in Preferences; custom zones need not form a contiguous or nonoverlapping set.
+
+Preferences keeps a draft and a last valid saved value per zone. Invalid edits show an error and retain the last valid value; a new invalid draft is omitted. Removing a zone takes effect even if another draft is invalid. Valid changes are sent to the main window, which saves them in settings and updates an open composer. Older settings without zones load an empty list.
+
+`StandardZoneCount` offers six, seven or eight zones. Applying a choice **replaces**, rather than appends to, the current list. An empty list is replaced immediately; a nonempty list requires confirmation, and cancel leaves it unchanged. The result is ordinary editable zones, not a live binding to the preset. Their percentages rescale in watts when FTP changes.
+
+| Zone | 6 zones | 7 zones | 8 zones |
 | --- | --- | --- | --- |
-| Ramp | 5 min at 50%, then 30 one-minute steps from 55% to 200% in 5-point rises (35 min) | the steps (block index 1 onward) | 75% of the best minute |
-| 20-minute | 15-minute warm-up of steady blocks (55% for 10 min, 75% for 2, 100% for 1, 50% for 2), then one 20-minute free-ride effort (35 min) | the effort | 95% of the effort's average power |
-| 8-minute | 10 min at 55%, a 13-minute routine of eight steady blocks, an 8-minute free-ride effort, 10 min at 50%, a second 8-minute effort (49 min) | both efforts | 90% of the better effort's average |
+| Active recovery | 1–55% | 1–55% | 1–55% |
+| Endurance | 56–75% | 56–75% | 56–75% |
+| Tempo | 76–90% | 76–90% | 76–87% |
+| Sweet spot | — | — | 88–94% |
+| Lactate threshold | 91–105% | 91–105% | 95–105% |
+| VO2 max | 106–120% | 106–120% | 106–120% |
+| Anaerobic capacity | 121–150% | 121–150% | 121–150% |
+| Neuromuscular power | — | 151–300% | 151–300% |
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The ramp's top of 200% leaves headroom for an FTP set far too low; for a correct FTP the best minute is about 133% of it (100 / 0.75). The 20-minute and 8-minute protocols follow the Carmichael Training Systems field test (the module's docs cite the pages); the CTS routine's cadence cues cannot be given by this app, so the 8-minute routine uses stand-in intervals in percent of FTP, and the better of two efforts is this app's reading where the CTS pages are silent. A free-ride block has no target, so the trainer is put in simulation mode for efforts and the rider rides them freely; a trainer without simulation support is refused by `blocked_reason` ([Ride Screen](/openwiki/app/ride-screen.md)).
+Each standard set is ordered and contiguous. Seven adds Neuromuscular power to six; eight instead narrows Tempo and inserts Sweet spot. The composer offers configured zones as targets and saves the selected name and bounds in the workout. A zone target rides at the midpoint of its bounds in ERG mode. In particular, the 151–300% zone has a midpoint of 225.5% of FTP, a very high sustained target; use a narrower range or edit the zone when appropriate.
 
-### Which parts count
+## Built-in ramp test
 
-- `efforts(workout)` returns the ride-time spans of the workout's free-ride blocks: none for the ramp test, one for the 20-minute test, two for the 8-minute test. A span includes its start and excludes its end.
-- `in_effort(workout, elapsed)` says whether the ride clock is inside an effort. The ride page uses it to decide that a pause **voids** a test. The ramp test has no efforts, so a ramp test can be paused without voiding.
-- `scores_block(index)` is `index >= 1` for the ramp test (not the warm-up) and always true for effort tests, which keep all power and let `efforts` pick the scored stretch.
+`built_in_workouts()` lists one FTP test, `ramp-test`, with a stable workout ID and `BuiltIn.test = Some(FtpTest::Ramp)`. It is read-only and not saved as a workout. `BuiltIn::copy` creates a plain editable workout with a new ID, the same blocks and no test; riding that copy is not an FTP test.
 
-## From samples to a score
+The 35-minute plan is a five-minute steady warm-up at 50% FTP, followed by 30 one-minute steady steps from 55% to 200%, rising five percentage points each time. Targets scale with the FTP used for the ride. The 200% ceiling gives headroom when the existing FTP is too low; a best minute around 133% corresponds to the current FTP at the 75% score rate. Only step blocks, index 1 onward, count for scoring; the warm-up does not.
 
-### The power log
+```mermaid
+flowchart TD
+    A["Library starts ramp test"] --> B["Warm-up at 50% FTP"]
+    B --> C["Rising one-minute steps"]
+    C --> D["Record scored power samples"]
+    C --> E["Track sustained shortfall"]
+    E --> F["Shortfall stops ride"]
+    C --> G["Complete plan or press Stop"]
+    F --> H["Score best eligible minute"]
+    G --> H
+    H --> I{"Valid FTP result?"}
+    I -- No --> J["Show no result"]
+    I -- Yes --> K["Offer proposed FTP"]
+    K --> L["Set saves FTP"]
+    K --> M["Keep or close leaves FTP unchanged"]
+```
 
-`PowerLog` keeps raw `(ride time, watts)` samples in memory, in stretches. `break_window` ends the current stretch and the ride page calls it at every pause and resume, so no minute or average depends on a window spanning a pause.
+The flow shows scoring on completion, Stop or shortfall; leaving the ride through the confirmed leave action discards the test without scoring.
 
-- **Best minute** (ramp): a window of 60 seconds starts at a sample and takes every sample up to but not including 60 s later. It counts only if its first and last samples are at least 58 s apart, so a stalled sensor cannot turn a short burst into a minute. The minute's power is the mean of the samples in it, rounded half up to whole watts, and the best minute is the highest across all stretches. No full minute means no score.
-- **Average between** (efforts): the mean over the whole seconds of `[start, end)`. Only readings inside the window count, each reading holds for 5 seconds, a second held by no reading counts as 0 W, and the seconds before the first reading in the window count as 0 W. The stretches are read as one list, so a pause does not stop a reading from holding. It is `None` when no reading falls inside the window.
+The ride screen creates a `TestRun` with a `PowerLog` and `Shortfall`. Skipping blocks and changing intensity are disabled during a test. Pause and resume remain available: both split the log and reset the shortfall count, rather than voiding the test. A trainer loss also pauses the ride. See [Ride Screen](../app/ride-screen.md) for the trainer and session lifecycle.
 
-### Scoring
+## Shortfall and scoring
 
-`FtpTest::result(workout, log, outcome)` returns a `Score { measured, ftp }` or `None`:
+On each ride tick, `Shortfall::observe` receives ride time, the scored block index, target watts and averaged live power; missing power is 0 W. Warm-up supplies no step and clears the count. A new step clears the count and starts a five-second grace period. After grace, power strictly below 75% of target for 10 seconds ends the ride; exactly 75% or higher resets the count. Pause and resume reset the count too. A shortfall stop shows the note “Power stayed below the target, so the test ended.”
 
-- **Ramp**: 75% of `best_minute`, rounded half up (`(best * 75 + 50) / 100`), whatever the outcome. A rider who stops, or whose test ends on a shortfall, still gets the best minute they rode.
-- **Effort tests**: need `TestOutcome::Ran { elapsed }` with `elapsed` at or past the end of the last effort, so a stopped ride has no result. The measured value is the best `average_between` over the efforts that have readings (an effort without readings is left out), and the FTP is its score percent of that (95 or 90), rounded half up. `Voided` is a core outcome too, but the ride page handles a void by dropping the test before scoring.
-- In every case the percent result must pass `Ftp::new`. A score outside 50-600 W is "no result" rather than a clamped value.
+While riding a scored block, the page records each available raw power reading with ride time. `PowerLog` keeps samples in memory in stretches; `break_window` on pause and resume prevents a best-minute window from crossing a pause. Each candidate starts at a sample and includes samples before 60 seconds later. Its first and last samples must be at least 58 seconds apart. The arithmetic mean of samples is rounded half up, and the highest eligible mean across stretches is the best minute. A short burst or stalled sensor without such a window gives no result.
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`score_percent()` gives the percent (75, 95, 90) that the app shows in the dialog text. The rider then picks Keep or Set; only Set changes the stored FTP (see [Ride Screen](/openwiki/app/ride-screen.md)).
+`FtpTest::score(&log)` returns `Score { measured, ftp }` when there is a best minute and 75% of it, rounded half up to whole watts, passes `Ftp::new`. It returns `None` for no eligible minute or a proposed FTP outside 50–600 W; it does not clamp. Completion, the Stop button and shortfall all invoke the same scoring rule, so an early stop can still produce a result. The dialog reports the best minute, proposed and current FTP. Only **Set** emits `FtpChosen` for the main window to save; **Keep** or closing the dialog changes nothing. The no-result dialog is also used for out-of-range scores, although its text describes needing a full minute.
 
-## Shortfall: ending a ramp test early
+`FtpTest` currently has only `Ramp`; a future protocol would need its own variant and scoring and corresponding ride integration, not a duplicated workout alone.
 
-`Shortfall` ends a test when the rider's power stays below 75% of the current step's target (strictly below: exactly 75% is not a shortfall) for 10 seconds (`SHORTFALL_RATIO_PERCENT`, `SHORTFALL_SECONDS`). Its rules:
+## Focused tests
 
-- It is fed `(time, step, target watts, power watts)` once per tick, with power 0 when no reading exists. The step is `None` in the warm-up, which is never counted and clears any shortfall in progress.
-- The first 5 seconds after each step change are not counted (`STEP_GRACE_SECONDS`), because the new target needs time to be reached; a new step also restarts the count.
-- Any observation at or above the share clears the count. `reset` clears it at each pause and resume, so a shortfall never carries across a pause.
-- Only the ramp test uses it. The ride page passes the ramp's step index and the averaged live power; effort tests ride their routine whatever the power.
-
-## Where the app plugs in
-
-The ride page builds a `TestRun` with a `PowerLog` and a `Shortfall`, records a sample for each reading while riding a scored block, ends the test on `Complete` or a shortfall, calls `result`, and offers the proposed FTP. It emits `FtpChosen`, which the main window saves like any FTP change. A ramp ride stopped at a shortfall also shows the note "Power stayed below the target, so the test ended."
-
-## Tests
-
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`crates/flywheel-core/tests/` pins the rules without a display: `ftp.rs` (bounds and parsing), `power_log.rs` (window rules, rounding, no window across a pause), `ftp_test.rs` (75% score, half-up rounding, out-of-range scores, shortfall thresholds and grace), `builtin.rs`, `twenty_minute_test.rs` and `eight_minute_test.rs` (workout shape and length, efforts, scoring and outcomes). `crates/flywheel/tests/ftp_test_ui.rs`, `twenty_minute_test_ui.rs` and `eight_minute_test_ui.rs` drive the rides under Broadway with the fake trainer and a hand-moved clock: the library's FTP tests section, duplicates, the score dialog, voiding pauses, shortfall endings and rides that end without a score. See [Test Strategy](/openwiki/testing/test-strategy.md).
+Core tests in `crates/flywheel-core/tests/ftp.rs`, `builtin.rs`, `power_log.rs` and `ftp_test.rs` cover validation, the 35-minute plan and copy, window and rounding rules, score limits, grace and shortfall resets. `zones.rs` pins all preset bands, ordering and contiguity. UI tests in `crates/flywheel/tests/ftp_test_ui.rs` use a fake trainer and manual clock for the library, locked controls, pauses, completion, shortfall, Stop, no result and FTP selection. `ftp_ui.rs`, `main_window.rs` and `step_editor_ui.rs` cover preset confirmation and cancellation, zone draft persistence, and zone targets in the composer and ride.
