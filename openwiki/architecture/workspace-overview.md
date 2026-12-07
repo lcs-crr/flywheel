@@ -1,98 +1,122 @@
 ---
 type: architecture
-title: Workspace Architecture and Design Decisions
-description: The three-crate Cargo workspace (flywheel-core, flywheel-trainer, flywheel), what each crate owns and may depend on, how a ride crosses the crate boundaries, and how the three ADRs shape the structure.
+title: Workspace Architecture
+description: The three Cargo crate boundaries, application entrypoints, and the flow from an FTP-relative workout to trainer commands and readings.
 tags: [architecture, workspace, crates, adr, dependencies]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
+  - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
+    resource: repo://.cargo/config.toml
   - id: openwiki-source-651d1fb6c9e49916a916ab51
     resource: repo://Cargo.toml
   - id: openwiki-source-2ced06e101da97b567c6283a
     resource: repo://crates/flywheel-core/Cargo.toml
   - id: openwiki-source-47c14eac5d13fa6e2ac5c498
     resource: repo://crates/flywheel-core/src/lib.rs
+  - id: openwiki-source-d650ee1a9f9bee02af98146b
+    resource: repo://crates/flywheel-core/src/ride.rs
+  - id: openwiki-source-fab7587fae9ffc787e992cdd
+    resource: repo://crates/flywheel-core/src/store.rs
+  - id: openwiki-source-457ad76c82ef56ba67ec31a5
+    resource: repo://crates/flywheel-core/src/workout_store.rs
+  - id: openwiki-source-0cf05a1772553798d0bfa81f
+    resource: repo://crates/flywheel-core/tests/isolation.rs
   - id: openwiki-source-36bfd190a34291dd4334ba1e
     resource: repo://crates/flywheel-trainer/Cargo.toml
+  - id: openwiki-source-63b50a6123f4373d1a5f7a9b
+    resource: repo://crates/flywheel-trainer/src/backend.rs
   - id: openwiki-source-3d8e7cfd504b42f29f448b49
     resource: repo://crates/flywheel-trainer/src/lib.rs
+  - id: openwiki-source-4aaa1c8c46a0ce017d11f18a
+    resource: repo://crates/flywheel-trainer/tests/fake_backend.rs
   - id: openwiki-source-74fb5f65226fbbfe4969b88b
     resource: repo://crates/flywheel/Cargo.toml
+  - id: openwiki-source-d42c9620f4e0f98c98d25aa6
+    resource: repo://crates/flywheel/examples/replay/main.rs
   - id: openwiki-source-233ea4fc10c4f95b1920f2df
     resource: repo://crates/flywheel/src/lib.rs
   - id: openwiki-source-358649a0eed544a7310c7414
     resource: repo://crates/flywheel/src/main.rs
+  - id: openwiki-source-753d65ea4ae0effea3b86422
+    resource: repo://crates/flywheel/src/ride_screen.rs
   - id: openwiki-source-db91a674a2eae93b0b85ac22
     resource: repo://crates/flywheel/src/ride.rs
+  - id: openwiki-source-e8caecafb1a44b15cbd037b0
+    resource: repo://crates/flywheel/src/workspace.rs
+  - id: openwiki-source-65075937ee2dfd3c7a64849f
+    resource: repo://crates/flywheel/tests/ride_ui.rs
+  - id: openwiki-source-33cd5de2c7c2ea5e10f0cd48
+    resource: repo://crates/flywheel/tests/trainer_seam.rs
   - id: openwiki-source-c72dd1fbbcff209c49a4ad08
     resource: repo://docs/adr/0001-targets-are-percent-of-ftp-only.md
   - id: openwiki-source-43a1a1baf69160c35416a4f1
     resource: repo://docs/adr/0002-trainer-control-through-ftms-only.md
   - id: openwiki-source-7330a82482bc0b0728fca8ab
     resource: repo://docs/adr/0003-test-the-interface-by-driving-real-components.md
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
-# Workspace Architecture and Design Decisions
+# Workspace Architecture
 
-Flywheel is a GTK 4 / libadwaita app for GNOME, written in Rust, that composes workouts whose power targets are relative to the rider's FTP and rides them on a Bluetooth trainer. The repository is one Cargo workspace of three crates with a deliberately one-way dependency graph, so most of the app can be tested without a display or a Bluetooth adapter. The vocabulary (Workout, Block, Ride, FTP, ...) is defined once in `GLOSSARY.md`; this page uses it and links to the domain pages instead of redefining it.
+Flywheel is a Rust GTK 4 / libadwaita app for GNOME that composes workouts with power targets relative to the rider's FTP and rides them on a Bluetooth trainer. Its three-crate Cargo workspace separates workout logic, trainer control and the interface, so much of the app can be tested without a display or a Bluetooth adapter. The vocabulary is defined in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## The three crates
 
-```
-flywheel (relm4 / GTK 4 / libadwaita app)
- ├── flywheel-core     (workout model, ride logic, FTP analysis, file formats, settings, stores)
- └── flywheel-trainer  (Trainer traits, FTMS over BlueZ, fake and replay backends)
-```
-
-| Crate | Owns | Must not depend on |
+| Crate | Responsibility | Boundary |
 | --- | --- | --- |
-| `flywheel-core` | Pure logic: the `Workout` and `Block` model and its limits, built-in workouts, `plan` and the `Ride` state machine that turns elapsed time into `RideCommand`s, FTP tests and scoring, live-reading averages and power trace, the viewport, MRC/ERG/ZWO import and export, `Settings`, and the JSON-backed `SettingsStore` and `WorkoutStore` | GTK, Bluetooth, async runtimes |
-| `flywheel-trainer` | The `Trainer` and `TrainerBackend` traits, `Features` and `Reading`, the BlueZ backend (`bluer`) and its FTMS encoding, the fake backend for tests, and the replay backend that plays a recorded ride | GTK, `flywheel-core` |
-| `flywheel` | The relm4 components (window, workspace, library, composer, ride page, trainer status and dialog, preferences, prompt), the chart widget, the clock and screen-keeper seams, diagnostics, the binary entry point and the `replay` example | nothing below it depends on this crate |
+| `flywheel-core` | Workout and block model, built-in workouts, ride planning and state, FTP analysis, readings and power traces, profiles and viewport, workout formats, settings and JSON-backed stores | No GTK, Bluetooth or async runtime dependency |
+| `flywheel-trainer` | `TrainerBackend` discovery and attachment, `Trainer` control and readings, FTMS over BlueZ, fake and replay backends | Neither GTK nor `flywheel-core` |
+| `flywheel` | relm4 window and components, chart, ride orchestration, clock and screen-keeper seams, diagnostics and application entrypoints | Depends on both sibling crates; neither sibling depends on it |
 
-Facts that hold the boundaries in place:
+Core's crate documentation describes it as pure logic tested without widgets; its normal dependencies are `quick-xml`, `serde`, `serde_json`, `thiserror` and `uuid`. The trainer crate uses `bluer`, `async-trait`, `futures`, `tokio`, `log` and `thiserror`. Its vendored `libdbus-sys` build avoids needing a system `dbus-1.pc`. The app also depends on `adw`, `gtk` and `relm4`.
 
-- `flywheel-core`'s manifest lists only `quick-xml`, `serde`, `serde_json`, `thiserror` and `uuid`. Its crate doc says it "has no GTK and no Bluetooth dependency, so it is tested without widgets".
-- `flywheel-trainer` depends on `bluer` (with a vendored `libdbus-sys`, so no system `dbus-1.pc` is needed), `async-trait`, `futures`, `tokio` and `log`, and on neither GTK nor `flywheel-core`.
-- `flywheel` is the only crate that sees both. Its manifest depends on both sibling crates by path plus `adw`, `gtk`, `relm4`, `log` and `uuid`.
-- Version, edition (2024), minimum Rust (1.95) and licence are workspace-level, so the three crates always release together. The dev profile keeps line tables only, because every integration test in `crates/flywheel/tests/` links the whole app library into its own binary.
+The workspace defines a shared version, edition (2024), minimum Rust version (1.95) and licence, which all three packages inherit. The dev profile retains line tables only: each app integration test links the full app library into its own binary, and dropping variable and type information saves space. Set `CARGO_PROFILE_DEV_DEBUG=2` when full debug information is needed.
 
-### The seam between logic and hardware
+## Workout-to-trainer flow
 
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/trainer/trainer-abstraction.md] link "/openwiki/trainer/trainer-abstraction.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`flywheel-core` and `flywheel-trainer` never reference each other. The `Ride` in core emits abstract `RideCommand`s (start, resume, set target watts, set simulation grade, pause, stop). The app's `CommandQueue` (`crates/flywheel/src/ride.rs`) maps each command to a `Trainer` trait call, and the app passes the trainer's `Features` into `blocked_reason` to decide whether a workout can be ridden at all. Readings flow the other way: the app takes `Reading`s from the trainer and feeds their values into core's live-reading and test logic. Details: [Ride Engine](/openwiki/domain/ride-engine.md), [Trainer Abstraction](/openwiki/trainer/trainer-abstraction.md), [Ride Screen](/openwiki/app/ride-screen.md).
+```mermaid
+flowchart TD
+    Workout["Core: Workout and FTP"] --> Plan["Core: plan and Ride"]
+    Features["Trainer: connected features"] --> Gate["App: blocked_reason"]
+    Workout --> Gate
+    Gate -->|"allowed"| Session["App: RideScreen and Session"]
+    Plan --> Session
+    Session -->|"RideCommand"| Queue["App: CommandQueue"]
+    Queue -->|"Trainer calls"| Trainer["Trainer: BlueZ FTMS or fake"]
+    Trainer -->|"Reading"| Screen["App: ride screen"]
+    Screen -->|"samples"| Analysis["Core: live readings and FTP test analysis"]
+```
 
-## Process entry
+The diagram shows the app translating between core's ride model and the independent trainer interface.
 
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`crates/flywheel/src/main.rs` is one call, `flywheel::run()`. `run` and `run_with(RunOptions)` in `crates/flywheel/src/lib.rs` build the GTK application, wire real dependencies (BlueZ backend, monotonic clock, desktop idle-inhibit, XDG config and data folders) into `MainWindow`, and start it; everything after that is relm4 components exchanging typed messages. [Application Shell](/openwiki/app/application-shell.md) walks that path. The library exposes its seams (`RideClock`, `ScreenKeeper`, `RunOptions`) so tests and the replay example can build the same window with different dependencies.
+The workspace checks `blocked_reason` before starting a ride: it requires a connected trainer, a valid plan, simulation support if the plan includes a free ride, and an FTP, in that order. An empty workout fails planning. The trainer backend separately attaches to a **system-connected** FTMS device, checks for power measurement and target-power control, and requests control; if a required feature or control is unavailable, it disconnects the logical session and returns an error. Simulation is optional at attachment but required for a workout that needs it.
 
-## How the ADRs shape the structure
+On success, the workspace creates a core `Ride` from the plan and FTP and launches the ride screen. Its `Session` syncs the ride against an injected monotonic clock, including before pause and resume, so time spent paused does not advance the ride. Core emits abstract `RideCommand`s; the app's `CommandQueue` serializes them and maps start and resume, target watts, simulation grade, pause and stop to `Trainer` calls. A refused command is logged and the ride continues; a queue flush waits for earlier commands to be processed, not for them all to have succeeded.
 
-Three records in `docs/adr/` explain choices that look arbitrary from the code alone.
+Trainer readings travel back to the ride screen, which timestamps them and feeds power, cadence and heart rate into core's live readings; FTP test rides also log and analyse power. A lost trainer pauses an active ride. On reconnection the screen switches the command queue and readings subscription, but the rider must resume; leaving or closing a ride waits for queued stop processing. See [Ride Engine](../domain/ride-engine.md), [Trainer Abstraction](../trainer/trainer-abstraction.md) and [Ride Screen](../app/ride-screen.md).
 
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/persistence/workout-file-formats.md] link "/openwiki/persistence/workout-file-formats.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-**0001: targets are a percent of FTP, never absolute watts.** Every target in a workout is stored as a whole percent of FTP, and watts are worked out only when a ride needs them. Consequences visible in the code: FTP is a required, global value (the first launch asks for it, and a workout cannot be ridden while it is unknown), a changed FTP rescales every workout and test with no edits, the importer converts ERG watts to whole percent at the current FTP and says so in the import summary, the exporter converts back at the current FTP, and free-ride blocks are the one block kind without a target power. See [Workout and Block Model](/openwiki/domain/workout-model.md), [FTP and FTP Tests](/openwiki/domain/ftp-and-tests.md) and [Workout File Import and Export](/openwiki/persistence/workout-file-formats.md).
+## Process entry and injection
 
-<!-- openwiki: broken internal link [/openwiki/trainer/ftms-bluez-backend.md] link "/openwiki/trainer/ftms-bluez-backend.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-**0002: trainer control through FTMS only.** The app speaks only the standard Bluetooth Fitness Machine Service: request control, set target power, set simulation parameters for free-ride blocks, read power and cadence from notifications. Wahoo's proprietary protocol, Cycling Power Service fallbacks and ANT+ were rejected (undocumented and brand-specific, or unable to set a target power). A trainer without FTMS is unsupported. At connect the app reads the Fitness Machine Feature characteristic and tells the rider what is missing instead of failing mid-ride, and the FTMS client sits behind the `Trainer` trait so a fake can stand in for tests and for development without hardware. See [FTMS over BlueZ](/openwiki/trainer/ftms-bluez-backend.md).
+`crates/flywheel/src/main.rs` calls `flywheel::run()`. `run` installs diagnostics and starts the application with the BlueZ backend, a monotonic clock, settings under the user's config directory and workouts under the user's data directory. Startup constructs `MainWindow` with those dependencies and desktop idle inhibition. The application ID makes a second launch activate the existing instance rather than open another process.
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-**0003: test the interface by driving real components under Broadway.** Interface tests build the real relm4 components under a Broadway display and drive them through their widgets, with a scripted fake trainer behind the `Trainer` trait. Logic that needs no widgets (workout model, ride clock, importers and exporters, FTP test analysis) lives in `flywheel-core` and is tested there without GTK; real Bluetooth behaviour is checked by hand against a real trainer. The ADR cites the sibling project Skillet's finding that defects live in the wiring between widgets, components and commands. This is why `flywheel` injects every outside dependency as a trait object and why the logic crate is as large as it is. See [Test Strategy](/openwiki/testing/test-strategy.md).
+`run_with(RunOptions)` starts the same application with a caller-supplied ID, paths, trainer backend and clock; it passes only the program name to GLib so an embedding program can parse its own flags. The replay example uses this entrypoint with a replay backend. `MainWindowInit` also accepts a `ScreenKeeper`, allowing component tests to inject a fake; `RunOptions` itself does not select a screen keeper. The public `RideClock` and `ScreenKeeper` traits provide the corresponding seams. See [Application Shell](../app/application-shell.md).
 
-## Where to put a change
+## Design decisions
 
-- A rule about workouts, rides, scoring, limits, files or settings: `flywheel-core`, with a test in `crates/flywheel-core/tests/`.
-- Anything about how a trainer is found, connected or commanded: `flywheel-trainer`, behind the `Trainer` trait, with the fake backend updated to match.
-- Anything about what the rider sees or presses: `flywheel`, driven through an injected seam and covered by a Broadway test.
-- If a piece of logic in `flywheel` needs no widget to be correct, it probably belongs in `flywheel-core`.
+Three records in `docs/adr/` explain choices that shape the boundaries:
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Related: [Repository Conventions](/openwiki/operations/repository-conventions.md) and [CI and Release](/openwiki/operations/ci-and-release.md) for how the workspace is built, versioned and shipped.
+- **0001: targets are a percent of FTP, not absolute watts.** Workout targets are whole percentages, so changing FTP rescales workouts. ERG import converts watts to percent at the current FTP and reports the conversion; ERG export converts back at the current FTP. First launch asks for FTP, and a ride cannot start without it. Free-ride blocks have no power target. See [Workout and Block Model](../domain/workout-model.md), [FTP and FTP Tests](../domain/ftp-and-tests.md) and [Workout File Import and Export](../persistence/workout-file-formats.md).
+- **0002: trainer control through FTMS only.** The real backend requests control, sets power or simulation parameters and reads notifications through the standard Bluetooth Fitness Machine Service. Trainers without FTMS are unsupported; Wahoo's proprietary protocol, Cycling Power Service fallbacks and ANT+ were rejected. Feature checks and the `Trainer` trait make unsupported capabilities visible and let a fake stand in. See [FTMS over BlueZ](../trainer/ftms-bluez-backend.md).
+- **0003: test real components under Broadway.** UI tests drive real relm4 widgets with a scripted fake trainer, while workout, ride and analysis logic is tested without GTK in core. Real Bluetooth behaviour is checked by hand against a trainer. The ADR favors testing the wiring between widgets, components and commands over testing only extracted logic. See [Test Strategy](../testing/test-strategy.md).
+
+## Where to put and test a change
+
+- Put workout rules, planning, scoring, formats or settings in `flywheel-core`; its focused tests include `tests/ride.rs` and `tests/formats.rs`.
+- Put discovery, attachment or trainer protocol changes in `flywheel-trainer` behind its traits; exercise the fake and relevant protocol tests as well.
+- Put rider-facing interactions and the translation between core and trainer in `flywheel`. UI tests drive the real components; `tests/trainer_seam.rs` also exercises a fake through a `Trainer` trait object without a window.
+
+Run `cargo test --locked` for the suite. The configured runner isolates test XDG directories and the session bus; UI tests start their own bus and Broadway display and need `dbus-daemon` and `gtk4-broadwayd`. See [Repository Conventions](../operations/repository-conventions.md) and [CI and Release](../operations/ci-and-release.md) for build and release details.

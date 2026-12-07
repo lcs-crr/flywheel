@@ -1,21 +1,44 @@
 ---
-type: "Reference"
-title: "Repository Conventions and Agent Rules"
-openwiki_generated: true
+type: Reference
+title: Repository and Agent Conventions
+description: Safety, contribution, terminology, design-decision and verification conventions for Flywheel contributors and agents.
+tags: [contributing, agents, safety, terminology, verification]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
+  - id: openwiki-source-4f854fe8b3b2ba360222b843
+    resource: repo://.agents/skills/code-review/SKILL.md
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
-  - id: openwiki-source-44d77985ad29194abad2384a
-    resource: repo://.coderabbit.yaml
+  - id: openwiki-source-164e2da859b5277df81c7d94
+    resource: repo://.github/workflows/ci.yml
+  - id: openwiki-source-6d4b4e707b8d60b6ccfa3425
+    resource: repo://.github/workflows/openwiki-update.yml
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
   - id: openwiki-source-56d384abc655edff5628325d
     resource: repo://coverage-ratchet.txt
+  - id: openwiki-source-0cf05a1772553798d0bfa81f
+    resource: repo://crates/flywheel-core/tests/isolation.rs
+  - id: openwiki-source-9ed0c4ec074831dd0fd0372b
+    resource: repo://dev/coverage.sh
+  - id: openwiki-source-cbbb6d48b4e64b0c7095d3a6
+    resource: repo://dev/test-run.sh
   - id: openwiki-source-c72dd1fbbcff209c49a4ad08
     resource: repo://docs/adr/0001-targets-are-percent-of-ftp-only.md
+  - id: openwiki-source-43a1a1baf69160c35416a4f1
+    resource: repo://docs/adr/0002-trainer-control-through-ftms-only.md
+  - id: openwiki-source-7330a82482bc0b0728fca8ab
+    resource: repo://docs/adr/0003-test-the-interface-by-driving-real-components.md
+  - id: openwiki-source-0c529840ea5fcce732b32279
+    resource: repo://docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md
+  - id: openwiki-source-af21b0ad95d49823eaa9fe49
+    resource: repo://docs/adr/0005-use-system-bluetooth-connections.md
+  - id: openwiki-source-b3fe9d6af6cfaa7474da6010
+    resource: repo://docs/adr/0006-only-the-ramp-test-ships.md
+  - id: openwiki-source-f53dff4af8904e7fd9b45752
+    resource: repo://docs/adr/0007-offer-standard-power-zones.md
   - id: openwiki-source-e706cdf6ed71c3ed5f88e79f
     resource: repo://docs/agents/domain.md
   - id: openwiki-source-13dd5d4bbac0d2d6ce41730f
@@ -24,94 +47,68 @@ sources:
     resource: repo://docs/agents/triage-labels.md
   - id: openwiki-source-d2dbaede6a26ece897033297
     resource: repo://GLOSSARY.md
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-453611660ffbf02a66fa4bf3
     resource: repo://skills-lock.json
   - id: openwiki-source-a9508f162628e3bc4f135bee
     resource: repo://tarpaulin.toml
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
+# Repository and Agent Conventions
 
-# Repository Conventions and Agent Rules
+The binding repository rules are in [AGENTS.md](../../AGENTS.md). The [glossary](../../GLOSSARY.md), [ADRs](../../docs/adr/) and agent notes provide domain and workflow detail. Source code and tests remain authoritative; see also [Workspace Architecture](../architecture/workspace-overview.md), [CI and Release](ci-and-release.md), and [Quickstart](../quickstart.md).
 
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/quickstart.md] link "/openwiki/quickstart.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The binding rules live in `AGENTS.md` at the repository root; `.coderabbit.yaml`, `GLOSSARY.md`, `docs/adr/` and `docs/agents/` hold the detail it points to. This page restates them as they stand so a contributor or an agent can find the rule before touching a file. The mechanics behind the versioning and release rules are in [CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md), and a map of the whole wiki is in [Quickstart](/openwiki/quickstart.md).
+## Public data and AI disclosure
 
-## The repository is public
+Everything committed or filed is public. Use placeholders for personal information and synthetic or anonymized fixtures: no real names, emails, user IDs, hostnames, IP addresses, tokens, Bluetooth addresses or serial numbers. Keep real hosts and credentials in the local environment, such as the git remote or `~/.config`. Keep recordings of personal rides outside the repository. Diagnostics omit Bluetooth addresses, serial numbers, trainer names and home paths, but can contain power and target values; journal output can also add a hostname. See [README diagnostics](../../README.md#diagnostics) before sharing logs.
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Everything committed or filed is public. The rule is to write placeholders for anything personal and to use synthetic or anonymised data in test fixtures: no real names, emails, user IDs, hostnames, IP addresses, tokens, or Bluetooth device addresses and serial numbers. Real hosts and credentials stay in the local environment (the git remote, the user's `~/.config`), never in a file in the tree. The trainer code follows the same line: a trainer's ID is a Bluetooth address on real hardware, so the trainer link types print nothing of their trainer in `Debug` output and tests assert it ([Ride Screen](/openwiki/app/ride-screen.md)).
+Every agent-written commit carries a `Co-Authored-By` trailer to make AI involvement traceable. Under the Flathub generative-AI policy recorded in `AGENTS.md` (checked 2026-10-31), the Flatpak manifest and the whole Flathub submission, including its pull request, commit messages, description, review comments and replies, are human-written. Agents may research, explain and debug them; the human writes them. AI-generated code and documentation must be disclosed at submission. Flywheel is not on Flathub yet; the existing manifest builds a local bundle.
 
-Every agent-written commit carries a `Co-Authored-By` trailer, so AI involvement stays traceable from history.
+## Versioning and generated dependencies
 
-## Flathub's generative-AI policy
+Use `python3 dev/version.py bump minor` before committing a new feature or a change to what a rider keeps, such as the workout or settings format. Use `python3 dev/version.py bump patch` for other changes, including documentation, tests and CI. Each ordinary pull request and each direct push to `main` gets exactly one bump per change, not per commit.
 
-`AGENTS.md` records two rules taken from Flathub's generative AI policy, with the date it was last checked:
+Renovate pull requests and the OpenWiki update workflow's `openwiki/update` pull requests are exceptions: they carry no bump and ship in the next raised version. CI identifies them by both author and branch, skips only the comparison against the base version, and still checks that the version agrees everywhere. Their merged pushes do not produce a release. A Renovate change to `Cargo.lock` still requires a human to regenerate and commit `cargo-sources.json` on its branch, without a bump; CI checks the generated list against the lockfile.
 
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- The Flatpak manifest and the Flathub submission (its pull request, commit messages, description, review comments and replies) are **human-written**. Agents may research, explain and debug them, and the human writes them. This is why the manifest `io.github.<owner>.Flywheel.yml` is excluded from automated review and why this wiki describes it without proposing edits ([CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md)).
-- AI-generated code and docs are **disclosed at submission**, and the `Co-Authored-By` trailer on every agent-written commit is how that disclosure is traced from history.
+The version tool updates the workspace version, workspace entries in `Cargo.lock` and the metainfo release together. `python3 dev/version.py check` checks agreement; `--base origin/main` additionally requires a higher version. The CI version job runs the tool's Python tests and the appropriate checks. For a non-exempt push, the release job fails if the version's tag already points to a different commit. See [CI and Release](ci-and-release.md) for the release and Flatpak mechanics.
 
-Flywheel is not on Flathub today, so these rules constrain what an agent may do to the manifest and to any future submission, not an existing one.
+## Vocabulary and design decisions
 
-## One version bump per change
+The project has one domain context: agents should read [GLOSSARY.md](../../GLOSSARY.md) and the relevant [ADRs](../../docs/adr/) before exploring. The domain note says to proceed silently if a domain document is absent, use the glossary's terms in outputs including issue titles and test names, and explicitly flag an output that contradicts an ADR rather than silently overriding it.
 
-- Before committing, run `python3 dev/version.py bump minor` for a new feature or a change to what a user keeps (the workout file format, the settings file), or `python3 dev/version.py bump patch` for everything else, docs, tests and CI included.
-- Every pull request gets exactly one bump, and so does every push straight to `main`. The bump is once per change, not once per commit.
-- The CI `version` job fails a pull request whose version is not higher than `main`'s or whose places (`Cargo.toml`, `Cargo.lock`, the metainfo release) disagree. A push to `main` whose version already has a tag on another commit fails the release job.
-- Renovate pull requests are bumped by the maintainer: in the same push that regenerates `cargo-sources.json` when the pull request changes `Cargo.lock`, and in a push of its own when it only changes a workflow file.
+The glossary groups terms under Language, Workouts and Riding and gives avoided synonyms for many entries. The person is the **Rider**, not a user or athlete; a **Workout** is not a session or plan; a **Ride** is one execution of a workout. **Intensity** scales targets across a ride. A **Power trace** is the displayed line of actual power; a **Power log** is the raw samples kept to score an FTP test. A **Remembered trainer** is the last saved choice selected when its system connection becomes available; a **Previously used trainer** can remain visible as disconnected. **Standard zones** are ready-made starting choices that become ordinary editable power zones. See [Workout and Block Model](../domain/workout-model.md) and [Ride Engine](../domain/ride-engine.md).
 
-## CodeRabbit
+The decisions in `docs/adr/` constrain changes:
 
-CodeRabbit reviews pull requests and is configured in `.coderabbit.yaml`. It **only comments and never pushes commits**: autofix, unit-test generation, simplify, CI fix and merge-conflict resolution are all disabled, so the trailer rule keeps holding. It uses the `chill` profile, produces no poem, does not review drafts, and skips Renovate's pull requests. Paths left out of review are the Flatpak manifest (human-written), the two generated lock files (`Cargo.lock`, `cargo-sources.json`, checked by CI) and the vendored agent skills (`.agents/`, `skills-lock.json`). The docstring pre-merge check is off. Its comments are suggestions to weigh, not instructions.
+- [0001](../../docs/adr/0001-targets-are-percent-of-ftp-only.md): workout targets are whole percentages of FTP, resolved to watts when needed. ERG imports convert watts using the current FTP; free-ride blocks have no target.
+- [0002](../../docs/adr/0002-trainer-control-through-ftms-only.md): trainer control is FTMS-only behind the `Trainer` trait. Unsupported features are reported on connect, and a fake can substitute for hardware.
+- [0003](../../docs/adr/0003-test-the-interface-by-driving-real-components.md): interface tests drive real relm4 components under Broadway with a fake trainer; actual Bluetooth behavior requires a real trainer and a manual check.
+- [0004](../../docs/adr/0004-export-leaves-out-step-names-and-notes-and-says-so.md): export reports omitted step names and notes, but refuses losses that would change how a workout rides.
+- [0005](../../docs/adr/0005-use-system-bluetooth-connections.md): GNOME Bluetooth Settings owns discovery and the link; Flywheel uses it for FTMS. A dropped link pauses a ride, and the rider chooses when to resume after the same trainer returns and control is regained. Stop using a trainer leaves Bluetooth connected; forgetting it also removes its saved choice.
+- [0006](../../docs/adr/0006-only-the-ramp-test-ships.md): only the ramp FTP test ships; a rider can duplicate it into an editable workout.
+- [0007](../../docs/adr/0007-offer-standard-power-zones.md): Preferences offers six-, seven- and eight-zone choices. Applying one replaces the current zones, with confirmation if the list is nonempty; the resulting FTP-relative zones are editable, saved settings, not a live binding to the choice.
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The configuration also gives each crate a review brief that mirrors the architecture ([Workspace Architecture](/openwiki/architecture/workspace-overview.md)):
+## Issue tracker and triage
 
-- **`flywheel-core`** has no GTK or Bluetooth dependency and should stay that way; targets are whole percent of FTP; watch for rounding and overflow in percent-to-watts conversion, division by zero, off-by-one block and interval boundaries and ride-clock behaviour across countdown, pause and resume; workout files and ERG imports are untrusted input and must return an error, never panic; use the glossary's terms.
-- **`flywheel-trainer`** controls the trainer through FTMS only behind the `Trainer` trait; watch for unchecked lengths, flags and endianness in notifications, control-point requests sent before control is granted or without waiting for the response, reconnects that leave stale state, and tasks not cancelled when the ride ends; features a trainer lacks should be reported at connect; say what a reviewer should test by hand on a real trainer.
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- **`flywheel`** is the GTK4, libadwaita and relm4 interface; watch for reference cycles from closures holding strong clones, GTK calls off the main thread, blocking work on the main loop, and timers or handlers that outlive their component or keep firing while a ride is paused; a behaviour change should come with a Broadway interface test ([Test Strategy](/openwiki/testing/test-strategy.md)).
+Issues live on GitHub in the repository behind `origin`, accessed with the `gh` CLI. The [issue-tracker note](../../docs/agents/issue-tracker.md) requires `gh` 2.94 or later for sub-issue and blocking flags. Before the first write of a session, check the target with `gh repo view --json nameWithOwner`: in a fork, `gh` may otherwise target the upstream parent. Never print the token; report a 403 or missing scope rather than retrying. `repo` is needed for issues, labels and pull requests, and merging a workflow change also needs `workflow`.
 
-`AGENTS.md`, `GLOSSARY.md` and `docs/adr/*.md` are registered as code guidelines, so CodeRabbit reads them as the project's standards.
+- Refer to a ticket in a commit or pull request as `For #<number>`, not `Closes #<number>` or another closing keyword. Post the completion explanation before closing; for work merged by rebase, cite the commit ID visible in `git log origin/main` after the merge, not the branch ID. Use `--reason "not planned"` when appropriate.
+- Use GitHub's native sub-issues and blocking dependencies. Zero open blockers means a ticket can start. The wayfinder convention uses a map issue and child tickets, assignment to claim work, and a resolution comment, close and map update.
+- Renovate's **Dependency Dashboard** belongs to Renovate: do not triage, edit, comment on or close it. External pull requests are not a triage request surface.
+- [Triage labels](../../docs/agents/triage-labels.md) map the five roles one-to-one: `needs-triage` (maintainer evaluation), `needs-info` (waiting on reporter), `ready-for-agent` (fully specified for unattended work), `ready-for-human` (human implementation) and `wontfix` (not actioned).
 
-## Glossary and ADRs
+## Agent skills and OpenWiki
 
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/ride-engine.md] link "/openwiki/domain/ride-engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`GLOSSARY.md` defines the project's vocabulary in three groups (Language, Workouts, Riding), and each entry lists the synonyms to **avoid**. For example the person is the *Rider* (never "user" or "athlete"), a *Workout* is never a "session" or "plan", a *Ride* is one execution of a workout, *Intensity* is the ride-wide scale that the rider nudges, and *Power trace* is the drawn line while *Power log* is the raw samples kept for FTP scoring. Pages and code in this wiki use the glossary's terms; see [Workout and Block Model](/openwiki/domain/workout-model.md) and [Ride Engine](/openwiki/domain/ride-engine.md) for the two largest vocabularies.
+Agent skills are vendored under `.agents/skills/`, with upstream commits and content hashes recorded in [skills-lock.json](../../skills-lock.json).
 
-`docs/adr/` holds three decision records, each short with its options and consequences:
+The `OPENWIKI:START`/`OPENWIKI:END` section in `AGENTS.md` treats generated `openwiki/` as optional, just-in-time context, not startup reading. Retrieve it when asked, when unfamiliar architecture or dependency behavior materially affects the task, or when source inspection leaves an important uncertainty. If retrieval tools are unavailable, start at [Quickstart](../quickstart.md). Prefer the narrowest quiet validation that proves the change and preserve complete failure output. Refresh generated pages through the documented maintenance process rather than hand-editing unless explicitly asked; check workflow configuration and completed runs before relying on automatic updates.
 
-1. **0001**: power targets are a whole percent of FTP, never absolute watts (ERG imports are converted at the FTP current at import time, and free-ride blocks are the one kind outside the rule).
-2. **0002**: trainer control through FTMS only.
-3. **0003**: test the interface by driving real components under Broadway.
+## Local verification and isolation
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-How they shape the code is in [Workspace Architecture](/openwiki/architecture/workspace-overview.md). The repository is single-context, so there is one `GLOSSARY.md` and one `docs/adr/` at the root. The agent-facing note in `docs/agents/domain.md` tells skills to read the glossary and any ADR that touches the area before exploring, to proceed silently if a file does not exist, to use the glossary's vocabulary in titles and test names, and to say so explicitly when an output contradicts an ADR instead of silently overriding it.
+Run the relevant focused checks first; the repository's usual checks are `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked`. The version script's tests run with `python3 -m unittest discover -s dev`. See [Test Strategy](../testing/test-strategy.md) for the test layers and hardware boundaries.
 
-## Issue tracker and triage labels
+On Unix, Cargo routes binaries through `dev/test-run.sh`. The runner recognizes test binary paths, starts them with temporary XDG data, cache and config folders and a nonexistent session bus socket, then removes the scratch directory; non-test binaries such as `cargo run` pass through unchanged. UI tests start their own session bus and Broadway display. `crates/flywheel-core/tests/isolation.rs` checks the temporary paths and dead bus, protecting developer data and keyrings.
 
-Issues live on GitHub in the repository behind `origin`, accessed with the `gh` CLI (`docs/agents/issue-tracker.md`). The conventions that matter to an agent:
-
-- **Target and scopes**: file issues only into this repository (in a fork `gh` can default to the upstream parent, so check with `gh repo view --json nameWithOwner` before the first write of a session). The token needs `repo`, and merging a pull request that changes `.github/workflows/` also needs `workflow`; a 403 or missing-scope error is reported to the user instead of retried. The token is never printed.
-- **Referencing a ticket**: a commit or pull request cites it as `For #<number>`, never with a closing keyword such as `Closes #<number>`, because a keyword closes the ticket when the pull request merges, before its completion comment exists.
-- **Closing**: post the explanation with `gh issue comment`, then `gh issue close` (with `--reason "not planned"` for a ticket that will not be done). Changes land through a rebase-merge, which gives commits new IDs on `main`, so the completion comment names the ID that `git log origin/main` shows after the merge, not the branch's ID.
-- **Sub-issues and blocking** use GitHub's native features (`--parent`, `--add-sub-issue`, `--add-blocked-by`), and the count of open blockers decides whether a ticket can start.
-- **Renovate's "Dependency Dashboard" issue** belongs to Renovate: do not triage, edit, comment on or close it.
-- **Pull requests are not a request surface** (the flag is `no`), so external pull requests are not triaged like issues.
-- The file also defines the wayfinder operations (a map issue with child tickets as sub-issues, claimed by assignment and resolved by a comment, closing and an update of the map).
-
-Triage uses the default vocabulary, mapped one-to-one by `docs/agents/triage-labels.md`: `needs-triage` (the maintainer must evaluate it), `needs-info` (waiting on the reporter), `ready-for-agent` (fully specified, ready for an unattended agent), `ready-for-human` (requires human implementation) and `wontfix` (will not be actioned).
-
-## Vendored agent skills and OpenWiki
-
-`.agents/skills/` holds agent skills vendored at pinned upstream commits, with their hashes recorded in `skills-lock.json`, and `.claude/skills/` links each of them in by symlink. CodeRabbit leaves `.agents/` and the lock file out of review. `AGENTS.md` also carries a section between `OPENWIKI:START` and `OPENWIKI:END` markers that tells agents the generated `openwiki/` index is optional just-in-time context, not startup reading, that source code and tests stay authoritative, and that generated pages are refreshed by the documented maintenance process and not edited by hand. That section is maintained by OpenWiki, not by a person.
-
-## Local build and test conventions that agents rely on
-
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- `.cargo/config.toml` runs every binary cargo builds for a Unix target through `dev/test-run.sh`, which gives test binaries temporary data, cache and config folders, so tests never touch the developer's own data or settings ([Test Strategy](/openwiki/testing/test-strategy.md)).
-- `coverage-ratchet.txt` records a reference library line-coverage total measured locally by `dev/coverage.sh` and `tarpaulin.toml`. CI does not run coverage, so nothing fails below it; the number is raised when a change raises the total.
-- `.gitignore` keeps the Flatpak local build state (`.flatpak-builder/`, `build-dir/`, `repo/`, `*.flatpak`) out of the tree.
+`dev/coverage.sh` runs Tarpaulin locally and supplies the same isolation because Tarpaulin bypasses the Cargo runner. [coverage-ratchet.txt](../../coverage-ratchet.txt) records the library reference total, currently 93.04%; raise it when a change increases the total. CI does not measure or enforce it. The library total excludes the wholly system-bound `bluez.rs` and `screen_keeper.rs`, reported separately; system-bound code in mixed files remains in the total. Flatpak local build state and bundles are ignored by Git.

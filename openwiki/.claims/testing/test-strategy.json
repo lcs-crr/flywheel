@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:902ba99ec514b69d4fb0d9cc4b3bb8cbe2b4ff936972d79345ff7e5e434fd50a",
+  "pageVersion": "sha256:be90ad0c2359e2507b86a40c26c1c74072d57b0334492f8414ebf44f2badae02",
   "claims": [
     {
       "id": "claim_60ea63cf06e14d75989227f5ed504f13",
@@ -136,7 +136,7 @@
       "evidence": [
         {
           "resource": "repo://crates/flywheel/src/lib.rs#L53-L65",
-          "version": "repo-lines-v1:sha256:ad04263889a98091aef1462566670889bf06481e3491628cd71b990a8510f416:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZWYxNzU0MzFkYzYzMTE0NTRkYWU4YmZlMzE1MWViOTQ1OTQ5MzlmMDdiZmM4N2M3MWM4MmZjOGNjZGFmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZmNmMmM1NGM3N2VkYmFhOTBkMDBhMmE1NTNlZTZiYzMzZThiN2MxMjFmNjIwMjlkZjdkNWVkOWFmNjc5MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4YTA0M2VlMDZjNGJjMTVhZDQ5NzRlZjNlY2VjZDNiNWMzZmM0NDNkYzA5ZmMxMDViMWI5MGQ1ZDI4ODE2ZDcifQ"
+          "version": "repo-lines-v1:sha256:b6e97200a209c3562c480678d208a7a192ba6c46f37986fa5d5c7f5a22ac165f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjZWYxNzU0MzFkYzYzMTE0NTRkYWU4YmZlMzE1MWViOTQ1OTQ5MzlmMDdiZmM4N2M3MWM4MmZjOGNjZGFmOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkZmNmMmM1NGM3N2VkYmFhOTBkMDBhMmE1NTNlZTZiYzMzZThiN2MxMjFmNjIwMjlkZjdkNWVkOWFmNjc5MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4YTA0M2VlMDZjNGJjMTVhZDQ5NzRlZjNlY2VjZDNiNWMzZmM0NDNkYzA5ZmMxMDViMWI5MGQ1ZDI4ODE2ZDcifQ"
         }
       ]
     },
@@ -149,30 +149,30 @@
           "version": "repo-lines-v1:sha256:347ea2b5c2dc651c95e14af27c236600b8f6bfdca41d124e3b260a19ab3647b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmQ2NDNjOGRkNmVmZTY3OWRjYTkyZTlmY2MwM2E5ZDIyZGIyNWZkYmJkMDAwZjMwMjczYWJlM2FmN2U4MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMGZjYzdmZDc4NTkxZmI2Y2E3YTYxMWE0OGYzZWJkN2U5ZDJmN2I2MTJlZDQzOWI0MzQzYmY0MWFlNjQ1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ODVkYjQ3ZDU3NGYwNWJlYTY1MmFkYmY2NGMwZGZlNjE4NjMxMzA5OTBmYmRjODM0ZTZmM2NjMzllYzdhZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkNjNjZWNmYWE5YWY1YTEzZjkwNTAxMDllNTc0ZGJkM2VhMTM0Zjc4MGVjYmZmODY2ZTFlMGRhNDgwZjAzMTkifQ"
         },
         {
-          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L190-L196",
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L187-L193",
           "version": "repo-lines-v1:sha256:18fc665f158fe0e53c02b5bbcb53f38afc9b1595b0254045ddd8129da5b1f20a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzg4MjBkZjVjZjYxMjA2NDhlMjJlM2Q0YzBiZGQxYzE4YzMxNTQ3YmRiYWVlZTJjMTA0ZDMzM2VjNTVhMzNjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzQxZTBjYTJjOTM4MDU3M2RmODk2YmJkYjM5Zjk0YmFiZTRlYzBhM2Y3NzI2MTE4ZmE4M2MxNmNiN2U4YWRjNSJ9"
         },
         {
-          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L36-L50",
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs#L38-L52",
           "version": "repo-lines-v1:sha256:2bb87083c0a9d64447fb8fd1daa92f89fa30c4e04ed5836ea624ea3d61c62b4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyZWVlYzRkMGNkNWZhYmFmZjFjYTM3OGJkYmQ3OWVhMTQ0ZmZmZTk4MWU0MWZlMTM5NWVkMTUyNTc0Y2EyMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlZWQ2ZDhjZDE2YzczNTQxZjRiZjU1ZjIwZDczNzhkMzBhZGQxY2Y0NGFkOGExNWZiYTU5NzA3YTc5MDI0MDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2YTI1MzAwNzJjMzM3MDM2NGNjNDAwYzUwY2RmZmQ1Y2U1ZDU2YzA2ODVjNGJkYWM2ODg2M2YxZjg4MTBjYWIifQ"
         }
       ]
     },
     {
       "id": "claim_6b9d180be45f4837b36e69fb23774439",
-      "statement": "FakeTrainer is a scriptable Trainer with no Bluetooth that lets tests inject readings, drop the connection, refuse control and remove features, and inspect the commands and target powers the ride sent, and FakeBackend lets tests add and show trainers, fail the next connects, set Bluetooth availability and count scans and connection attempts.",
+      "statement": "FakeTrainer scripts readings, connection loss, refused control and missing features without Bluetooth, and records accepted commands, targets and grades; FakeBackend exposes system-connected trainer snapshots, simulates Bluetooth and connection failures, and counts connection attempts rather than scans.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L1-L3",
-          "version": "repo-lines-v1:sha256:55e01c798baad96d7e6e686bcc0eaadb3609246d4f59a6f196da21ecac397fbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGUzN2IwYWE1NzVjMTdkOTllZDVkNTY2NWI5ZTkwYWYxNjgzZDcxNWQ0NDE1M2Q2OGNkN2ZjYmIxZWE1MDMwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjE2YTc2ODZjNDcxNmYyNDE5NzIwOWY4Mzg3MjA1NzM1Y2UyMjk1MjYxNjk5ZWMwMzI3NTZkZmJhMjkwNDkyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2U4NzA2MTViMDY1MjNmMmIwOTliODdhN2YyOWRlNjZmNzc0ZGQyYTMzNGU5NjAyNzVmOWQyZGJiZWE4MzZiNSJ9"
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L15-L121",
+          "version": "repo-lines-v1:sha256:761364b28fb4348743f23ed37299721f378af146b4d2ebdb980e4ab3220304db:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTM3MWE5Y2ZmMjI2M2MyMGFkYTVlNDQ1ZjE3MzVhZjZlNWI1Y2JjZTRhMDVlZTY4M2NiOTA4ZDQyOGY0NWMzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlYTIxYWEzNmM3MWMzZTYzYTM5MzI1MmRkMWQ4ODQ0YmQxMjllNmU4Y2IyMzg2M2FkMDE4YTQ0OGM5NDA1Mzk1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1ZGIxNjFmZWYyNTczNDk5YTM1MjFmMjlmOGJmMTU3MDVlM2Y3OTk4ZGE4MjVkZmIxOGZhNDQzNTExYWJhYWI3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmNTY2ZTU4YWQzOGE3NDM1ZDZiZjk2MWU3NWU0ODU3YjdlNDMwNzM1MDAyNTRjMjMzMTliMWJlZmIzZDYwNzAyIn0"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L245-L320",
-          "version": "repo-lines-v1:sha256:e37098553465e4250bd2727a5aa551de4c295e12c180fd541d8c30d0f323e7e7:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyOWI0ZGQ3NmFkNmM3ZDk4MTAzZDkxMDYzMWY3YjdkZTg2ZTk2YWFjMTQwOWE5OTRkYWIwYjQxZTFmOTRjMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYjFkZmU3ODQxMGMzYmQwOTI0M2U5OWQyMzE2MDQ3NmM0MWNhZTlmZGMxMzc4YjgzNDg2ZmI0ZDkwYWU5YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE4MDQzNDJhNGE5ZTU4ZTk4ZjhjOWMzZTVhNDBmODZjODJjYTQyMTJhM2U1YjcxNjBhZWYyZDYzNjhmYjk5YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L247-L376",
+          "version": "repo-lines-v1:sha256:f841c537f5df82b73cacc3e663789c1ec45fb6d1042693e5840e528e14e01158:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNDFjY2QyMjliOGU5MDU1M2I4NzBkYjJjNTc2NjljY2IyMDc3NzBjMzcxMWEyMWY4ZGJmYzFkY2VmMTc3ODg5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlODliZWE5N2FkNmQ5ZTZkNWU0YjI1ZjZlNmQ1YzFjYmVmMzA3NzI4MWQ4Y2U4YjQ4OWNhMjkyNWE0NzFmNjhmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyMjZlNDRmNTA5ZTA0ZDdmMDhiYzJiYTQzNTRkYjU0YmNjNmJkYzk3MzdmNGRhMjY4ZmY5NDY1MWQyMGU1NDgyIn0"
         },
         {
-          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L48-L115",
-          "version": "repo-lines-v1:sha256:17d4435cd4b0b1852779263eb1cdaa180bce5ea66cd93bf019eab339a7579422:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjOTQ2ZmY0MDNlZDhhYTQ1MjhhOWEyMTQ0OTE0YTBmNzI1ZTMwNTk1YWM0MGY0Y2Q4OWQxNzBiZmVlNjE2ODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiMjU2YWNlMDU1NmE2ZmNjYjJhMDI2MTU1ZjQ0OGE0NDQ4ODY5Y2QyNzUwOWRlMWE2ODcwNGI1OWNkOTNmZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0N2YzMTg0ZjI0NDg4YWUzYTVhNzRjMDgwZTBlYzFkYThjNDYxY2U4N2VjMjYwMmQ0M2RiYzg0Njg5YTE2YWMifQ"
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs#L25-L64",
+          "version": "repo-lines-v1:sha256:42733f61a995376c00debffa9c2060536dc4b4e8494a9b0cb433166e776ad7d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxOTQ4NGVlZGYzNjRmYjhjMTJmMWViOThmYmY2YTliNGY2NTBmNDI3ODc0YThkNzM1OTAxMGFhZGU0MzFiYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1ZGVlZGY3M2Q5MTlkOTZmNDZjODk1ZTMxMmVkOGFjNGQzNWEyZThmNDk3OWY4ODM2NmMyZTIyMjY5MzUyNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjODg1NjllY2I4MzM3M2ZhZDIyNTljYTIwY2U4YmM1ZWZiZmRiMDdkYjdmMDhlOTU5MjJlZWFjYzgwNjQ0MTIifQ"
         }
       ]
     },
@@ -250,17 +250,123 @@
     },
     {
       "id": "claim_48948762bfeb41f6bd48d37e50c79301",
-      "statement": "coverage-ratchet.txt records the reference library line-coverage total of 97.42 percent (5014 of 5147 lines) measured locally, and nothing enforces it because CI does not run coverage; the number is raised by hand when a change raises the total.",
+      "statement": "coverage-ratchet.txt records the current local library line-coverage reference as 93.04 percent (5972 of 6419 lines); CI does not enforce it, and the reference is raised manually when a change raises the total.",
       "evidence": [
         {
           "resource": "repo://coverage-ratchet.txt#L1-L2",
-          "version": "repo-lines-v1:sha256:d0ed941e9a2743429ff519d809cb1462738a5dff5cc58f34c150e4933bd44dea:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhZWMxMzUwN2NlZGM4NDE1MWExODc3YWQ1YzQzYjJiNzZjMWZiNmU3NzFlNDRkYjlkNWViNzYwZDBlZTFiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ5ODcxZWExMWZmZDZiMzMzYWFlMzIyZGNkNGEzNmVkNDRlMTY2NmExZGQxOGRlMDA4ZDE1NmE1ZjNjYzRkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "version": "repo-lines-v1:sha256:ee613a9ea1aea1ae2243323fae8f5055071b5566302f8cb2583003e7a4676b9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDM2Y2JiZDM5ODViNTc5OWY1OTRiNDdkMjM3YjFjNDAwMjMxOGM4YzI5ZGE0N2YwOWFhNDk1MGQ1MmQzNzFkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmE2Nzk3MzBmMDhjN2U3OTJkMjlkMDFiMmFiNDIzNGEzMGY2ZDYyOGYzY2Q1MjYwMTkxMjk4NTExYjFjOWM3MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://dev/coverage.sh#L1-L7",
+          "version": "repo-lines-v1:sha256:0678cb76e6d97a8cda21119e385145cb083c1b7cf3713cb36636cf711a9b23cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ5NWZjMDRhODBjOTUyZjQ5Y2U0MTg4NjI3YzUzYjBmYmU4YzQ0MDQxYjk1MmQ1OTJhY2QxZGU5OTg2MTQ2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYzYzMzY2N2QwMzAwNzMxYmRkODQ0NzJkYzQyNGUxZjljNjQxNzVlYTJiYWRiNjY2NDcyZDkxYWViNGVmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNhYTA3NDAxMzNjZTYyMjY3NDRiZWMyODVkZTU4ZTg5NThjMTkyMmMyZDg1MjZiOThjZjQ1ZTc3ZmY5MTI0YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_769629c59b3e463d81f0e212f60c4463",
+      "statement": "The fake trainer checks connection, feature support and granted control before accepting relevant requests, and dropping the connection releases control.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L129-L218",
+          "version": "repo-lines-v1:sha256:dd1d38e46250d9c59e44cc1f1e550238c5a0c61a9ad2990ba9e644edc73c8d26:eyJzZWxlY3RlZExpbmVDb3VudCI6OTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MWZmOTZlZmI3OWRmODM2ZDc3YzVhZTkwMDg2ODk0NDJlNjBiODIxYmUxMjE5OTY4Njc3YmZmZWRjODY4NTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NDE4MzhiM2E0YmUyOGU2ZjFiODBhYmNhZjZhZGM2ODI5Y2Q0YmM0MjdhYTkyNTYwMzFmYjg5NjRkZmMwYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0YmVlYTE3ZjE3ZTcwYTJhMjQ0ZDFiNzdhNTEyOTA2NTgwNTA5ZjMzZDhhMWFlN2FhNjNhMTJjMGJmODEwYTYifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L81-L95",
+          "version": "repo-lines-v1:sha256:20f446df643554b7bbe725d946be600856814b68b1e95ad128c3edf54d04dc1e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5MGY0NjEwNGUwMGY3OWQwN2E4ZjhlOGQyOTFjMWJmZTZkOTc0NGVkMmNiZGUzZGFhZmYwODU5MTJmNDgwNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxODkxYmRmNjYzYTUyZjI3MDlhYjdhNGZmZWRlYjhhZjc0NmY3MDhlNmM2ZmVlZTdmYzY4YjY5ZjJjNTQzMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5NjQzOWRiYzcxNmYxZjJmYzU0ZDViZWE1ZTYyMzAxYzRjMDhkNGFjODI2ODRlNDk0ODZiOTUzZjdlZDU3MGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c01431ac1a449f6ade8e94936d2325b",
+      "statement": "FakeBackend creates a logical trainer and uses the same preparation checks as the real backend: missing required power features or refused control disconnects the logical trainer without ending the system link.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L10-L12",
+          "version": "repo-lines-v1:sha256:a65b000d3a768a436da23cedeefb617a4a745523492b5c0cc41f1d0ed8711b2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzE3MjkzNWU0OGYwMTZhZDRjNzc0NzgyYWNhODBiODdlNTljZjI3NzNjZTgzMzRiNzk2NWY1OGM2YzY5NDdmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI5NjI3MTc3NzdkZmZkMjI4Nzk2NmMzYjBmMDI1OWEyYzVlNTY0NTgzNTJiODE4ZGE5MTRjMjA1MTM4YjhjZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzE3YWM3NTQxNzJhNmM4OTY2ZmJjN2RiNmQ1OTg2NDk1MDZjYWVlNTZmMDQ3MzhmMGIzOGUzOGFkNGQ4YTdmOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzU0MzFjOWVmMjExNWQyMzQ5ZGI0NDBmZTU2Zjk4MTAzOTgxNzdiYjhjOWQ4ZmNjMmJmZDI0MmI2MzEyZjBiNiJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs#L49-L78",
+          "version": "repo-lines-v1:sha256:d5b446ac4cf5f853715884867f7ee60bd386f75df1e88108fd5464273388aab3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYThkNjU5NmY2YjI4NDE1OGE2YmJlZDRjY2U3ZWM3MzllYzU1ZjRiZGRlYTQxMWU1NmY2NTc3NGNlNWVjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/src/fake.rs#L339-L385",
+          "version": "repo-lines-v1:sha256:82385404369224ef234243620d42a71f26062f53cc02eabaddb73fe2e11f7b20:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkOTdhMmQ2MjE3YzEzMmRjZWVkY2RiMWJjMGUwMDdiMDlhZTc4ZWRmYmIyYTc0M2NkNWI0OTY1ZTIwMDNhMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYWMxOGI1MDAwMzEzYmExNTg1MmY5NGMwNjliMDJmMTAyYWVlM2FhNWJhYTI3NDc0MTI0ODhiMjJlNTUyMDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1ZTQ5YzkyOGU1Y2E4OWQzYzI4NTg3OGE4YjU3NzhkYmNhN2FmNWQ3MjJiODBjYThmYmI1ZDExNDFlMzIzZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmNWY0ZDUzNGRiNjhiYjZiYTliY2YzY2M0NmE3YjlhNWFkNzU3NmIwNThhYTc4ODhmMGZjODQxMDQ4OTJmNGMifQ"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs#L66-L133",
+          "version": "repo-lines-v1:sha256:47525f4162bf1c61f2f83e84a6cb75e2dc8119f1e7e924bfc09b098f23bc88d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxOTQ4NGVlZGYzNjRmYjhjMTJmMWViOThmYmY2YTliNGY2NTBmNDI3ODc0YThkNzM1OTAxMGFhZGU0MzFiYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYTMwZmFkNDI3NThkZGU0MmQ3ZTg2NWZiYzBiZmFhNGE3ZTQ1ZWRhNjdlNWNiOTMyM2E3ZWVlYTkyNTkwZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhMjY1NmYwYmM3YTI4MDZjNWM2YTBjZjZlOWZmZjY2YjEzZGYxYzBkZjc4NzVmY2RiNGRlZGI4OTNlOTQ4NWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYzIxNDViODliNTI2N2I1NTE1Yzg0ZTg2MWJiMWQ5N2NiMzNkZjFkODE0OGMzM2E4MTdhNWJkZGQ5NWNjZjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5c6f06952784d32b95f7e527720a635",
+      "statement": "The import/export UI tests substitute MainInput messages containing chosen paths for native file chooser interactions, so the native dialogs still need manual verification.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L49-L51",
+          "version": "repo-lines-v1:sha256:7ef5ce4683ea4c17433e33a20bab28425fd3508095f017d79bdc18ec65fa8cc9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlmNzZjZTg5ZTNmOGMzNzQ5NTBiZmVjYzgxYjkyZWQ5YzAyNmE2MWJiNThjZGFkMTkwNzViMGM0ZmVlYjlkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI0M2QwMTVkZDlkYTBkZjBkZDlkYjU1Y2NlMThkMjZmNmNkNmQxMjM5ZDVlNzdlZjk3MmIzNTIzYTg1MzdlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Q0YWZmNzQxYzY0YmFlYTQwOThlMzM1MjFlNGEzZTQ1NGZmNzQyNWNlZjhhNTAxYzQ4ZGNlYjg5NTU4MmYxNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkNjI4M2VmZTExODA3ODAwMDE5MDVhY2QzOTNmZDRkZGJiNTM3NWYxMzU0ZDcyZmI2NjkxODJjMThlODcxOCJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs#L108-L115",
+          "version": "repo-lines-v1:sha256:9ce27f12358ce3ff0a2a16252f831242f265bdc818bf79b5f78e2f8b7c4bcb76:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTE0Y2I3NzhiMTdjYzVjMWNlMDFiNWU3ZmJjNTdmOWM3YTJjZGFmNzQ5YzM4MDAyZWI0NTZhY2U5NGI5YzYzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYwY2RiOTcyYTdiZmI3ZWQyNDZmOWZmNjcyMzg1ZTU1ZjQ5NjhmYzExMDQzZGM1YjY4NGQ1MWRmYTMxZGJjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTA5MDkyMDM4NWNhNTg3MDQ5MGJlZDljYmIxMDg2NDFmZjY3ODRmMjg1Njk1ODAxMGRjMzA5NDg2OWYwMTdjZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTFlNjcxZDBkNGFjYWVhMTQyNjE0YzNkMzhhNTA3ZTNjZDU4ZGI0YzQzNDRjMWI4NThkOTE4ZDI4NTMzNThiNSJ9"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/import_export_ui.rs",
+          "version": "repo-file-v1:sha256:88fd29314166b5522e8689e37ea1fb07c85cdf9cd9e9b19dc5f76ba33c32c052"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf6f3287fdcd47f7ba85a399f8f6d9f3",
+      "statement": "The FTP UI tests cover the read-only ramp test, its editable duplicate, riding and scoring it, a power shortfall and leaving without a score, using a manual clock and fake trainer.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/ftp_test_ui.rs#L1-L65",
+          "version": "repo-lines-v1:sha256:19632b06302126b08ffeecd2db6dcfe6a7467b5b1dc1ede526b19f62975b21f3:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwOTQzYmJiYjYzNjZlYmVhY2JkZmFlMzJkOWQ5NzA4YmY1MmFjNzcyYjcwMmI1N2MwYzNmY2U4ODFmYjM2YmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0MjViYjliODUwNThlNGVjNmZjYmViMGM4MDRhMWUzM2U0Zjc4MTIzYmY1NzhiOWYxYjllMTYwZGNiMGYwYmMifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0006-only-the-ramp-test-ships.md#L1-L17",
+          "version": "repo-lines-v1:sha256:7fd60ba25da7cc7a74b776a66220b3467800c51df485512b36157e04a6304eb5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjAxNzRmZDAxNzZiZWFhZDk4OTZjNzBmOWJlYmE2MDdkYzY5MTg5YWQ1NzY1MWNlYWZmM2ZlMzI5ZDJmNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNGNmNGNhYTE0YTQwYTU4MjNiYTE2MjNmZjg1Mzc0ODJlMDEyOTk1NDJhMTg5ZTMwYjVlN2JmNzlhNzZlYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_de27185a97ef48319edca0dc92fd0b3b",
+      "statement": "The step editor UI tests cover target ranges and zones, step metadata, cadence and open-ended steps across the composer, saved workouts and rides.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/step_editor_ui.rs#L1-L2",
+          "version": "repo-lines-v1:sha256:89462db2a14a47c39080c2809ca326163d2b1ae0c8ee929c00328072d1d2830a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU4NmMyOTdhZWVjZjRjZDYwMjVmODE4ZDcyNTcwODJkZGMwNDY4NTYxMWM0YTQyNGU3NDYxNDEzZjVhMTgyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIwYTNmY2NjZjhiMWRkNjNhZjU2NDNmYzMwYWQyOWNlZWM0YWRjZTUxM2ZjNjYzNmE4NTNkM2E5YzllMDE4NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFmZTBiNGM2N2Q1ZmU1ODYyOGE5OGIzOGJiMDFhNzc0YTRjZjhiY2ExZDZiOTkwNWQ0M2I3NmM5NTJhNDdkYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5236d971ca5c4eedbef54ccacf1ceb88",
+      "statement": "Replay pauses in place, rewinds on stop and loops at the end of its recording.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/replay.rs#L1-L3",
+          "version": "repo-lines-v1:sha256:d737eaf857156942da70ebd2b2957473763b113128d3f33b49d9d8ff7f793d9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY4YTZkYTNiMjVkYjE1MzAxZDFiNWViYTM2OGU1NTM1ZWQyNmE3ZWM1ZGQ2YTE4ZTU3YmI2ODkxNTgxNjNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZhMjdkOTZlNzVmZTZmMjNmNDY2NjJlYTNhZDcyYTI0ZTJhYjZkMzZhYjdhNzhmMTllZThjM2Q1NzBjMDE0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRiMDgxYjg3MzEwZmMwYmViM2I3OTMxNjk1ZWZhYTYxMjU2ODhlYTA1NjFlYzM4NTY5YzgyMGEwODVlYzE1MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2cdccce1f73842218d5b1b12fbe1c7f2",
+      "statement": "CI installs the Broadway and D-Bus test dependencies and runs cargo test --locked --no-fail-fast --jobs 2, limiting concurrent linking to avoid memory exhaustion.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L22-L27",
+          "version": "repo-lines-v1:sha256:186148f0a3da864600cac8991361540bacc0da4e0c3aa222c2729a53a58f8962:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWViYzc1NzIxNjQyNTAwNTdmYjc2YjhiZDE5YjE0ODg2MmZhZjE1Zjk0MTIwYjUwMDRhMDhiY2IxYTY5YTlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJmNjM5MDFjYmRkM2UxN2JkZGIwYjJhMmE0N2ViODRiNTc4MmNlNjJiNzBkMmIzMGU5MDgwZjY4ZGNlMDM1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQyYmNlOWQyMDIyNjBkYjQ0ZGIwMmU2YTIwNDA1ZjhhOTAxN2JjNjJhY2I4NjgwM2E1NzZmMDEwN2Q0M2YxMSJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/ci.yml#L42-L44",
+          "version": "repo-lines-v1:sha256:2ff83a5d789dac6a5ccbaba76c818ee31175261e53a496f2db9a47fe36359429:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM4ZGZkNmM0NjljMDY4Y2I2MTgyYTU1MDQ5NmE4ZmIwZWY0ZTg1NWFiYTM4ZmJlN2I5NWIxNGM1NzdjMTlkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU1ZjM4MzUzYWEzMGFjYjE2ZGRhZTEwNGU0NWM1NzEyZWFkZGZiM2E0ODE4YmZiMTg2NWEwNGIzYjE3ODMzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWE3ZGY2ZmIxNzY0NTYxNzk1YjM1ZTY0MTZjOTViZDk4YWM3M2JlOGNhMWE4MTc5NjI0ZTBhNTk2ZmY1OGIyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjhhZjA3YzBkNDhlNTUxMmEwMThhODAwNjM3MWJhOTFkYWE4YmQxMjZkNGY0NzMzOTlkMjJhYWUzOGZiMDc5MSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-12-07T20:34:47.949Z"
   }
 }

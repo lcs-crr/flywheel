@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-11-29T21:09:58.629Z",
-  "command": "init",
-  "gitHead": "bb5cd04306d12b50a50b25f3488b76831b8d7f2c",
-  "model": "host-agent/claude",
+  "updatedAt": "2026-12-07T21:07:10.963Z",
+  "command": "update",
+  "gitHead": "17301fde2697c987dd3e677f6ee95c349cd96ee8",
+  "model": "gpt-6.1-terra",
   "status": "complete",
   "language": "en"
 }

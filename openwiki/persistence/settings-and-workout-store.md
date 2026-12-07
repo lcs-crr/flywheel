@@ -1,30 +1,40 @@
 ---
 type: persistence
-title: Settings and Workout Persistence
-description: How Flywheel keeps the rider's settings (FTP, remembered trainer, window size) in one JSON file under the user config folder and the rider's workouts as one JSON file each under the user data folder, including load outcomes for missing, corrupt and newer files, skip-and-report loading of unusable workouts, atomic saves, failure behaviour and what a rider keeps across versions.
+title: Settings and Workout Store
+description: Flywheel's XDG settings and workout JSON stores, including schema compatibility, trainer history, safe writes, and recovery from invalid data.
 tags: [persistence, settings, workout-store, xdg, json, schema-version, atomic-write, flywheel-core]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T20:44:04.858Z
+    at: 2026-12-07T20:34:47.949Z
 sources:
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
+  - id: openwiki-source-ecec217f0bcddfec5e508d03
+    resource: repo://crates/flywheel-core/src/limits.rs
   - id: openwiki-source-3965b429f178231fe2eb595e
     resource: repo://crates/flywheel-core/src/settings.rs
   - id: openwiki-source-fab7587fae9ffc787e992cdd
     resource: repo://crates/flywheel-core/src/store.rs
   - id: openwiki-source-457ad76c82ef56ba67ec31a5
     resource: repo://crates/flywheel-core/src/workout_store.rs
+  - id: openwiki-source-a73b5d326c57ca7a9d7360c0
+    resource: repo://crates/flywheel-core/src/workout.rs
   - id: openwiki-source-9c97282a9f5c7316ad94d9e4
     resource: repo://crates/flywheel-core/tests/settings.rs
   - id: openwiki-source-1d62221fb6c73500f962c9cc
     resource: repo://crates/flywheel-core/tests/store_failures.rs
   - id: openwiki-source-fca57316257424253be75dc3
     resource: repo://crates/flywheel-core/tests/workout_store.rs
+  - id: openwiki-source-c2688ad299a10d5ef511a644
+    resource: repo://crates/flywheel-core/tests/workout.rs
+  - id: openwiki-source-d3f3a719942d74b60964d4c4
+    resource: repo://crates/flywheel/src/composer.rs
   - id: openwiki-source-233ea4fc10c4f95b1920f2df
     resource: repo://crates/flywheel/src/lib.rs
   - id: openwiki-source-6a9f60eaa25cf8ce24d96ce2
     resource: repo://crates/flywheel/src/library.rs
+  - id: openwiki-source-5a62296dd847b5dad0723106
+    resource: repo://crates/flywheel/src/trainer_status.rs
   - id: openwiki-source-e8caecafb1a44b15cbd037b0
     resource: repo://crates/flywheel/src/workspace.rs
   - id: openwiki-source-f3e9bfbb130f2162fd762be9
@@ -33,112 +43,111 @@ sources:
     resource: repo://crates/flywheel/tests/ftp_ui.rs
   - id: openwiki-source-02c3991d8229eae19be94e7c
     resource: repo://crates/flywheel/tests/library_ui.rs
+  - id: openwiki-source-3d72886ca05d1742e01dedac
+    resource: repo://crates/flywheel/tests/trainer_ui.rs
   - id: openwiki-source-fd34d37e7ec89fbb3a755362
     resource: repo://crates/flywheel/tests/window_size_ui.rs
   - id: openwiki-source-cbbb6d48b4e64b0c7095d3a6
     resource: repo://dev/test-run.sh
-generated: { by: "claude-code", at: "2026-11-29T20:44:04.858Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
 ---
 
-# Settings and Workout Persistence
+# Settings and Workout Store
 
-<!-- openwiki: broken internal link [/openwiki/architecture/workspace-overview.md] link "/openwiki/architecture/workspace-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/app/application-shell.md] link "/openwiki/app/application-shell.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/app/composer-and-library.md] link "/openwiki/app/composer-and-library.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/domain/workout-model.md] link "/openwiki/domain/workout-model.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/persistence/workout-file-formats.md] link "/openwiki/persistence/workout-file-formats.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Flywheel keeps exactly two kinds of user data on disk, and both are plain JSON that a person can read: one **settings file** and a **workouts folder** with one file per workout. The two stores live in `flywheel-core` (`settings.rs`, `store.rs`, `workout_store.rs`) and use only the standard library, `serde` and `uuid`, with no GTK dependency ([Workspace Architecture](/openwiki/architecture/workspace-overview.md)). The app crate decides where the files are and what to do with each outcome ([Application Shell](/openwiki/app/application-shell.md) and [Workout Library and Composer](/openwiki/app/composer-and-library.md)). The shape of one workout file is described in [Workout and Block Model](/openwiki/domain/workout-model.md), and the foreign formats that are converted into workouts are in [Workout File Import and Export](/openwiki/persistence/workout-file-formats.md).
+Flywheel keeps user settings in one JSON file and saved workouts in a folder of individual JSON files. The stores live in `flywheel-core`, without a GTK dependency; the app selects their paths and handles their outcomes. See [Workspace Architecture](../architecture/workspace-overview.md), [Application Shell](../app/application-shell.md), and [Workout Library and Composer](../app/composer-and-library.md). The [Workout and Block Model](../domain/workout-model.md) describes workout contents; [Workout File Import and Export](workout-file-formats.md) covers external formats.
 
 ## Where the files live
 
-`run()` in the app crate builds the two locations from GLib's per-user folders and hands them to the window as plain paths:
+`run()` obtains per-user locations from GLib and passes plain paths to the main window:
 
-- the settings file is `settings.json` in a `flywheel` folder under the user **config** folder;
-- the workouts are `<id>.json` files in a `workouts` folder inside a `flywheel` folder under the user **data** folder.
+- `$XDG_CONFIG_HOME/flywheel/settings.json` for settings;
+- `$XDG_DATA_HOME/flywheel/workouts/<id>.json` for workouts.
 
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Nothing is read or created when a store is constructed: a `SettingsStore` or `WorkoutStore` only holds a path until it is asked to load or save. Because GLib resolves these folders from the XDG environment variables the first time it is used, the test runner `dev/test-run.sh` sets them to a temporary folder for every test binary, and the tests never touch a developer's real settings or workouts ([Test Strategy](/openwiki/testing/test-strategy.md)).
+GLib supplies its usual user-directory defaults when the XDG variables are not set. `run_with` accepts explicit paths, as do `SettingsStore::new` and `WorkoutStore::new`. Constructing a store only holds a path; it does not read or create anything. GLib caches directory resolution, so `dev/test-run.sh` sets isolated XDG directories and a session bus before each test binary starts ([Test Strategy](../testing/test-strategy.md)).
 
-## The settings file
+## Settings schema
 
-`Settings` is `{ version, ftp, trainer?, window? }`, written as pretty-printed JSON with a final newline.
+`Settings::to_json` writes pretty-printed JSON with a final newline. Version 1 contains:
 
-- **`version`** is the schema version. This release writes and reads version 1 (`Settings::VERSION`).
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- **`ftp`** is the rider's `Ftp`, the one required global value ([FTP Value and FTP Test Protocols](/openwiki/domain/ftp-and-tests.md)). Because `Ftp` validates while it deserializes, a file holding an FTP outside 50 to 600 W does not load as settings at all.
-- **`trainer`** is the one remembered trainer, `{ id, name }`, that the app reconnects to at launch. The id is whatever the Bluetooth backend uses to find the device again, and the name is what the rider sees. A file with no trainer does not get the key when it is written.
-- **`window`** is the main window's last size, `{ width, height, maximized? }`, in logical pixels. A window that was not maximized is written without the `maximized` key, and an older file without the key loads as not maximized.
+- `version`: the schema version, currently `Settings::VERSION = 1`.
+- `ftp`: the required [FTP](../domain/ftp-and-tests.md) in whole watts. Deserialization validates the inclusive 50–600 W range; an invalid FTP makes the file malformed.
+- `power_zones`: an optional list of `{ name, lower_percent, upper_percent }`. Names are trimmed, nonempty and at most 100 characters; whole-percent bounds must be ordered and within 1–300. An invalid saved zone makes the settings malformed, unlike an invalid window. Preferences changes update the workspace and open composer as well as the file.
+- `trainer`: an optional `{ id, name }` for the selected trainer that the app attempts to attach to when the system reports it connected.
+- `trainer_history`: an optional list of the same trainer objects, ordered most recently used.
+- `window`: an optional `{ width, height, maximized? }` in logical pixels. `maximized` defaults to false and is omitted when false.
 
-The settings file is designed to grow. A field that an older release does not know is ignored when that release reads the file, and each optional field has a default, so a file from before trainers or window sizes existed still loads. A saved file is written from the fields the running release knows, so a field added by a later release would not survive a rewrite by an older one.
+Absent optional fields default to none or an empty list, and none or empty lists are omitted on write. Older version-1 files therefore load without zones, history, trainers or window state. Unknown fields are ignored on read, but are not retained if this release rewrites the file. `Settings::from_json` first parses the version and rejects versions above 1 as `NewerVersion { found, supported }` before parsing the other fields, even if their shape has changed.
 
-### Reading is version-first
+### Trainer history
 
-`Settings::from_json` first reads only the `version` number and refuses a file whose version is above 1 with `NewerVersion { found, supported }`, before it tries to read the rest. A newer file is therefore reported as newer even if its other fields have changed shape. Only then is the whole file parsed.
+`MainWindow` passes the saved selection and history to `TrainerStatus`. On initialization, if the selected trainer is missing from history, it is inserted at the front in memory for compatibility with files written before history existed. A successful attachment moves that device to the front, removing entries with the same ID; only a successful explicit pick changes the remembered selection. The status sends selection and history together to the window for saving. A failed connection does not add a history entry.
 
-### A bad window never costs the rider the rest
+The picker displays previously used trainers that are no longer system-connected as disabled, disconnected rows. **Stop using trainer** disconnects and suppresses automatic selection for the current launch but retains the selection and history. **Forget trainer**, available for the connected device outside a ride, removes that device from history and clears the remembered selection. See [Trainer Abstraction](../trainer/trainer-abstraction.md) for the connection boundary.
 
-The `window` field is read leniently: a value that is not a window (a width too large for 32 bits, a missing height, a string) reads as none instead of failing the file, so a size that cannot be read never costs the rider their FTP and trainer. The numbers are signed so that a zero or negative size still loads. `RememberedWindow::size()` is what decides whether a stored size is real: both sides must be at least 400 by 300 (exactly 400 by 300 is valid), and otherwise the window opens at its default size. A maximized window with an unusable size still loads as maximized with no size.
+The ID can be a Bluetooth address and the name identifies equipment: `RememberedTrainer` prints `RememberedTrainer(<redacted>)` in debug output, and a malformed settings error displays only a line and column rather than serde's value-bearing message. The file itself still contains the ID and name; protect it accordingly. See [Ride Screen](../app/ride-screen.md) and [Repository Conventions](../operations/repository-conventions.md).
 
-### Remembering a size larger than the monitor
+### Window recovery and close
 
-`RememberedWindow::at_close(live, saved, monitor)` decides what to write when the window closes. Normally it is the live window. But a saved size larger than the monitor cannot be shown: the window system clamps it, often maximizing the window too, so the live window says nothing about what the rider chose, and writing it back would shrink the saved size on every close on a smaller monitor. So while the live window is only what the clamp made of the saved size, the saved size is kept: a maximized live window keeps the saved window as it is, and otherwise each side is kept unless the rider made that side smaller than the monitor. The app calls this from `remember_window_size`, which writes only when the result differs from what is stored and not at all for a size under the minimum, so closing an unresized window leaves the file untouched.
+A `window` value that cannot deserialize as a window—for example a missing height, a string, or a width outside 32-bit range—is treated as absent without losing the FTP or trainer. Signed zero or negative sizes do deserialize, but `RememberedWindow::size()` accepts only widths of at least 400 and heights of at least 300. Otherwise the app opens at its default size; a separately saved maximized flag still applies.
 
-### Privacy of what is stored
+At close, `RememberedWindow::at_close(live, saved, monitor)` normally uses the live size. If the saved size exceeds the monitor, the window system may clamp or maximize it. A maximized live window retains the saved window; otherwise each clamped side retains its saved value unless the rider made that side smaller than the monitor. This avoids gradually shrinking a preferred size on a smaller display. `remember_window_size` skips invalid sizes and does not write if the result is unchanged.
 
-<!-- openwiki: broken internal link [/openwiki/app/ride-screen.md] link "/openwiki/app/ride-screen.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-The remembered trainer's id is a Bluetooth address on real hardware and its name identifies the rider's equipment, so `RememberedTrainer` implements `Debug` as the fixed text `RememberedTrainer(<redacted>)`, and the error text for a malformed file gives only the line and column, because serde's own message repeats the value it met. A diagnostics line can therefore never leak either one (see [Ride Screen](/openwiki/app/ride-screen.md) for the diagnostics that surround the ride, and [Repository Conventions](/openwiki/operations/repository-conventions.md) for the public-repository rule behind it).
+## Loading and saving settings
 
-## Load outcomes for settings
+`SettingsStore::load` returns `Valid(settings)` or `NoValidSettings(cause)`:
 
-`SettingsStore::load` has only two results: `Valid(settings)`, or `NoValidSettings(cause)`. The cause names why, for a diagnostic line, and is one of:
-
-| Cause | When |
+| Cause | Meaning |
 | --- | --- |
-| `Missing` | There is no file (`NotFound`) |
-| `Unreadable` | The path exists but cannot be read, for example a folder where the file belongs |
-| `Malformed` | Empty or corrupt JSON, wrong field types, or an FTP outside its range |
-| `NewerVersion` | The file's version is above this release's |
+| `Missing` | The file does not exist (`NotFound`). |
+| `Unreadable` | The path cannot be read, for example a directory where the file belongs. |
+| `Malformed` | JSON, field types, FTP or a validated power zone are invalid. |
+| `NewerVersion` | The schema version is newer than this release supports. |
 
-The app (`MainWindow::init`) treats every `NoValidSettings` the same way for the rider: it logs a warning and opens the first-launch prompt that asks for an FTP. What differs is whether the file may be overwritten. A newer file sets `may_write` to false, so the prompt still works for this run, the entered FTP is kept in memory, but nothing is written, not even when the window closes. A missing, unreadable or corrupt file leaves `may_write` true, and the first valid FTP the rider enters replaces the file. The tests pin both: a corrupt file is replaced when the rider continues, and a newer file's bytes are identical after the window closes.
+The app logs any invalid outcome and opens the first-launch FTP prompt. Only `NewerVersion` sets `may_write` false for the lifetime of that window: the entered FTP and later changes work in memory, but even close-time window persistence cannot overwrite the newer file. For missing, unreadable or malformed settings the app allows a save after FTP entry; an unreadable path may still prevent the write. A corrupt file can therefore be replaced, while a newer one is left untouched.
 
-All writes then go through one method, `MainWindow::save`, which writes the in-memory settings. FTP changes, a newly remembered or cleared trainer and the window size all update the one `Settings` value and write the whole file. The first FTP creates the settings, after which only the FTP changes, so the remembered trainer is kept. A trainer or window size that arrives before any settings exist (only while the first-launch prompt is open) is dropped with a warning, because there is nothing yet to write them into.
+```mermaid
+flowchart TD
+    Load["Load settings"] --> Valid{"Valid settings?"}
+    Valid -->|Yes| Memory["Keep settings in memory"]
+    Valid -->|No| Prompt["Ask for FTP"]
+    Prompt --> Newer{"Newer version?"}
+    Newer -->|Yes| Block["Keep changes in memory and block writes"]
+    Newer -->|No| Allow["Allow whole-file saves"]
+    Memory --> Allow
+```
+
+The settings load outcome determines whether the window permits subsequent writes.
+
+The first FTP creates a `Settings` value; subsequent FTP changes preserve its other fields. FTP, zone, trainer-choice and window changes update this shared value and use `MainWindow::save` to write the whole file. Zone or trainer changes arriving before settings exist are dropped with a warning; an otherwise-valid close-time window size is likewise dropped. If a settings write fails, it is logged and the changed value remains in memory for the run. The write-protection decision is owned by `MainWindow`, not `SettingsStore::save`: callers using the store directly must enforce their own newer-version policy.
 
 ## Saving without a half-written file
 
-Both stores write the same way (`write_then_rename`): create the parent folder if needed, write the JSON to a temporary file beside the target (`settings.json.tmp`, or `<id>.json.tmp` for a workout), call `sync_all` on it, then rename it over the real file. A crash leaves either the old file or the new one. If any step fails, the temporary file is removed and the error is returned, so a failed save leaves neither a half-written file nor a stray temporary file (`tests/store_failures.rs` makes a folder stand where the file belongs and checks both).
+Both stores create their parent folder as needed and call `write_then_rename`: write JSON to a temporary file beside the target (`settings.json.tmp` or `<id>.json.tmp`), call `sync_all`, close it, and rename it over the target. This avoids exposing a partially written target under normal same-filesystem rename semantics. On a write or rename error, the store attempts to remove the temporary file and returns the error; cleanup itself is best effort. The code does not sync the parent directory or coordinate concurrent writers using the same temporary name, so this is not a guarantee of durable commits after every crash or safe concurrent saves.
 
-A failed settings save is only logged, and the settings stay in memory for the rest of the run. A failed workout save is shown to the rider as a toast ("The workout could not be saved: ...").
+A failed settings save is logged. Workout save failures are reported in the UI: workspace saves show a toast, composer autosave shows an inline message while keeping the workout in memory, and imports report per-file failures in their summary.
 
 ## The workouts folder
 
-`WorkoutStore` owns a folder in which each workout is one `<id>.json`, named by its UUID. The id inside the file must match the file name, so saving or deleting one workout can never touch another file.
+`WorkoutStore` stores one workout per UUID-named `<id>.json`. The file contains version, ID, name, description and blocks. The ID inside must match the filename: a mismatched file is skipped, so operations on a loaded workout use its own file. Current writes use workout format version **2**; the reader accepts versions 1 and 2, checks the version before the remaining shape, then validates the name, blocks and total duration. A supported version-1 workout is written as version 2 when next saved. See the [workout model](../domain/workout-model.md) for block semantics.
 
-- **`load_all`** reads every `*.json` file that is a regular file. A missing folder is an empty library, not an error. Folders named `*.json` and leftover `*.json.tmp` files are ignored. Any other read error of the folder itself is returned.
-- **A file that cannot be used is skipped, reported and never changed.** Each skip is a `SkippedWorkout { file_name, cause }` where the cause is the `WorkoutError`: unreadable, malformed JSON, a newer file version, an unsupported older one, a workout that breaks the limits, or an id that does not match the file name. The test writes a corrupt file, a newer-version file and a renamed file and checks that all three are reported, that the one valid workout still loads, and that the three files are byte-for-byte the same afterwards. A rider's workout is therefore never lost because a newer release or a hand edit produced a file this release cannot read.
-- The loaded workouts come back sorted by name (case-insensitive, then id) and the skipped files by file name.
-- **`save`** validates the workout first, so an invalid workout writes nothing and no file appears (`SaveError::Invalid`), then creates the folder if needed and writes atomically (`SaveError::Io` on failure). Saving the same id again replaces the file in place.
-- **`delete`** removes the file of one id. A file that is already gone is not an error, while a file that cannot be removed is.
+- `load_all` reads regular `*.json` files. A missing folder is an empty library; directories named `*.json`, other extensions and leftover `*.json.tmp` files are ignored. A folder or directory-entry read error is returned.
+- An unusable file is skipped and left unchanged. Each `SkippedWorkout` contains its filename and `WorkoutError`: unreadable, malformed, newer or unsupported older version, limit violation, or ID mismatch. Valid workouts still load sorted by case-insensitive name and then ID; skips are sorted by filename.
+- `save` validates first, returning `SaveError::Invalid` without writing an invalid workout; I/O failures return `SaveError::Io`. Saving an existing ID replaces its file.
+- `delete` removes the file for the given ID. An already missing file is success; other removal errors are returned.
 
-### What the app does with the results
+Skipping protects a file during loading, not against every possible direct store operation: `save` and `delete` operate on the supplied ID and do not recheck the existing file's version. The normal library only offers loaded workouts for editing or deletion; an external caller that reuses a skipped file's ID must avoid overwriting it.
 
-<!-- openwiki: broken internal link [/openwiki/domain/ftp-and-tests.md] link "/openwiki/domain/ftp-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-`Workspace::reload` loads the folder after every change and gives the library the workouts plus a **count** of skipped files, which the library shows as "1 workout file could not be read." or "N workout files could not be read." The file names and causes are available to the code but the rider-facing line is only the count. A folder that cannot be read at all shows a toast, and a save from the composer, a duplicated built-in test or an import uses the same store and reports a failed save the same way. Built-in FTP tests are never in the folder: duplicating one saves an ordinary workout ([FTP Value and FTP Test Protocols](/openwiki/domain/ftp-and-tests.md)).
+### Application handling
 
-## What the rider keeps across versions
+`Workspace::reload` loads at startup and after operations such as creation, deletion, restoration, import, duplication and returning from a page. Composer edits autosave through a cloned store; the library is refreshed when the page is popped, not after every individual edit. The library shows only the number of skipped files, for example “1 workout file could not be read.”; filenames and causes remain available in the load result. A folder read failure shows a toast. Built-in FTP tests are not stored in the folder; duplicating one creates an ordinary editable workout ([FTP Value and FTP Test Protocols](../domain/ftp-and-tests.md)).
 
-<!-- openwiki: broken internal link [/openwiki/operations/repository-conventions.md] link "/openwiki/operations/repository-conventions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [/openwiki/operations/ci-and-release.md] link "/openwiki/operations/ci-and-release.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-Both files carry version 1 today. The settings file has grown by adding optional fields (the remembered trainer, the window size and the maximized flag were each added that way), and a version bump is how a release signals a change an old release must not read; that older release then leaves the file alone instead of overwriting it, as above. In this repository a change to the settings file or the workout file format counts as a change to what a user keeps, which makes it a **minor** version bump ([Repository Conventions](/openwiki/operations/repository-conventions.md) and [CI, Versioning, Release and Flatpak Packaging](/openwiki/operations/ci-and-release.md)).
+## Compatibility and tests
 
-## Application identity data
+Settings version 1 has grown through defaulted fields; an incompatible future version signals older apps to refuse it and the main window to leave it alone. Workout version 2 reads version 1 but skips newer files. Changes to retained settings or workout formats are treated as minor version changes under the repository's [versioning conventions](../operations/repository-conventions.md) and [release process](../operations/ci-and-release.md).
 
-`crates/flywheel/tests/app_data.rs` is the other test about files outside the stores. It checks that the desktop entry, the metainfo and the compiled icon resource all carry the application ID from `flywheel::APP_ID`, that the metainfo's project URLs are HTTPS and not placeholders, that both icons are in the compiled resource and found by the icon theme (it skips the theme lookup when there is no display), and that the application is unique so a second launch reaches the running instance. Changing the ID in one place and not the others fails these tests.
+Focused tests cover the boundaries:
 
-## Tests
-
-- `crates/flywheel-core/tests/settings.rs` (about 550 lines) pins the JSON round trip, the written keys, a missing, empty, corrupt, out-of-range, newer and unreadable file, atomic save with no temporary file, files from before trainers and windows, window validity, the maximized flag, and every `at_close` case for a saved size larger than the monitor.
-- `store_failures.rs` pins what a failed save, an unreadable workouts folder and a failed delete leave behind.
-- `workout_store.rs` (about 480 lines) round-trips every block kind and purpose, skips and reports files that break the limits or the id rule while leaving them alone, ignores temporary files and folders, and checks sort order and delete.
-<!-- openwiki: broken internal link [/openwiki/testing/test-strategy.md] link "/openwiki/testing/test-strategy.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- App level, `ftp_ui.rs` covers the first-launch prompt, a corrupt file being replaced, a newer file never overwritten and a Preferences change surviving a relaunch; `window_size_ui.rs` covers the window size and maximized state across launches, including a newer file left untouched on close; `library_ui.rs` covers unreadable workout files being reported and left alone. They run under Broadway with the fake trainer ([Test Strategy](/openwiki/testing/test-strategy.md)).
+- `crates/flywheel-core/tests/settings.rs` checks round trips, optional history and zones, invalid values, newer versions, redaction, window recovery and monitor-clamp cases.
+- `crates/flywheel-core/tests/workout_store.rs` checks sorting, validation, deletion, ignored temporary files and byte-for-byte preservation of corrupt, newer and mismatched files. `tests/workout.rs` checks version-1 compatibility; `tests/store_failures.rs` exercises failed writes and deletes.
+- App tests `ftp_ui.rs`, `window_size_ui.rs`, `trainer_ui.rs` and `library_ui.rs` cover first launch, newer-file write protection, trainer history and stop/forget, and skipped-file reporting. They use isolated test data and a fake trainer ([Test Strategy](../testing/test-strategy.md)).
+- `crates/flywheel/tests/app_data.rs` separately checks application identity consistency across desktop metadata and resources, HTTPS project URLs and the unique application flag.

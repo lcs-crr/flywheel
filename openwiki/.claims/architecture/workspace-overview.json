@@ -1,28 +1,40 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:285dd8cc9b7e3d978404b12eed8ffa56548600b2b6e71d84b008811458739e19",
+  "pageVersion": "sha256:cbc8c8e6281f601abca773f1c01a65c4b796eb1773a083ffbacb7559214d8211",
   "claims": [
     {
       "id": "claim_4a268bc2faa947cd9e0e7e43639bac03",
-      "statement": "The repository is one Cargo workspace of three crates (flywheel-core, flywheel-trainer, flywheel) whose edition, minimum Rust version, licence and version are set once at workspace level so they release together.",
+      "statement": "The repository is a Cargo workspace of three crates, flywheel-core, flywheel-trainer and flywheel, which inherit their shared version, edition, minimum Rust version and licence from workspace package metadata.",
       "evidence": [
         {
-          "resource": "repo://Cargo.toml#L1-L9",
-          "version": "repo-lines-v1:sha256:a50f98fc3ef349eacdf145e52398d36805bd0e17151b1b17312d9620285c2664:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM0ZTEwMmM4NjFmOTk0ZDJhYWNlOTExNGQzOTJkYmMxNjIxOTBlMDBiZThmZTM1N2Q0NzIxNTBjYTQzOTYxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIwZDBkMWQxMDkwMzY3ZGQ5MGUxMjFmY2YyOTQyZTZmNTY5MjA5NmVjMDJkYTM5ZmViYTMwMWE2OGZlZmY5ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU2ZTZiYzhhZDhlNTc1YWRiNjFkYmJmMTYyYTBiNjQ1ZTgzZTc4N2JjZGJkNDU3ODMwNzUyNjM5YjEyZTIyNSJ9"
+          "resource": "repo://Cargo.toml",
+          "version": "repo-file-v1:sha256:e98a4495209b51e42934e46e51b8f30d1a83c879199cf71e1af42a924828c012"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/Cargo.toml",
+          "version": "repo-file-v1:sha256:e4501958397df886cd9ebd6f459b0cb0e72975e1153eaace4ad0713925a51993"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/Cargo.toml",
+          "version": "repo-file-v1:sha256:c34b46aae18bad8462144343e5b38d62243e0446d43e2f7efdf44774b3f5c4ff"
+        },
+        {
+          "resource": "repo://crates/flywheel/Cargo.toml",
+          "version": "repo-file-v1:sha256:63d6257462e5c15a048477dcd09f1e4af6d33996cf47a37d68858db1fa3d124f"
         }
       ]
     },
     {
       "id": "claim_fa60402a125f4cc68584d3e5610b543e",
-      "statement": "flywheel-core is the pure-logic crate: its documentation says it has no GTK and no Bluetooth dependency so it is tested without widgets, and its manifest depends only on quick-xml, serde, serde_json, thiserror and uuid.",
+      "statement": "flywheel-core is the logic crate: its documentation states that it has no GTK or Bluetooth dependency and can be tested without widgets, and its normal dependencies are quick-xml, serde, serde_json, thiserror and uuid.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel-core/Cargo.toml#L10-L15",
-          "version": "repo-lines-v1:sha256:c4a24e5a59e0fd9eae6f25275f448b3d0faf374c39c9bd3f144023819fcc644e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJkZjZjNzE0Yzk5NGQwOGRjODVhYWZmZTYxZWM2NGUwMjU1YmUyYjhiZjZjY2FjNzU2ZjE3OTBhYzk5NDBjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M1NWRkYjY0MzliODQ2NWRhNDc2ODI3NmQ5ZjMwNjU3NDc1MmYyMDQxNDI1ZDJlYzg5YTMyOTA3ZDM3ODdiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTgxMDU1MTNkNTIwZTQ5NmIwZDRmNzEyN2ZjYzIxOWRiMGU1Njg5OTMzZTg5OGI4MmNiZDJlMjE0N2IxMGUxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWZkNmM1N2M2ZjBhN2FmZDJjNDllZmQ4ZGNkYjM0YWJjNzcyNmEzYzlkYWY1NDY0OTM0MzVmOTViOGI4NmUzMSJ9"
+          "resource": "repo://crates/flywheel-core/Cargo.toml",
+          "version": "repo-file-v1:sha256:e4501958397df886cd9ebd6f459b0cb0e72975e1153eaace4ad0713925a51993"
         },
         {
-          "resource": "repo://crates/flywheel-core/src/lib.rs#L1-L22",
-          "version": "repo-lines-v1:sha256:2837872e3a5ce1337ad621ec4c1d367f0fbdcdfd1d3390e5cb8b56b3e3f3aa56:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3NGUyMjk2MGNkNWYwMGY2NjZjMzVjMTI1NzNhZjE4NzFhNTAxOWIzOTkyMzI3ZTI1ZDVkZjc3YzgyNTI2NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTMxMmNkNzdkNWYxZDcyNGZiYmQ3NGMwNzNmZjM0ODI0NzI3ZDUzODc2MmZlZWU3OTUwZDZlMjJjOWIxNWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYWNjM2M2Nzk2ZjI2MTY5ZGNiMmI0YjY5ZmMyNzIzNjBmOTczN2JjYTdmM2FiZDA3NzY3YWQ2OWU1NjlmZTUifQ"
+          "resource": "repo://crates/flywheel-core/src/lib.rs",
+          "version": "repo-file-v1:sha256:9aa6bdce5076efac55e3e289c5ca8e67acbdd39361b6134a792337b6746531c9"
         }
       ]
     },
@@ -69,7 +81,7 @@
       "statement": "The binary's entry point is a single call to flywheel::run, which builds the application with real dependencies and starts it.",
       "evidence": [
         {
-          "resource": "repo://crates/flywheel/src/lib.rs#L509-L522",
+          "resource": "repo://crates/flywheel/src/lib.rs#L552-L565",
           "version": "repo-lines-v1:sha256:563324f50892762622ae2dce056960eed374f57414e6d405bd3329d02fbee79d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzAxNDRhZTEyYmY2MGRhOGJjZmRkZWI4Y2YxNzdmNGY4NzI1ZjgwZjA3NzJiN2JkMmE2ZGZjMDJmYmQ4NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwZjI3NGZiMjRlMjczMWQzYmVkYjY3Mzk4ZjlmNDliZDAyOGQ2ZGU4OGViZjg3NWUzODQ3NDNiM2EwZGVjYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5NGQ0MDQ4MGJlY2Q5ZmNmODRiNWJlMmJhMTk5YjJmODhkN2ZkNzE4MmVmY2U5MzczMGQxMzc5MTNhMGRmNmMifQ"
         },
         {
@@ -80,11 +92,19 @@
     },
     {
       "id": "claim_4e81e58bf0504577af124fddadc7ad0c",
-      "statement": "ADR 0001 stores every power target as a whole percent of FTP and works out watts only when a ride needs them, so workouts rescale when FTP changes; ERG import converts watts to percent at the current FTP, export converts back, FTP is never empty, and free-ride blocks are the only block kind without a target.",
+      "statement": "Workout power targets are stored as whole percentages of FTP and rescale when FTP changes; ERG import converts watts to percent at the current FTP and reports the conversion, ERG export converts back, and free-ride blocks have no power target. The app prompts for FTP when settings are unavailable and requires FTP to start a ride.",
       "evidence": [
         {
-          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md#L3-L15",
-          "version": "repo-lines-v1:sha256:757db6ee78d57cd6a325f9c214cfdbff09a372b9814e2b3b4972de4b4b5ef072:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0OWQwMjQyZDRjNmQxNDQ0NmNkNTFmMzYwMGJkZDM0ZDgwZTNmYzRjZmNmODlmZGVlNjg1Y2U1NjdjZmFiYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDkzMmM1ZDMzOWI2ZjJjODA5MmRkNDcyZjc5ZmJjMmY3MTY3NzE5NjhlZmU5NWRkYWRiMGVhZWU4ZjZjYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5N2Y1MGQwOWQ3ZjFiZjkyZWY5NzVhMzViZjMwMTRiMGUzM2JiNWM0NGRkNDZhNzZhM2IwZTk5YzhmZDI2MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://crates/flywheel/src/lib.rs",
+          "version": "repo-file-v1:sha256:5be0e6879ac799c627e37db00734887e49ddad83c59c1667dcbbe4a58441c069"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs",
+          "version": "repo-file-v1:sha256:9ebceeb8715d1c3b7660cf887a8b1699db5e87c0d51db9ef6ec440e011da176e"
+        },
+        {
+          "resource": "repo://docs/adr/0001-targets-are-percent-of-ftp-only.md",
+          "version": "repo-file-v1:sha256:a04a786cd46cf7a9f4a6c3287f833f3355d47c771e5c998ccad15196e9b20456"
         }
       ]
     },
@@ -117,10 +137,168 @@
           "version": "repo-lines-v1:sha256:ebc70af8b16cafe901544281ebf81d87459b4a855b2d7a89147dc4c779e21f71:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmExMmZjYTBhYzdjNTI3YmJkODk3MDdlOTY1NmI4ZGZiYWU4MmJkOTNlN2ZmZDliN2QxMjk0OGIxMDVlNjk1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE5MzY0MTU4Mjc4NjM3MjRlY2M0YTEzMWFjODJjNTNhMDczNzQyN2RiYjEyNjBmNjBiOGM4YjgzNzU5YzQ5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTQ3NzRiZWE4MjIwNjJmOWE3M2NmODQ0NDAzOTBjNGE5NWIzMTIzNGE2NWUxYWY4Yzk2NWE2OTk3NjYzZThhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_c1302688d481468088875efc0fb2c775",
+      "statement": "Core exports the workout and block model, ride planning and state, FTP analysis, live readings, power traces, profiles and viewport, file formats, settings and JSON-backed stores, keeping those responsibilities outside the UI and trainer crates.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/lib.rs",
+          "version": "repo-file-v1:sha256:9aa6bdce5076efac55e3e289c5ca8e67acbdd39361b6134a792337b6746531c9"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/store.rs",
+          "version": "repo-file-v1:sha256:31289abf415ba9571d0945130b37188ba9874b300c584464d81e3495d409e4ae"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/src/workout_store.rs",
+          "version": "repo-file-v1:sha256:9c65046ecdb1ec3806997e1af0c57ce3a2be9109431a1b9176a80d9c6995a386"
+        }
+      ]
+    },
+    {
+      "id": "claim_e91a61656c6f48768873dfebab21347b",
+      "statement": "Before launching a ride the app checks for a connected trainer, a valid workout plan, simulation capability when the plan needs it, and an FTP, in that order; planning an empty workout fails.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-core/src/ride.rs",
+          "version": "repo-file-v1:sha256:dfe2d4196ed0c54062f07bad636591a3d5b50c0ee4a13b78f905e37b049355e7"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs",
+          "version": "repo-file-v1:sha256:9ebceeb8715d1c3b7660cf887a8b1699db5e87c0d51db9ef6ec440e011da176e"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs",
+          "version": "repo-file-v1:sha256:6793cd0479d35d4ed3633590e20ac762c4a53595b6935b2a0e6ea9a338e85086"
+        }
+      ]
+    },
+    {
+      "id": "claim_57c9950c090c4e2bb46a1f8148d30a2e",
+      "statement": "TrainerBackend attaches logically to an already system-connected FTMS trainer, requires power measurement and target-power control, and requests control; failure of a required capability or control disconnects the logical session and returns an error without ending the system Bluetooth link.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel-trainer/src/backend.rs",
+          "version": "repo-file-v1:sha256:b191d9c5ef453c391647cd832e263f10b698d35c7643e1237ed7e90e9ac0918a"
+        },
+        {
+          "resource": "repo://crates/flywheel-trainer/tests/fake_backend.rs",
+          "version": "repo-file-v1:sha256:294ca5054203f2fbdb00e22f6c45ac96d1895e24750be749babc2434d1a4220f"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c79b147d0bb4c96897cdf212955f9ca",
+      "statement": "The workspace constructs a core Ride from the workout plan and FTP and launches a ride screen whose Session advances it using an injected clock; synchronizing before pause and resume excludes paused time from the ride.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs",
+          "version": "repo-file-v1:sha256:9ebceeb8715d1c3b7660cf887a8b1699db5e87c0d51db9ef6ec440e011da176e"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/workspace.rs",
+          "version": "repo-file-v1:sha256:6793cd0479d35d4ed3633590e20ac762c4a53595b6935b2a0e6ea9a338e85086"
+        }
+      ]
+    },
+    {
+      "id": "claim_13a9678b29fc42c397df8f5b9a1a7a10",
+      "statement": "The app's CommandQueue serializes RideCommands to Trainer calls, logs a refused command while allowing the ride to continue, and provides a flush marker that waits for earlier commands to be processed rather than guaranteeing their success.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs",
+          "version": "repo-file-v1:sha256:9ebceeb8715d1c3b7660cf887a8b1699db5e87c0d51db9ef6ec440e011da176e"
+        }
+      ]
+    },
+    {
+      "id": "claim_62d9e130293e4ea2a0478f1cc24182d4",
+      "statement": "The ride screen timestamps trainer readings and feeds power, cadence and heart rate into core live readings; FTP test rides also record power samples for analysis.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        }
+      ]
+    },
+    {
+      "id": "claim_e609c55d94914e9e85795fc48a6d93a5",
+      "statement": "When a trainer is lost during an active ride the ride pauses; reconnecting switches the command queue and readings subscription but does not resume automatically, and leaving or closing waits for queued stop processing.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/ride.rs",
+          "version": "repo-file-v1:sha256:9ebceeb8715d1c3b7660cf887a8b1699db5e87c0d51db9ef6ec440e011da176e"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/ride_screen.rs",
+          "version": "repo-file-v1:sha256:6ad56d33c80ce7bc456509f0399c59e12b7e3c47b9f55d6fe2b2193a716bb298"
+        }
+      ]
+    },
+    {
+      "id": "claim_d05940c7df0945e4943fc857b3828c39",
+      "statement": "The standard application startup selects BlueZ, a monotonic clock, user config and data paths, and desktop idle inhibition; the application ID directs a second launch to activate the existing instance.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs",
+          "version": "repo-file-v1:sha256:5be0e6879ac799c627e37db00734887e49ddad83c59c1667dcbbe4a58441c069"
+        }
+      ]
+    },
+    {
+      "id": "claim_93e8d7daa8cb42e1a8ac6ae5a9fb6b0e",
+      "statement": "run_with accepts a RunOptions application ID, settings and workout paths, trainer backend and ride clock and passes only the program name to GLib; the replay example uses it, while MainWindowInit separately exposes the ScreenKeeper seam.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/examples/replay/main.rs",
+          "version": "repo-file-v1:sha256:9668bca18edd4430d422bc36d22a77160d03e0f5783240eca5c835bcece6892a"
+        },
+        {
+          "resource": "repo://crates/flywheel/src/lib.rs",
+          "version": "repo-file-v1:sha256:5be0e6879ac799c627e37db00734887e49ddad83c59c1667dcbbe4a58441c069"
+        }
+      ]
+    },
+    {
+      "id": "claim_6d50ea3fb41c4b5387cf5c6de00dba56",
+      "statement": "The Unix Cargo test runner gives test binaries temporary XDG directories and a nonexistent session bus; UI tests start their own session bus and Broadway display, requiring dbus-daemon and gtk4-broadwayd.",
+      "evidence": [
+        {
+          "resource": "repo://.cargo/config.toml",
+          "version": "repo-file-v1:sha256:60265671239bc4d1e88d22413d497aef25b9ff5f452f91d17c78002d6027777d"
+        },
+        {
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:1251a6ac7e2575fbbd83e6f8a916ce2472444a6fdb00281cf9eca77e24cbaeb2"
+        },
+        {
+          "resource": "repo://crates/flywheel-core/tests/isolation.rs",
+          "version": "repo-file-v1:sha256:4b80003753c532e8fffb5f90afb3c25570787a66a187daccff995711199149e2"
+        }
+      ]
+    },
+    {
+      "id": "claim_8ed7b78d6b584f0d8b0c2e6ab209aed6",
+      "statement": "The app's ride UI integration tests drive real components under Broadway with a manually advanced clock and fake trainer, while the trainer seam test exercises commands, readings and a dropped connection through a Trainer trait object without a window.",
+      "evidence": [
+        {
+          "resource": "repo://crates/flywheel/tests/ride_ui.rs",
+          "version": "repo-file-v1:sha256:c27811b15e5ec983fc683e9c6508a12f86fda6d0154691509f67458bd5bc8d05"
+        },
+        {
+          "resource": "repo://crates/flywheel/tests/trainer_seam.rs",
+          "version": "repo-file-v1:sha256:40e0b0790b9fb2eb0ade92bf228e51dcbe265c392c6af9280e19d47411fe3cc7"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T20:44:04.858Z"
+    "at": "2026-12-07T20:34:47.949Z"
   }
 }
