@@ -1,6 +1,7 @@
 name: OpenWiki Update
 
-# Runs `openwiki code --update`, keeps only the wiki's own changes, dispatches CI and rebase-merges its docs pull request. The pull request carries no version bump and the merge makes no release, because the CI `version` and `release` jobs exempt this workflow's pull requests. See "OpenWiki" in README.md for the setup and for what each failure leaves behind.
+# Updates the wiki and opens a docs-only pull request.
+# The PR triggers normal CI and is left open for a maintainer to merge.
 
 on:
   workflow_dispatch:
@@ -8,9 +9,7 @@ on:
     - cron: "0 8 * * 1"
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 concurrency:
   group: openwiki-update
@@ -18,16 +17,15 @@ concurrency:
 
 jobs:
   update:
-    # A manual run from another branch would branch the pull request off that branch, so only main updates the wiki. A scheduled run always uses the default branch.
+    environment: openwiki
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Leave room for the update and for the CI run it waits on, whose Flatpak build takes about 20 minutes.
     timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history, so `openwiki code --update` can diff HEAD against the commit it last documented.
+          # OpenWiki needs full history to diff against the last documented commit.
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -36,7 +34,7 @@ jobs:
           node-version: "26"
 
       - name: Install OpenWiki
-        # The wiki has no Mermaid diagrams, so the optional mermaid and jsdom packages that validate them are left out.
+        # The wiki has no Mermaid diagrams, so the optional validation packages are omitted.
         run: npm install --global openwiki@0.9.0
 
       - name: Run OpenWiki
@@ -51,7 +49,7 @@ jobs:
       - name: Keep only the wiki's own changes
         id: scope
         if: ${{ !cancelled() }}
-        # Drops the transient run state, then discards every other change (tracked and untracked), including AGENTS.md, the Flatpak manifest and this workflow file, so nothing outside openwiki/ is committed or merged.
+        # Remove transient state and discard all changes outside openwiki/.
         run: |
           rm -f -- openwiki/.run.json
           git restore --source=HEAD --staged --worktree -- . ':!openwiki'
@@ -60,16 +58,25 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Mint OpenWiki app token
+        id: openwiki-app
+        if: ${{ !cancelled() }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.OPENWIKI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPENWIKI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create OpenWiki update pull request
         id: create-pr
         if: ${{ !cancelled() }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          # Never the workflow file, AGENTS.md or the Flatpak manifest. A GITHUB_TOKEN push may not touch a workflow file.
+          token: ${{ steps.openwiki-app.outputs.token }}
           add-paths: |
             openwiki
           branch: openwiki/update
-          # The repository only rebase-merges, which keeps this message as it is, so the trailer that discloses the generated content survives a merge by hand as well as the automatic one.
           commit-message: |
             docs: update OpenWiki
 
@@ -80,29 +87,7 @@ jobs:
 
             OpenWiki result: ${{ steps.openwiki.outcome }}
 
-            When the result is `failure`, this PR intentionally preserves only the pages completed before the failure and is left open. Merge it to make that progress the baseline for the next scheduled run.
-
-      - name: Run CI and merge the pull request
-        if: ${{ steps.openwiki.outcome == 'success' && steps.create-pr.outputs.pull-request-number != '' }}
-        # A pull request opened with GITHUB_TOKEN starts no CI, so CI is dispatched on its branch. The merge needs no run on main, because it has no version to release.
-        run: |
-          # The number comes from an action output; reject anything but digits before it reaches gh.
-          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
-          head_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
-          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
-          # Ask GitHub for the ID of this dispatch, rather than guessing from a list of runs.
-          run_id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref=openwiki/update -F return_run_details=true --jq .workflow_run_id)
-          [[ "$run_id" =~ ^[0-9]+$ ]]
-          run_sha=$(gh run view "$run_id" --json headSha --jq .headSha)
-          [[ "$run_sha" == "$head_sha" ]]
-          gh run watch "$run_id" --exit-status --interval 20
-          # A rebase merge replays the pull request's commit on whatever main is by then, so refuse if main moved since this run started: what merges is then exactly what CI tested.
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          # Refuse to merge if the PR changed while CI was running.
-          gh pr merge --rebase "$PR_NUMBER" --match-head-commit "$head_sha"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+            When the result is `failure`, this PR intentionally preserves only the pages completed before the failure. Review the partial update before merging it as the baseline for the next scheduled run.
 
       - name: Annotate OpenWiki update pull request
         if: ${{ !cancelled() && steps.create-pr.outputs.pull-request-url != '' }}
@@ -111,6 +96,5 @@ jobs:
           PR_URL: ${{ steps.create-pr.outputs.pull-request-url }}
 
       - name: Propagate OpenWiki failure
-        # A failed step has already turned the job red, and later steps without a status function are skipped, so only the continue-on-error OpenWiki step needs this.
         if: ${{ steps.openwiki.outcome == 'failure' }}
         run: exit 1
