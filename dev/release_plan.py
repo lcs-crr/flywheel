@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Decides what a push to main means for the release of its version, so the CI release job knows whether to make a tag and a GitHub Release. It prints `create` when the tag v<version> does not exist yet, `skip` when the tag already points at this same commit (a re-run of the job, so there is nothing to do), and exits 1 with an error naming both commits when the tag points at a different commit, because then two changes landed with the same version and the later one must not go out without a release.
-# `--exempt true` marks a push that came in through a pull request from Renovate or the OpenWiki update workflow, which carry no version of their own. For those a tag on a different commit is expected, so the script prints `skip` and the change ships in the next version that is raised.
+# `--exempt true` marks a push that came in through a Renovate pull request without a version bump. For those a tag on a different commit is expected, so the script prints `skip` and the change ships in the next version that is raised.
 # The decision only compares the arguments it is given, with no network and no git: the release job looks the tag up and passes the result in, which keeps this script testable on its own.
 import argparse
 import sys
@@ -24,7 +24,7 @@ def main(argv=None):
         return 0
     if args.exempt == "true":
         print(
-            f"notice: tag {args.tag} is on {tag_commit}, not on this commit, but this push came in through a pull request from Renovate or the OpenWiki update workflow, which carry no version of their own. "
+            f"notice: tag {args.tag} is on {tag_commit}, not on this commit, but this push came in through a Renovate pull request without a version bump. "
             "It has no release, and the next version that is raised ships it.",
             file=sys.stderr,
         )
