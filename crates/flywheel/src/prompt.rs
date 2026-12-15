@@ -52,6 +52,7 @@ impl SimpleComponent for FtpPrompt {
                 set_content = &adw::PreferencesPage {
                     add = &adw::PreferencesGroup {
                         set_description: Some(&hint()),
+                        #[name = "ftp_entry"]
                         add = &adw::EntryRow {
                             set_title: "FTP",
                             set_text: &PREFILLED_FTP.to_string(),
@@ -92,6 +93,7 @@ impl SimpleComponent for FtpPrompt {
             ftp: Ftp::new(PREFILLED_FTP).ok(),
         };
         let widgets = view_output!();
+        crate::focus_scroll::keep_focused_entry_visible(&widgets.ftp_entry);
         ComponentParts { model, widgets }
     }
 

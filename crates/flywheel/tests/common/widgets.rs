@@ -32,7 +32,7 @@ pub fn find_label(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Label
         .find(|label| label.is_mapped() && label.text() == text)
 }
 
-/// The first button under `root` that is shown and labelled `text`. A button whose content is a box of widgets has no label of its own, so its child labels count too.
+/// The first shown button under `root` with `text` as its label, child label or tooltip.
 pub fn find_button(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Button> {
     descendants(root)
         .into_iter()

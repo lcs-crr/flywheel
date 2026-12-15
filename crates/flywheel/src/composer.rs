@@ -1644,7 +1644,7 @@ impl SimpleComponent for Composer {
             .vexpand(true)
             .child(&clamp)
             .build();
-        crate::focus_scroll::keep_focused_entry_visible(&scrolled);
+        crate::focus_scroll::keep_focused_entry_visible(&clamp);
         let header = adw::HeaderBar::new();
         header.pack_end(&primary_menu_button());
         header.pack_end(&ride_button);

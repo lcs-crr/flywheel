@@ -227,7 +227,7 @@ impl SimpleComponent for Library {
 
         let status = adw::StatusPage::builder()
             .title("No workouts yet")
-            .description("Press New workout to compose your first workout.")
+            .description("Press New to compose your first workout.")
             .icon_name("view-list-symbolic")
             .build();
 
