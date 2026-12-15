@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e3a89037912d77fc6d8301a78a42df4b2f2b20ece516f9696c8bb16a5a30d7dd",
+  "pageVersion": "sha256:55a43f08a9d5ae050aefb29d297fa12c961abe647f6fd9100af31adf691dac7b",
   "claims": [
     {
       "id": "claim_8a352260bbda4ce58c6feb9814c24484",
@@ -17,8 +17,8 @@
       "statement": "Every agent-written commit carries a Co-Authored-By trailer so AI involvement stays traceable from history.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/openwiki-update.yml#L65-L75",
-          "version": "repo-lines-v1:sha256:0faed79c7889f6d94bc2e3d1c06e6dec070269236a273361a2ba64e3b3011a36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzI0MGVhOGNkYTIyODAyZDBmNmRhZGU2ZjYxMTU0YWMzMGY2N2VjZWRhZDI5ZWViMGQ1OTg1MGQ1OGFiMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkZWVlZWUzZTEyMGQ5ZDEwNGI3NmU1YzcxYTYyMjZlNDVjMDkzNWNiNWM2ZjI1MTIyZTUyNTdmYjFjMzgyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2M2UxYzhiNmIxYjllOTFkOTEzOWYwODQxOThlZDdkNGQyNDllN2Q4YjEzMzFhYzIwN2ZhNzk4ZjFiNzUyY2UifQ"
+          "resource": "repo://.github/workflows/openwiki-update.yml#L73-L82",
+          "version": "repo-lines-v1:sha256:c3947ed82e578417f1f9000472813171c5a8a540c9757a5b7b578ab72d724185:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzI0MGVhOGNkYTIyODAyZDBmNmRhZGU2ZjYxMTU0YWMzMGY2N2VjZWRhZDI5ZWViMGQ1OTg1MGQ1OGFiMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkZWVlZWUzZTEyMGQ5ZDEwNGI3NmU1YzcxYTYyMjZlNDVjMDkzNWNiNWM2ZjI1MTIyZTUyNTdmYjFjMzgyNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2M2UxYzhiNmIxYjllOTFkOTEzOWYwODQxOThlZDdkNGQyNDllN2Q4YjEzMzFhYzIwN2ZhNzk4ZjFiNzUyY2UifQ"
         },
         {
           "resource": "repo://AGENTS.md#L5-L9",
@@ -152,15 +152,19 @@
     },
     {
       "id": "claim_f7169f9512d04e418a937a3d4830ed13",
-      "statement": "Agent skills are vendored under .agents/skills with upstream commits and computed content hashes recorded in skills-lock.json.",
+      "statement": "Agent skills are vendored under .agents/skills, with their upstream sources, paths, commits and computed content hashes recorded in skills-lock.json.",
       "evidence": [
         {
           "resource": "repo://.agents/skills/code-review/SKILL.md",
-          "version": "repo-file-v1:sha256:9c921a8d88138a41401d8897ca1bb852088ab1b7b605cdd04edc13e3e8aab6dd"
+          "version": "repo-file-v1:sha256:034f9ad06a221478f76139f907727782a4f30514142838136761c7b5446bb06d"
         },
         {
-          "resource": "repo://skills-lock.json#L1-L18",
-          "version": "repo-lines-v1:sha256:d87afd5420d93af1a907c3bb8d9e8e98fdb57ea8983c7b092bd1ccc8eb902cdb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2YmJiNTA0ODQwNTBiOGI4YmY4MDU1NDkzYmU2OGU0YTFiOTdhY2U5ZGYxMDgzYjI1ZGYyNDk3YmFmODEyMmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4ZTk5ODgzYmQ5MDgwZDRkZWM0Y2IwYmZjNmU3MDczMjAwYzM4MmMwZmFmMmQyMWE4NTQ5MzhmYTEyYWE1MGQifQ"
+          "resource": "repo://.agents/skills/perfect-docs/SKILL.md",
+          "version": "repo-file-v1:sha256:77d954d095ec75db277ed4e5e90e619ec5951c4be85ab2acb063dc0406a8f2e2"
+        },
+        {
+          "resource": "repo://skills-lock.json",
+          "version": "repo-file-v1:sha256:4def2d98841ff08fd152b4c65c19ae905cc0356924dd90fd6a0e91cd73685d3e"
         }
       ]
     },
@@ -208,7 +212,7 @@
     },
     {
       "id": "claim_c8e6e38d27324093b7e9d2e75cb83136",
-      "statement": "CI identifies Renovate and OpenWiki update pull requests by author and branch, skips their base-version comparison while still requiring version agreement, and exempts their merged pushes from release so the changes ship in a later version.",
+      "statement": "CI skips the PR base-version comparison only for renovate[bot] on a renovate/ branch or github-actions[bot] on exactly openwiki/update, while retaining version consistency checks; on a collision with an existing tag on another commit, the release job independently matches associated merged PRs against the same author-and-branch pairs to decide whether to skip or fail, and creates a release if the tag is absent.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/ci.yml#L125-L157",
@@ -219,8 +223,12 @@
           "version": "repo-lines-v1:sha256:350b63eed4804a5d869571132c871bf2c18375c57a194f35f54e78645d3748d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2NDBmZGI5NGM3N2FjZmYzNjFiYjNhZGEzNTJhNGZkZWI4ZjUxM2JlNTA1MWI5YTU3NjlhMjc1YTM4YmQ4ZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyYjgwOGRjODZhMDZhZmIzMzdhZjU3ODAyZTdjMmI0NTJlYjgwNmMzZmU5Zjc3YWNkMTFkMDJlNzRlYjNjYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiMzUyZGZiZmJhMTJlYWJhOGFmYjNlNzkwZjVlNjJiOTQwZGU0MWZlOWZlYjk4ZDNhY2IwMTQwYzRlNTNiMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMzJlY2Q3OGRiMDE3YzU4MmJlYjk2MmY0YTU0MWRmYWFkYTYxN2UyMjQwODYxY2MyNjZkYTEyOWY3YTc4NGMifQ"
         },
         {
-          "resource": "repo://README.md#L68-L70",
-          "version": "repo-lines-v1:sha256:3142de62bc3f6f4cda7be8e5f69e227673b3dd56727009a8ecad641494550067:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjAyNmIxMDcyYzlkZjEwOWIyODA2YWE0ZDMyNjI4NGVjNTAzZWUxNzc0ZjVkYjdjYjU4MDM3OTE1MmM0ZTZjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjdjZjRmN2JiYzhjODU2MWMwOWUwMThiZGUyNWIzNjllMzA1N2FjODI5YjQ4Y2UzYzM4NGM5NWM0YTY2MjViOSJ9"
+          "resource": "repo://dev/release_plan.py#L19-L41",
+          "version": "repo-lines-v1:sha256:2a059323fa59011d71f174e9d5f9a1fe3128b3bd9be81ec058d4dc7d498ab8c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzYzdhZGJlODc5MzcxM2U0ZDBhZWZjMTU5Mzc1YjI3OGViNjhjMjE4MWFkMjZjMzNmODIxY2YyZjZmZTg3YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxZGJmNjlhNGUyMWViYjA1MWFhZTIwM2IwNzc3ZjAxNmY0Mjg5OTNkMWE5ZDcxNmU4OGVhNjZmMjk3Mjg5OGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4NmE2ODdkYzA3MzU4MzY5OThhNGYyZDFhZDA1MzZkMzRjMDg4ZDUwMzczMWI3MDk4OTE0OWNkM2M5NzEwNWEifQ"
+        },
+        {
+          "resource": "repo://dev/test_release_plan.py#L50-L65",
+          "version": "repo-lines-v1:sha256:f3d1d59f6d2d3b645f55bd801fbc708221b71c7fa12eca0b10792a07092f5401:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmZDg1NGNkMTM3ZDQ0NjZlN2E5ODRjMzcwNDE0YjVkNjEyYmE3MGZkM2Q2ZGJkOGEzOWE1ZWNkODM3NjU3YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzNzEyYzgwYmRmYjFmYjJlNjkwYzgxMTA5NmNjNTViYjNlNjVmODdiY2JjNmViMGU3MDE0OTE1NzAxOGUzOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmODYxNjVmMjBmOGFlNTkxNGIxYzgzYmQyOTc5ZjNhNTcyYjljYTBmYzczODBhZjQ4NmRjYmI5OTY3Njk3NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4M2Y1ZjExYjM3MGRiMmI3OTljMzYwMjBhYmQ5NjA4YWEwNDlkODVjNmVjMmVjNzM5ZWM4ZjZmNzhkYTExY2EifQ"
         }
       ]
     },
@@ -361,10 +369,52 @@
           "version": "repo-lines-v1:sha256:0678cb76e6d97a8cda21119e385145cb083c1b7cf3713cb36636cf711a9b23cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ5NWZjMDRhODBjOTUyZjQ5Y2U0MTg4NjI3YzUzYjBmYmU4YzQ0MDQxYjk1MmQ1OTJhY2QxZGU5OTg2MTQ2NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYzYzMzY2N2QwMzAwNzMxYmRkODQ0NzJkYzQyNGUxZjljNjQxNzVlYTJiYWRiNjY2NDcyZDkxYWViNGVmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNhYTA3NDAxMzNjZTYyMjY3NDRiZWMyODVkZTU4ZTg5NThjMTkyMmMyZDg1MjZiOThjZjQ1ZTc3ZmY5MTI0YyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_fce888dec52c43ceaf0f1a24fb266790",
+      "statement": "The OpenWiki workflow mints a GitHub App token with contents and pull-request write permissions to create or update its PR, but CI's version exemption still requires the PR's actual author to be github-actions[bot] as well as its branch being openwiki/update; use of the App token alone does not establish that match.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L59-L77",
+          "version": "repo-lines-v1:sha256:48aa3a6fbecd89e064317c6a88f020285b2cd25610674c70fccc724bd0ccd949:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkMzVmNTk2N2E1NWEzZWY4NzIxMzYyYzZmZGE1OTNhOTBiMGYxNWQ0YWZiOThiMWE2NzJjODUzODhmYTk2N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyYjgwOGRjODZhMDZhZmIzMzdhZjU3ODAyZTdjMmI0NTJlYjgwNmMzZmU5Zjc3YWNkMTFkMDJlNzRlYjNjYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwNGRjMjJiMTgzMTdkNzBjZDYyMTQ0MTM1N2Y4M2E1NDI0NjZiNGQ3ZTU4NTljN2U1MTk4Yjc2YTllMjIwYjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMzJlY2Q3OGRiMDE3YzU4MmJlYjk2MmY0YTU0MWRmYWFkYTYxN2UyMjQwODYxY2MyNjZkYTEyOWY3YTc4NGMifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L60-L81",
+          "version": "repo-lines-v1:sha256:ebabb3e94b4352e0c986d41cb95001c48012909e429131e6d0433d978e12ff65:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNzM1YWViZDM5YzAwYzQyMjFkMmJjMjA1NzIwMWJiZTY0ZTU2OWE4ZDFiZGVmZDZmYTZiZjM5NDE3OWM5ZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MTNkNjBkMzYwYzU0ZjhiNWY5ZDVlYzg4Zjg2MTVmNmRhNmI1MDA3M2U4OGNiMzNkMDc0YWE5YWRiYmMwYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkNzVmNzkzOGEzNWY4NjVkZDE5ODhiZThhZmJjMzU2MGNiMTU1NzU5ZWE3ZjU2NjA1YzZjNzE3MDEzOTEyMTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_334505fc3e0441e790a9c89a101dfc71",
+      "statement": "The OpenWiki update workflow runs on a Monday schedule or manual dispatch on main, scopes its PR to openwiki/, leaves it for review rather than dispatching or waiting for CI or merging, and can preserve completed pages in a partial PR before propagating a generation failure.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/openwiki-update.yml#L1-L100",
+          "version": "repo-lines-v1:sha256:26436cbcc1d4c54692f7da62dd4d2e2588048ad207bfa89ccd6d6cf6db525f46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNjAyNzg3YWY2ZGNjMDgzNGRlMTIxY2JiMWNiOTVmOTQ1OWI3MjFlYWIwMzQ5ZjEwNTAxYjk5NmMxYzc3ZmZmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNjcxOGYwNjdiNWU1YzFmMDk5MWE2ZTc0NzI2ZmUyYTIzZDI2NDM0NWUwOGU0ZWFkMDRmYWY3M2MyN2VkNDQzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_779fb66c6684468f8ba9f06938d790fe",
+      "statement": "The vendored code-review skill separates standards and spec review, while perfect-docs describes a target documentation system and automated checks; those skill instructions do not by themselves configure the repository's CI checks.",
+      "evidence": [
+        {
+          "resource": "repo://.agents/skills/code-review/SKILL.md",
+          "version": "repo-file-v1:sha256:034f9ad06a221478f76139f907727782a4f30514142838136761c7b5446bb06d"
+        },
+        {
+          "resource": "repo://.agents/skills/perfect-docs/SKILL.md",
+          "version": "repo-file-v1:sha256:77d954d095ec75db277ed4e5e90e619ec5951c4be85ab2acb063dc0406a8f2e2"
+        },
+        {
+          "resource": "repo://.github/workflows/ci.yml",
+          "version": "repo-file-v1:sha256:801467e880a8e9a04da09e93f18768ad76386db8d5054e0240e0e84068148e89"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T20:34:47.949Z"
+    "at": "2026-12-15T04:19:22.990Z"
   }
 }

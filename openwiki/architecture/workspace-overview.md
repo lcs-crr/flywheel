@@ -5,7 +5,7 @@ description: The three Cargo crate boundaries, application entrypoints, and the 
 tags: [architecture, workspace, crates, adr, dependencies]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T20:34:47.949Z
+    at: 2026-12-15T04:19:22.990Z
 sources:
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
@@ -57,7 +57,7 @@ sources:
     resource: repo://docs/adr/0003-test-the-interface-by-driving-real-components.md
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-15T04:19:22.990Z" }
 ---
 
 # Workspace Architecture
@@ -93,7 +93,7 @@ flowchart TD
 
 The diagram shows the app translating between core's ride model and the independent trainer interface.
 
-The workspace checks `blocked_reason` before starting a ride: it requires a connected trainer, a valid plan, simulation support if the plan includes a free ride, and an FTP, in that order. An empty workout fails planning. The trainer backend separately attaches to a **system-connected** FTMS device, checks for power measurement and target-power control, and requests control; if a required feature or control is unavailable, it disconnects the logical session and returns an error. Simulation is optional at attachment but required for a workout that needs it.
+The workspace checks `blocked_reason` before starting a ride: it requires a connected trainer, a valid plan, simulation support if the plan includes a free ride, and an FTP, in that order. An empty workout fails planning. The trainer backend separately attaches to a **system-connected** FTMS device, checks for power measurement and target-power control, and requests control; if a required feature or control is unavailable, it disconnects the logical session and returns an error. Attachment and logical disconnection do not establish or end the system Bluetooth link; the rider connects the trainer through system settings first. Simulation is optional at attachment but required for a workout that needs it.
 
 On success, the workspace creates a core `Ride` from the plan and FTP and launches the ride screen. Its `Session` syncs the ride against an injected monotonic clock, including before pause and resume, so time spent paused does not advance the ride. Core emits abstract `RideCommand`s; the app's `CommandQueue` serializes them and maps start and resume, target watts, simulation grade, pause and stop to `Trainer` calls. A refused command is logged and the ride continues; a queue flush waits for earlier commands to be processed, not for them all to have succeeded.
 

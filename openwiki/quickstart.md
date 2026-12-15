@@ -5,7 +5,7 @@ description: Set up and validate the Flywheel workspace, then route application,
 tags: [quickstart, overview, task-map, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T20:34:47.949Z
+    at: 2026-12-15T04:19:22.990Z
 sources:
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
@@ -35,7 +35,7 @@ sources:
     resource: repo://GLOSSARY.md
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-15T04:19:22.990Z" }
 ---
 
 # Flywheel Quickstart and Task Map
@@ -51,7 +51,7 @@ sudo dnf install cargo rust clippy rustfmt gtk4-devel libadwaita-devel dbus-daem
 cargo run
 ```
 
-The workspace requires Rust 1.95 or newer; its GTK and libadwaita features require GTK 4.14 and libadwaita 1.8 or newer. For real trainer control, Linux needs BlueZ and a trainer supporting Bluetooth FTMS. Connect it in GNOME Settings → Bluetooth, then select it using Flywheel's trainer button. See the [README](../README.md#requirements) for troubleshooting and installation alternatives.
+The workspace version is `0.6.3` and it requires Rust 1.95 or newer; its GTK and libadwaita features require GTK 4.14 and libadwaita 1.8 or newer. `cargo run` starts the normal app with your usual settings and workout data; the test isolation described below does not apply to it. For real trainer control, Linux needs BlueZ and a trainer supporting Bluetooth FTMS. Connect it in GNOME Settings → Bluetooth, then select it using Flywheel's trainer button. See the [README](../README.md#requirements) for troubleshooting and installation alternatives.
 
 To preview without hardware, run `cargo run --example replay` and choose **Replay trainer** in the trainer dialog. It uses a synthetic recording by default and keeps separate replay settings and workouts. See the [README](../README.md#previewing-a-ride-without-a-trainer) for custom recordings and speed options.
 

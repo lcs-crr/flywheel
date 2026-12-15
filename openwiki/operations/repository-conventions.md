@@ -5,10 +5,12 @@ description: Safety, contribution, terminology, design-decision and verification
 tags: [contributing, agents, safety, terminology, verification]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T20:34:47.949Z
+    at: 2026-12-15T04:19:22.990Z
 sources:
   - id: openwiki-source-4f854fe8b3b2ba360222b843
     resource: repo://.agents/skills/code-review/SKILL.md
+  - id: openwiki-source-47e7e8d9d6d0bdc063fe57db
+    resource: repo://.agents/skills/perfect-docs/SKILL.md
   - id: openwiki-source-4905fab56ecf9fa5e1ebbf3f
     resource: repo://.cargo/config.toml
   - id: openwiki-source-164e2da859b5277df81c7d94
@@ -23,6 +25,10 @@ sources:
     resource: repo://crates/flywheel-core/tests/isolation.rs
   - id: openwiki-source-9ed0c4ec074831dd0fd0372b
     resource: repo://dev/coverage.sh
+  - id: openwiki-source-911932f5dc63d5ea4b710949
+    resource: repo://dev/release_plan.py
+  - id: openwiki-source-f0d48fe038202eb11e43a150
+    resource: repo://dev/test_release_plan.py
   - id: openwiki-source-cbbb6d48b4e64b0c7095d3a6
     resource: repo://dev/test-run.sh
   - id: openwiki-source-c72dd1fbbcff209c49a4ad08
@@ -53,7 +59,7 @@ sources:
     resource: repo://skills-lock.json
   - id: openwiki-source-a9508f162628e3bc4f135bee
     resource: repo://tarpaulin.toml
-generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-15T04:19:22.990Z" }
 ---
 
 # Repository and Agent Conventions
@@ -70,9 +76,11 @@ Every agent-written commit carries a `Co-Authored-By` trailer to make AI involve
 
 Use `python3 dev/version.py bump minor` before committing a new feature or a change to what a rider keeps, such as the workout or settings format. Use `python3 dev/version.py bump patch` for other changes, including documentation, tests and CI. Each ordinary pull request and each direct push to `main` gets exactly one bump per change, not per commit.
 
-Renovate pull requests and the OpenWiki update workflow's `openwiki/update` pull requests are exceptions: they carry no bump and ship in the next raised version. CI identifies them by both author and branch, skips only the comparison against the base version, and still checks that the version agrees everywhere. Their merged pushes do not produce a release. A Renovate change to `Cargo.lock` still requires a human to regenerate and commit `cargo-sources.json` on its branch, without a bump; CI checks the generated list against the lockfile.
+The policy intends Renovate and OpenWiki update pull requests to carry no bump and ship in the next raised version. The executable CI exemption is narrower: the `version` job matches both the PR author and head branch, either `renovate[bot]` with a `renovate/` prefix or `github-actions[bot]` with exactly `openwiki/update`. It skips only the base-version comparison and still checks agreement everywhere. The OpenWiki workflow creates its PR using a GitHub App token; do not assume its actual author satisfies CI's `github-actions[bot]` test. Check the PR author and required checks before relying on the exemption.
 
-The version tool updates the workspace version, workspace entries in `Cargo.lock` and the metainfo release together. `python3 dev/version.py check` checks agreement; `--base origin/main` additionally requires a higher version. The CI version job runs the tool's Python tests and the appropriate checks. For a non-exempt push, the release job fails if the version's tag already points to a different commit. See [CI and Release](ci-and-release.md) for the release and Flatpak mechanics.
+The release job independently applies the same author-and-branch test to associated merged PRs when an existing version tag points to another commit. A matching PR skips that release; a nonmatching one fails on the collision. If the tag is absent, the job creates a release even for an otherwise exempt change. A Renovate change to `Cargo.lock` still requires a human to regenerate and commit `cargo-sources.json` on its branch, without a bump; CI checks the generated list against the lockfile.
+
+The version tool updates the workspace version, workspace entries in `Cargo.lock` and the metainfo release together. `python3 dev/version.py check` checks agreement; `--base origin/main` additionally requires a higher version. The CI version job runs the tool's Python tests and the appropriate checks. See [CI and Release](ci-and-release.md) for the release decision and Flatpak mechanics.
 
 ## Vocabulary and design decisions
 
@@ -101,9 +109,11 @@ Issues live on GitHub in the repository behind `origin`, accessed with the `gh` 
 
 ## Agent skills and OpenWiki
 
-Agent skills are vendored under `.agents/skills/`, with upstream commits and content hashes recorded in [skills-lock.json](../../skills-lock.json).
+Agent skills are vendored under `.agents/skills/`, with upstream commits and computed content hashes recorded in [skills-lock.json](../../skills-lock.json). The resynced lock also records each skill's upstream source and path; it is provenance, not evidence that every tool proposed by a skill is configured in this repository. For example, [code-review](../../.agents/skills/code-review/SKILL.md) separates standards and spec reviews, while [perfect-docs](../../.agents/skills/perfect-docs/SKILL.md) describes a target documentation system and checks. Those skill recommendations do not themselves add checks to CI; consult the actual workflow before relying on one.
 
 The `OPENWIKI:START`/`OPENWIKI:END` section in `AGENTS.md` treats generated `openwiki/` as optional, just-in-time context, not startup reading. Retrieve it when asked, when unfamiliar architecture or dependency behavior materially affects the task, or when source inspection leaves an important uncertainty. If retrieval tools are unavailable, start at [Quickstart](../quickstart.md). Prefer the narrowest quiet validation that proves the change and preserve complete failure output. Refresh generated pages through the documented maintenance process rather than hand-editing unless explicitly asked; check workflow configuration and completed runs before relying on automatic updates.
+
+The [OpenWiki update workflow](../../.github/workflows/openwiki-update.yml) runs on a Monday schedule or manual dispatch on `main`, confines its PR to `openwiki/`, and leaves it open for review. A failed generation can leave a partial PR for review and then fails the job. It uses an App token to create or update the PR, but does not dispatch or wait for CI or merge it. The README's older description of automatic CI dispatch and merging does not match the executable workflow. See [CI and Release](ci-and-release.md#automated-openwiki-updates) for setup, failure handling and the author-and-branch caveat.
 
 ## Local verification and isolation
 

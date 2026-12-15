@@ -5,7 +5,7 @@ description: Development checks, version and release gates, Flatpak source regen
 tags: [ci, github-actions, versioning, release, flatpak, cargo-sources, renovate, openwiki]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T20:34:47.949Z
+    at: 2026-12-15T04:19:22.990Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -15,6 +15,8 @@ sources:
     resource: repo://AGENTS.md
   - id: openwiki-source-13bbb2f8440674f4794be2f7
     resource: repo://cargo-sources.json
+  - id: openwiki-source-16e6e7418602542c69565bde
+    resource: repo://Cargo.lock
   - id: openwiki-source-651d1fb6c9e49916a916ab51
     resource: repo://Cargo.toml
   - id: openwiki-source-a7a69318633c6719f87112d9
@@ -37,7 +39,7 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-cc2828785988d51226a4241e
     resource: repo://renovate.json
-generated: { by: "openwiki/0.9.0", at: "2026-12-07T20:34:47.949Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-15T04:19:22.990Z" }
 ---
 
 # CI, Versioning, Release and Flatpak Packaging
@@ -63,17 +65,17 @@ Choices in the `checks` job that look odd but are deliberate, each explained in 
 - `CARGO_INCREMENTAL` is `0` and the dev profile keeps line tables only (`[profile.dev] debug = "line-tables-only"` in `Cargo.toml`), because disk filled up while the many UI test binaries linked. `--jobs 2` stops the linker from being killed for memory. Each UI test links the whole app library into its own binary, so the saving adds up (see [Workspace Architecture](../architecture/workspace-overview.md)).
 - The cargo steps never use `sudo`, so file-permission-dependent tests run as a non-root user, the way they do on a developer's account.
 
-The `version` job is required by the `main` ruleset. It exempts only PRs authored by `renovate[bot]` on a `renovate/` branch or `github-actions[bot]` on `openwiki/update`: it skips their base fetch and comparison, not the job or the consistency check. Coverage is not measured in CI because the test job is close to the runner's disk limit; `dev/coverage.sh` is a local tool (see [Test Strategy](../testing/test-strategy.md)).
+The `version` job is required by the `main` ruleset. Its exemption matches both PR author and head branch: `renovate[bot]` on a branch beginning `renovate/`, or `github-actions[bot]` on exactly `openwiki/update`. For a match it skips the base fetch and comparison, not the job or the consistency check. The release job independently applies the same author-and-branch test to associated merged PRs; a branch name alone is insufficient. In particular, do not assume a PR created using the OpenWiki App token matches the `github-actions[bot]` author condition; inspect the actual PR author. Coverage is not measured in CI because the test job is close to the runner's disk limit; `dev/coverage.sh` is a local tool (see [Test Strategy](../testing/test-strategy.md)).
 
 ## One version in three places: `dev/version.py`
 
-The version appears in the workspace `Cargo.toml`, in the entries of the workspace crates in `Cargo.lock`, and in the single `<release>` element of the metainfo file. `dev/version.py` bumps and checks all three together, using only the standard library.
+The version appears in the workspace `Cargo.toml`, in the entries of the workspace crates in `Cargo.lock`, and in the single `<release>` element of the metainfo file. At this revision all three workspace members and the metainfo release agree on `0.6.3`; the release date is `2026-12-07`. `dev/version.py` bumps and checks all three places together, using only the standard library.
 
 - **`bump patch | minor | X.Y.Z [--date YYYY-MM-DD]`** computes the next version (`patch` raises the last part; `minor` raises the middle part and zeroes the patch; an exact `X.Y.Z` must be three numbers with no leading zeros), then rewrites the workspace version, every workspace member's `Cargo.lock` entry and the metainfo release's `version` and `date` attributes, and prints `old -> new`. The date defaults to today and must be a real calendar date.
 - **The edits are text edits, not parse-and-write.** The script replaces the value at the exact offset it found, because re-serialising TOML or XML would reorder keys, drop comments and change quoting and hide the one changed line in the diff. All new texts are computed before any file is written, so a validation error (a missing table, two `<release>` elements, a `Cargo.lock` with zero or several entries for a member) prints one `error:` line and leaves every file untouched. A lock entry counts as a workspace member's only when it has no `source` line, so a registry crate with the same name is skipped.
 - **`check`** exits non-zero and names each place that differs from `Cargo.toml`: a `Cargo.lock` entry, or the metainfo release. With `--base <git revision>` it also reads that revision's `Cargo.toml` through `git show` and requires the workspace version to be strictly higher, comparing the three parts as numbers (so `0.10.0` is higher than `0.9.0`).
 
-The rule in the README and `AGENTS.md` is one bump per pull request and per direct push to `main`, docs-only and CI-only changes included: `minor` for a new feature or a change to what a user keeps (such as workout or settings formats), `patch` for everything else. The two bot pull request types above carry no bump; their changes ship in the next raised version.
+The policy in the README and `AGENTS.md` is one bump per pull request and per direct push to `main`, docs-only and CI-only changes included: `minor` for a new feature or a change to what a user keeps (such as workout or settings formats), `patch` for everything else. It intends Renovate and OpenWiki update PRs to carry no bump and ship in the next raised version, but the executable exemptions are the exact author-and-branch tests above.
 
 `dev/test_version.py` builds fixture trees in a temporary directory and drives the script through its command line. It covers every place a bump rewrites and that nothing else changes, `minor` and exact versions, today's date, bad arguments and malformed inputs leaving files untouched, a consistent tree, a mismatch naming each place, and `--base` using a real temporary git repository. It needs Python 3.9 or newer and `git`.
 
@@ -91,20 +93,22 @@ flowchart TD
     E --> F{"Tag exists?"}
     F -- No --> G["Download same-run bundle and create release"]
     F -- Yes --> H{"Tag points to this commit?"}
-    H -- Yes --> I["Skip existing release"]
+    H -- Yes --> I["Skip because tag is on this commit"]
     H -- No --> J["Look up merged pull requests"]
     J --> K{"Exempt bot author and branch?"}
     K -- Yes --> L["Skip and ship in a later version"]
     K -- No --> M["Fail and require a version bump"]
 ```
 
-The diagram shows the release decision after the three listed prerequisites; `version` is not a release dependency. Tag or API lookup failure fails the job rather than assuming an exemption.
+*Release decision after the three listed prerequisites; `version` is not a release dependency.*
+
+Tag or API lookup failure fails the job rather than assuming an exemption.
 
 1. **Read and look up.** `cargo metadata --no-deps --locked` supplies the `flywheel` package version and tag `v<version>`. `git ls-remote` requests both the lightweight tag and annotated tag's `^{}` line, sorting to select the commit. Explicit `shell: bash` makes a failed lookup fail the pipeline.
 2. **Decide.** Only when the tag points to a different commit, the job asks GitHub for merged pull requests associated with `GITHUB_SHA`. It recognizes the same author and branch combinations as the version job, including a Renovate PR with a maintainer's regeneration commit. `dev/release_plan.py --tag --commit --tag-commit --exempt` makes its decision from arguments alone: a missing tag means `create`; the same commit means `skip`; a different commit means `skip` if exempt, otherwise an error naming both commits. Commit comparison ignores case and surrounding whitespace. An exemption does not prevent creation when the tag is missing.
 3. **Publish on `create`.** Download the same run's `flywheel-flatpak` artifact and run `gh release create "$TAG" bundle/flywheel.flatpak --target "$GITHUB_SHA" --title "$TAG" --generate-notes`. The bundle is not rebuilt; GitHub generates the notes from pull request titles.
 
-For a non-exempt collision, raise the version with `dev/version.py` and push again. `dev/test_release_plan.py` exercises creation, repeat runs, normalized comparisons, exempt and non-exempt collisions, and argument validation through the CLI.
+For a non-exempt collision, raise the version with `dev/version.py` and push again. The same-commit skip checks the tag, not whether the GitHub Release or its asset exists; a tag left behind by an incomplete publication needs separate investigation. `dev/test_release_plan.py` exercises creation, repeat runs, normalized comparisons, exempt and non-exempt collisions, and argument validation through the CLI.
 
 A release is installed with `flatpak install --user flywheel.flatpak` after adding the Flathub remote, because the app needs the GNOME 50 runtime. The bundle downloads without a GitHub login and outlives the CI artifact's retention period.
 
@@ -129,15 +133,26 @@ The sandboxed build has no network, so `cargo-sources.json` lists every crate in
 
 ## Automated OpenWiki updates
 
-`.github/workflows/openwiki-update.yml` runs on Mondays at 08:00 UTC or by manual dispatch, only on `main`. Its concurrency group serializes runs without cancelling one already in progress; the job has a 120-minute timeout. It checks out full history, installs Node 26 and `openwiki@0.9.0`, then runs `openwiki code --update --print` with `OPENWIKI_PROVIDER=openai`, repository secret `OPENAI_API_KEY` and variable `OPENWIKI_MODEL_ID`. Enable **Allow GitHub Actions to create and approve pull requests** in repository settings. The workflow has contents, pull-requests and actions write permissions.
+[`.github/workflows/openwiki-update.yml`](../../.github/workflows/openwiki-update.yml) runs on Mondays at 08:00 UTC or by manual dispatch, only on `main`. Its concurrency group serializes runs without cancelling one already in progress; the job uses the `openwiki` environment and has a 120-minute timeout. It checks out full history, installs Node 26 and `openwiki@0.9.0`, then runs `openwiki code --update --print` with `OPENWIKI_PROVIDER=openai`, secret `OPENAI_API_KEY` and variable `OPENWIKI_MODEL_ID`.
 
-The update step continues on error so completed pages can be saved. Unless cancelled, the scope step removes `openwiki/.run.json`, restores tracked changes and cleans untracked changes outside `openwiki/`; the PR action adds only `openwiki`, on branch `openwiki/update`. Its commit has a model-naming `Co-Authored-By` trailer. It never commits changes to the manifest, workflow files or agent instructions.
+```mermaid
+flowchart TD
+    A["Scheduled or manual run on main"] --> B["Check out history and run OpenWiki"]
+    B --> C["Unless cancelled, remove transient state and scope changes to wiki"]
+    C --> D["Mint GitHub App token"]
+    D --> E["Create or update PR if changes exist"]
+    E --> F{"OpenWiki update failed?"}
+    F -- Yes --> G["Fail job after preserving available changes"]
+    F -- No --> H["Leave any pull request for review"]
+```
 
-On a successful update with a PR, the workflow dispatches `ci.yml` on `openwiki/update` because a PR created with `GITHUB_TOKEN` does not start CI. It validates the PR number and head SHA, obtains the dispatch run ID from GitHub, verifies that run's head SHA matches the PR, and waits for a successful run. Before `gh pr merge --rebase --match-head-commit`, it also checks that `main` has not moved since the update started; otherwise the rebase would put the commit on an untested base. The bot PR carries no version bump and, when its merged commit has an existing version tag, release planning skips it.
+*OpenWiki update and partial-result flow; it does not wait for CI or merge the PR.*
 
-- **No changes:** no PR is opened and the run ends green.
-- **Partial or failed update:** completed pages are preserved in a PR if there are changes, but it is not auto-merged; the workflow propagates the failure and ends red. Merge it manually to make the progress the next baseline.
-- **CI failure, unreachable API, moved `main` or changed PR head:** automatic merge fails and the PR remains open for review. The README recommends watching the first manual end-to-end run.
+The update step uses `continue-on-error` so completed pages can be saved even on failure. Unless cancelled, the scope step removes `openwiki/.run.json`, restores tracked changes and cleans non-ignored untracked changes outside `openwiki/`. The PR action adds only `openwiki`, uses branch `openwiki/update`, and writes a model-naming `Co-Authored-By` trailer. It creates or updates a PR when there are changes, includes the update outcome in its body, and emits a notice when a PR URL is returned. A failed update is then propagated as a failed job; review any partial PR before merging it as the next baseline. Token or PR creation failures can also fail the job and prevent preservation through a PR.
+
+The workflow's default `GITHUB_TOKEN` permission is `contents: read`. A separate GitHub App installation token is minted from variable `OPENWIKI_APP_CLIENT_ID` and secret `OPENWIKI_APP_PRIVATE_KEY`, requesting `contents: write` and `pull-requests: write`, and is passed to the PR action. Configure the App and its installation with those permissions and make the credentials available to the `openwiki` environment. The README also instructs enabling **Allow GitHub Actions to create and approve pull requests** in repository settings.
+
+An App-token PR can trigger the normal `pull_request` CI workflow, but the update workflow neither dispatches CI nor checks or waits for its result, checks for a moved `main`, or merges the PR. Review and merge are separate operations. The PR's actual author must match the exact exemption above if it is to skip the version comparison; the release job makes its own matching decision after merge. The [README's OpenWiki section](../../README.md#openwiki) still describes a `GITHUB_TOKEN` PR, explicit CI dispatch and automatic rebase-merge; those statements are outdated. So is the comment in `ci.yml` that says OpenWiki dispatches CI. The OpenWiki workflow's comment that the wiki has no Mermaid diagrams is also outdated; the executable install step omits the optional validation packages.
 
 ## Dependency updates: Renovate
 
