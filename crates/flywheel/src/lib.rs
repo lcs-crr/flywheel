@@ -3,6 +3,7 @@
 mod chart;
 mod composer;
 pub mod diagnostics;
+mod focus_scroll;
 mod library;
 mod preferences;
 mod prompt;

@@ -17,6 +17,7 @@ use flywheel_core::{PowerZone, Settings};
 use flywheel_trainer::fake::FakeBackend;
 use relm4::ComponentController;
 use relm4::component::Connector;
+use serde_json::json;
 use tempfile::TempDir;
 
 /// How long the window may take to appear on the Broadway display.
@@ -188,6 +189,88 @@ fn configured_power_zones_are_saved_from_preferences() {
         assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
         let reopened = preferences_dialog(window).expect("Preferences reopened after removal");
         assert!(find_entry_rows(&reopened, "Name").is_empty());
+    });
+}
+
+#[test]
+fn a_focused_zone_draft_stays_visible_through_a_short_viewport_and_growth() {
+    run(|ui| {
+        let folder = TempDir::new().expect("a temporary folder");
+        let path = settings_path(&folder);
+        fs::create_dir_all(path.parent().expect("settings have a folder"))
+            .expect("the settings folder can be created");
+        let zones: Vec<_> = (0..6)
+            .map(|index| {
+                json!({
+                    "name": format!("Zone {index}"),
+                    "lower_percent": index * 10 + 1,
+                    "upper_percent": index * 10 + 9,
+                })
+            })
+            .collect();
+        fs::write(
+            &path,
+            json!({"version": 1, "ftp": 200, "power_zones": zones}).to_string(),
+        )
+        .expect("the settings file can be written");
+        let connector = ui
+            .launch::<MainWindow>(MainWindowInit {
+                settings_path: path,
+                workouts_dir: folder.path().join("workouts"),
+                trainer_backend: Arc::new(FakeBackend::new()),
+                ride_clock: Arc::new(flywheel::MonotonicClock::new()),
+                screen_keeper: std::rc::Rc::new(common::app::CountingKeeper::default()),
+            })
+            .detach();
+        let window = connector.widget();
+        window.set_default_size(420, 520);
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 420
+            && window.height() == 520));
+        choose_preferences(window);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || preferences_dialog(window).is_some()));
+        let dialog = preferences_dialog(window).expect("Preferences is open");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_entry_rows(&dialog, "Lower FTP target").len() == 6
+        }));
+
+        let lower = find_entry_rows(&dialog, "Lower FTP target")[5].clone();
+        lower.set_text("");
+        let input = descendants(&lower)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<gtk::Text>().ok())
+            .expect("the lower-bound row has a text entry");
+        input.grab_focus();
+        assert!(
+            input.has_focus(),
+            "the lower-bound field did not receive focus"
+        );
+        window.set_default_size(360, 294);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 360
+            && window.height() == 294));
+        let scrolled = descendants(&dialog)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<gtk::ScrolledWindow>().ok())
+            .expect("Preferences has a scrollable page");
+        let visible = ui.wait_until(SHOWN_DEADLINE, || {
+            input.compute_bounds(&scrolled).is_some_and(|visible| {
+                visible.y() >= 0.0 && visible.y() + visible.height() <= scrolled.height() as f32
+            })
+        });
+        assert!(
+            visible,
+            "the focused lower-bound input remains outside the viewport after reflow: {:?}, adjustment {}/{}",
+            input.compute_bounds(&scrolled),
+            scrolled.vadjustment().value(),
+            scrolled.vadjustment().upper()
+        );
+
+        window.set_default_size(420, 520);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 420
+            && window.height() == 520));
+        assert_eq!(lower.text(), "", "growing the window discards the draft");
+        assert_eq!(dialog.width(), 420);
+        assert_eq!(dialog.height(), 520);
     });
 }
 

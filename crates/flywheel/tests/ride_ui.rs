@@ -323,6 +323,133 @@ fn the_countdown_counts_down_and_the_trainer_starts_before_the_first_block() {
 }
 
 #[test]
+fn the_live_ride_status_and_controls_stay_visible_at_the_minimum_window_size() {
+    run(|ui| {
+        let folder = folder_with(&[(50, 60), (60, 60), (70, 60)]);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        window.set_default_size(360, 294);
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Target 50% (100 W)");
+        wait_for_label(ui, &window, "1:00 left in block");
+        backend
+            .last_connected()
+            .expect("the trainer")
+            .inject_reading(power(180));
+        wait_for_label(ui, &window, "180 W");
+
+        assert_eq!((window.width(), window.height()), (360, 294));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || ["Pause", "Stop"].into_iter().all(
+                |label| find_button(&window, label).is_some_and(|button| button.width() > 0)
+            ))
+        );
+        for label in ["Target 50% (100 W)", "1:00 left in block", "180 W"] {
+            let widget = find_label(&window, label).expect("the visible ride status");
+            let bounds = widget.compute_bounds(&window).expect("status bounds");
+            assert!(
+                bounds.y() >= 0.0 && bounds.y() + bounds.height() <= window.height() as f32,
+                "{label:?} is outside the minimum window: {bounds:?}"
+            );
+        }
+        for label in ["Pause", "Stop"] {
+            let button = find_button(&window, label).expect("the ride control");
+            let bounds = button.compute_bounds(&window).expect("control bounds");
+            assert!(
+                bounds.y() >= 0.0 && bounds.y() + bounds.height() <= window.height() as f32,
+                "{label:?} is outside the minimum window: {bounds:?}, widget {}x{}",
+                button.width(),
+                button.height()
+            );
+        }
+
+        let graph = descendants(&window)
+            .into_iter()
+            .find(|widget| widget.widget_name() == "ride-profile")
+            .expect("the ride graph");
+        let scrolled = graph
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .expect("the ride details scroller");
+        let adjustment = scrolled.vadjustment();
+        assert!(
+            adjustment.upper() > adjustment.page_size(),
+            "the details and graph do not overflow the minimum window"
+        );
+        adjustment.set_value(adjustment.upper() - adjustment.page_size());
+        ui.pump_for(Duration::from_millis(100));
+        for label in [
+            "Target 50% (100 W)",
+            "1:00 left in block",
+            "180 W",
+            "Pause",
+            "Stop",
+        ] {
+            let widget = find_label(&window, label)
+                .map(|label| label.upcast::<gtk::Widget>())
+                .or_else(|| find_button(&window, label).map(|button| button.upcast()))
+                .expect("the pinned ride status or control");
+            let bounds = widget
+                .compute_bounds(&window)
+                .expect("pinned widget bounds");
+            assert!(
+                bounds.y() >= 0.0 && bounds.y() + bounds.height() <= window.height() as f32,
+                "scrolling the graph hid {label:?}: {bounds:?}"
+            );
+        }
+
+        window.set_default_size(640, 480);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 640
+            && window.height() == 480));
+        assert!(shows(&window, "180 W"), "resizing reset the live power");
+        assert!(
+            shows(&window, "1:00 left in block"),
+            "resizing reset the ride clock"
+        );
+    });
+}
+
+#[test]
+fn the_current_part_countdown_stays_with_the_pinned_ride_status() {
+    run(|ui| {
+        let folder = TempDir::new().expect("a temporary folder");
+        write_valid_settings(&folder);
+        let mut saved = workout(1, WORKOUT, &[]);
+        saved
+            .add_block(Block::intervals(2, 100, 10, 50, 5).expect("valid intervals"))
+            .expect("room for intervals");
+        save(&workouts_path(&folder), &saved);
+        let backend = backend();
+        let clock = Arc::new(ManualClock::default());
+        let controller = launch(ui, &folder, &backend, &clock);
+        let window = controller.widget().clone();
+        window.set_default_size(360, 294);
+
+        start_ride(ui, &window, &backend, WORKOUT);
+        assert!(!shows(&window, "Target 100% (200 W)"));
+        advance(ui, &clock, secs(5));
+        wait_for_label(ui, &window, "Target 100% (200 W)");
+        advance(ui, &clock, secs(4));
+        wait_for_label(ui, &window, "0:06 left in step");
+        assert_eq!((window.width(), window.height()), (360, 294));
+        assert!(
+            find_label(&window, "0:06 left in step").is_some(),
+            "the current work part's time left is not pinned"
+        );
+
+        click(&find_button(&window, "Stop").expect("the Stop control"));
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || !shows(&window, "Target 100% (200 W)")),
+            "the pinned status remains visible after the ride ends"
+        );
+    });
+}
+
+#[test]
 fn two_blocks_send_their_targets_in_order_and_the_trainer_stops_at_the_end() {
     run(|ui| {
         let folder = folder_with(&[(50, 60), (100, 60)]);

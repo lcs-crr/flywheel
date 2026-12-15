@@ -311,23 +311,6 @@ fn axis_percent(window: &impl IsA<gtk::Widget>) -> Option<u32> {
     shown_graph(window).map(|graph| graph.property::<u32>("axis-percent"))
 }
 
-/// The place among the children of `container` of the child that is `widget` or holds it, counted from the first child, or None when `widget` is not in `container`.
-fn child_position(
-    container: &impl IsA<gtk::Widget>,
-    widget: &impl IsA<gtk::Widget>,
-) -> Option<usize> {
-    let mut child = container.as_ref().first_child();
-    let mut position = 0;
-    while let Some(current) = child {
-        if current == *widget.as_ref() || widget.as_ref().is_ancestor(&current) {
-            return Some(position);
-        }
-        position += 1;
-        child = current.next_sibling();
-    }
-    None
-}
-
 /// Waits until the graph shows the ride at `now` seconds into its workout.
 fn wait_for_now(ui: &Ui, window: &impl IsA<gtk::Widget>, now: f64) {
     assert!(
@@ -402,8 +385,12 @@ fn send_scroll(window: &impl IsA<gtk::Widget>, dx: f64, dy: f64) {
 /// Presses the primary button on the ride graph and starts a drag there, through the drag controller.
 fn drag_begin(window: &impl IsA<gtk::Widget>) {
     assert_graph_shown(window, "drag");
-    graph_controller::<gtk::GestureDrag>(window)
-        .emit_by_name::<()>("drag-begin", &[&0.0f64, &0.0f64]);
+    let controller = graph_controller::<gtk::GestureDrag>(window);
+    let pan = controller
+        .downcast::<gtk::GesturePan>()
+        .expect("touch graph drag uses a directional pan gesture");
+    assert_eq!(pan.orientation(), gtk::Orientation::Horizontal);
+    pan.emit_by_name::<()>("drag-begin", &[&0.0f64, &0.0f64]);
 }
 
 /// Moves the drag on the ride graph to `offset_x` pixels from where it began.
@@ -608,7 +595,7 @@ fn the_ride_graph_is_shown_from_the_countdown_of_an_ordinary_ride() {
 }
 
 #[test]
-fn the_ride_graph_sits_below_the_readings_and_above_the_pause_button() {
+fn the_ride_graph_scrolls_below_pinned_readings_and_controls() {
     run(|ui| {
         let folder = folder_with(&[(50, 60)]);
         let backend = backend();
@@ -622,22 +609,21 @@ fn the_ride_graph_sits_below_the_readings_and_above_the_pause_button() {
         let graph = shown_graph(&window).expect("the ride graph is shown");
         let readings = find_label(&window, "Target 50% (100 W)").expect("the target reading");
         let pause = find_button(&window, "Pause").expect("the Pause button");
-        let page = graph
-            .parent()
-            .and_then(|overlay| overlay.parent())
-            .expect("the graph sits in an overlay in the ride page");
-        let readings_at =
-            child_position(&page, &readings).expect("the readings are in the ride page");
-        let graph_at = child_position(&page, &graph).expect("the graph is in the ride page");
-        let controls_at =
-            child_position(&page, &pause).expect("the Pause button is in the ride page");
+        let scrolled = graph
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .expect("the graph is in the ride details scroller");
         assert!(
-            readings_at < graph_at,
-            "the graph is child {graph_at} of the page, not below the readings in child {readings_at}"
+            graph.is_ancestor(&scrolled),
+            "the graph is not in the scrollable ride details"
         );
         assert!(
-            graph_at < controls_at,
-            "the graph is child {graph_at} of the page, not above the controls in child {controls_at}"
+            !readings.is_ancestor(&scrolled),
+            "the target reading scrolls with the graph"
+        );
+        assert!(
+            !pause.is_ancestor(&scrolled),
+            "the Pause control scrolls with the graph"
         );
     });
 }

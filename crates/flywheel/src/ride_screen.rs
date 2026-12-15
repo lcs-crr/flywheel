@@ -200,6 +200,7 @@ pub struct RideScreen {
     graph_overlay: gtk::Overlay,
     /// The button that returns the profile to following the ride. It is shown only while the view is away from the ride.
     back_to_now: gtk::Button,
+    status: gtk::Box,
     controls: gtk::Box,
     pause: gtk::Button,
     lost_message: gtk::Label,
@@ -369,18 +370,20 @@ impl SimpleComponent for RideScreen {
         step_details.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         step_details.set_visible(false);
         let target = detail("");
+        target.set_visible(false);
         let grade = detail("");
         grade.set_visible(false);
         let time_left = detail("");
+        time_left.set_visible(false);
         let workout_left = detail("");
         let next = detail("");
         let power = detail("— W");
+        power.set_visible(false);
         let cadence = detail("— rpm");
         let heart_rate = detail("— bpm");
         heart_rate.set_visible(false);
         let live = gtk::Box::new(gtk::Orientation::Horizontal, 24);
         live.set_halign(gtk::Align::Center);
-        live.append(&power);
         live.append(&cadence);
         live.append(&heart_rate);
         let elapsed = detail("");
@@ -389,9 +392,6 @@ impl SimpleComponent for RideScreen {
             block.upcast_ref(),
             part.upcast_ref(),
             step_details.upcast_ref(),
-            target.upcast_ref(),
-            grade.upcast_ref(),
-            time_left.upcast_ref(),
             workout_left.upcast_ref(),
             next.upcast_ref(),
             live.upcast_ref(),
@@ -502,7 +502,8 @@ impl SimpleComponent for RideScreen {
         });
         graph.add_controller(graph_keys);
 
-        let drag = gtk::GestureDrag::new();
+        // The horizontal pan recognizes sideways touch movement while leaving vertical movement to the containing scroller.
+        let drag = gtk::GesturePan::new(gtk::Orientation::Horizontal);
         drag.set_button(gdk::BUTTON_PRIMARY);
         let drag_begin_sender = sender.clone();
         drag.connect_drag_begin(move |_, _, _| {
@@ -539,16 +540,31 @@ impl SimpleComponent for RideScreen {
         graph_overlay.set_child(Some(&graph));
         graph_overlay.add_overlay(&back_to_now);
 
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 24);
+        let status = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        status.append(&target);
+        status.append(&grade);
+        status.append(&time_left);
+        status.append(&power);
+
+        let scroll_content = gtk::Box::new(gtk::Orientation::Vertical, 18);
+        scroll_content.append(&stack);
+        scroll_content.append(&graph_overlay);
+        scroll_content.append(&lost_message);
+        scroll_content.append(&tuning);
+        scroll_content.append(&grades);
+        let scrolled = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .child(&scroll_content)
+            .build();
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
         content.set_margin_top(24);
-        content.set_margin_bottom(24);
+        content.set_margin_bottom(12);
         content.set_margin_start(12);
         content.set_margin_end(12);
-        content.append(&stack);
-        content.append(&graph_overlay);
-        content.append(&lost_message);
-        content.append(&tuning);
-        content.append(&grades);
+        content.append(&status);
+        content.append(&scrolled);
         content.append(&controls);
 
         let leave = gtk::Button::from_icon_name("go-previous-symbolic");
@@ -611,6 +627,7 @@ impl SimpleComponent for RideScreen {
             drag_origin: None,
             graph_overlay,
             back_to_now,
+            status,
             controls,
             pause,
             lost_message,
@@ -915,9 +932,23 @@ impl RideScreen {
                             self.grade.set_visible(false);
                         }
                     }
-                    let left = ride.time_left_in_block().unwrap_or_default();
-                    self.time_left
-                        .set_label(&format!("{} left in block", format_total(left.as_secs())));
+                    if ride.current_step().is_some_and(|step| step.open_ended) {
+                        self.time_left.set_visible(false);
+                    } else if ride.part_label().is_some() {
+                        if let Some(left) = ride.time_left_in_part() {
+                            self.time_left.set_label(&format!(
+                                "{} left in step",
+                                format_total(left.as_secs())
+                            ));
+                            self.time_left.set_visible(true);
+                        }
+                    } else if let Some(left) = ride.time_left_in_block() {
+                        self.time_left
+                            .set_label(&format!("{} left in block", format_total(left.as_secs())));
+                        self.time_left.set_visible(true);
+                    }
+                    self.target.set_visible(true);
+                    self.power.set_visible(true);
                     self.elapsed.set_label(&format!("Elapsed {elapsed}"));
                     self.refresh_live(ride);
                     self.stack.set_visible_child_name(RIDING_PAGE);
@@ -932,6 +963,7 @@ impl RideScreen {
             },
         }
         let over = matches!(ride.state(), RideState::Complete | RideState::Stopped);
+        self.status.set_visible(ride.block_index().is_some());
         self.controls.set_visible(!over);
         self.graph_overlay.set_visible(!over);
         self.back_to_now

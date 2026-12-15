@@ -444,6 +444,7 @@ fn block_button(
     sender: &ComponentSender<Composer>,
 ) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
+    button.set_size_request(48, 48);
     button.set_tooltip_text(Some(tooltip));
     button.add_css_class("flat");
     button.set_sensitive(enabled);
@@ -1204,7 +1205,10 @@ fn block_widgets(
         }
     };
 
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let buttons = adw::WrapBox::new();
+    buttons.set_hexpand(true);
+    buttons.set_child_spacing(6);
+    buttons.set_line_spacing(6);
     buttons.append(&block_button(
         "go-up-symbolic",
         "Move block up",
@@ -1233,10 +1237,9 @@ fn block_widgets(
         move || ComposerInput::Delete(index),
         sender,
     ));
-    group.set_header_suffix(Some(&buttons));
-
     let container = gtk::Box::new(gtk::Orientation::Vertical, 6);
     container.append(&group);
+    container.append(&buttons);
     for target in &targets {
         container.append(&target.message);
     }
@@ -1641,6 +1644,7 @@ impl SimpleComponent for Composer {
             .vexpand(true)
             .child(&clamp)
             .build();
+        crate::focus_scroll::keep_focused_entry_visible(&scrolled);
         let header = adw::HeaderBar::new();
         header.pack_end(&primary_menu_button());
         header.pack_end(&ride_button);

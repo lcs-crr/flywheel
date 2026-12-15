@@ -1,5 +1,8 @@
 //! The Preferences dialog, which edits the FTP and the rider's FTP-relative power zones.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use adw::prelude::*;
 use flywheel_core::{Ftp, PowerZone, PowerZoneError, StandardZoneCount};
 use relm4::prelude::*;
@@ -369,6 +372,21 @@ impl SimpleComponent for Preferences {
         model.zone_message.set_visible(false);
         model.rebuild_zones(&sender);
         let widgets = view_output!();
+        let wired = Rc::new(Cell::new(false));
+        let wired_once = wired.clone();
+        let weak_root = root.downgrade();
+        root.connect_map(move |_| {
+            if wired_once.replace(true) {
+                return;
+            }
+            if let Some(root) = weak_root.upgrade() {
+                for widget in crate::focus_scroll::widgets_under(&root) {
+                    if let Ok(scrolled) = widget.downcast::<gtk::ScrolledWindow>() {
+                        crate::focus_scroll::keep_focused_entry_visible(&scrolled);
+                    }
+                }
+            }
+        });
         ComponentParts { model, widgets }
     }
 

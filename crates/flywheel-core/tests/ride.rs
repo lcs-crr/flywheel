@@ -181,7 +181,9 @@ fn an_open_ended_step_keeps_riding_past_its_planned_duration_until_advanced() {
     let mut ride = Ride::new(plan, ftp200());
     ride.start();
     assert_eq!(ride.advance(s(5)), vec![SetTargetWatts(150)]);
+    assert_eq!(ride.time_left_in_part(), None);
     assert_eq!(ride.advance(s(10)), vec![]);
+    assert_eq!(ride.time_left_in_part(), None);
     assert_eq!(ride.state(), RideState::Riding);
     assert_eq!(
         ride.current_step().map(|step| step.name.as_str()),
@@ -1238,6 +1240,43 @@ fn the_part_label_names_the_work_or_rest_part_being_ridden() {
 
     assert_eq!(ride.advance(s(5)), vec![Stop]);
     assert_eq!(label_text(&ride), None, "no part after the ride ends");
+}
+
+#[test]
+fn the_time_left_in_a_part_stops_at_each_work_and_rest_boundary() {
+    let mut ride = ride_of(&[intervals(2, 100, 10, 50, 5)]);
+    assert_eq!(
+        ride.time_left_in_part(),
+        None,
+        "there is no part in countdown"
+    );
+    ride.start();
+    ride.advance(s(5));
+    assert_eq!(ride.time_left_in_part(), Some(s(10)));
+
+    ride.advance(s(7));
+    assert_eq!(ride.time_left_in_part(), Some(s(3)));
+    ride.advance(s(3));
+    assert_eq!(
+        ride.time_left_in_part(),
+        Some(s(5)),
+        "the first rest starts"
+    );
+    ride.advance(s(5));
+    assert_eq!(
+        ride.time_left_in_part(),
+        Some(s(10)),
+        "the next work starts"
+    );
+
+    ride.advance(s(10));
+    assert_eq!(ride.time_left_in_part(), Some(s(5)), "the last rest starts");
+    ride.advance(s(5));
+    assert_eq!(
+        ride.time_left_in_part(),
+        None,
+        "there is no part after finish"
+    );
 }
 
 #[test]

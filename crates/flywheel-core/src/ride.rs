@@ -716,6 +716,21 @@ impl Ride {
         }
     }
 
+    /// The planned time left in the current part of a block. An open-ended part and a ride outside a part have no planned remaining time.
+    pub fn time_left_in_part(&self) -> Option<Duration> {
+        match self.stage()? {
+            Stage::Riding {
+                block,
+                part,
+                into_part,
+            } => {
+                let part = self.plan.part(block, part);
+                (!part.open_ended).then(|| part.duration.saturating_sub(into_part))
+            }
+            Stage::Countdown { .. } => None,
+        }
+    }
+
     /// The time left in the workout: the time left in the block being ridden and the time of every block after it. None outside the riding.
     pub fn time_left_in_workout(&self) -> Option<Duration> {
         let Some(Stage::Riding { block, .. }) = self.stage() else {

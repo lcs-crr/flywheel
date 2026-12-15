@@ -40,6 +40,7 @@ pub fn find_button(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Butt
         .find(|button| {
             button.is_mapped()
                 && (button.label().as_deref() == Some(text)
+                    || button.tooltip_text().as_deref() == Some(text)
                     || descendants(button).iter().any(|widget| {
                         widget
                             .downcast_ref::<gtk::Label>()

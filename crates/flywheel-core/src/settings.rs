@@ -133,9 +133,9 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl RememberedWindow {
-    /// The smallest width and height that count as a real size.
-    pub const MIN_WIDTH: i32 = 400;
-    pub const MIN_HEIGHT: i32 = 300;
+    /// The smallest width and height that count as a real size for a touch-only phone.
+    pub const MIN_WIDTH: i32 = 360;
+    pub const MIN_HEIGHT: i32 = 294;
 
     /// A window size of the given width and height in logical pixels, not yet checked, for a window that is not maximized. [`RememberedWindow::size`] is what decides whether it is a real size.
     pub fn new(width: i32, height: i32) -> Self {
@@ -146,7 +146,7 @@ impl RememberedWindow {
         }
     }
 
-    /// The saved size as (width, height), or None when either side is smaller than the minimum (which covers zero and negative), so the window opens at its default size instead. A size of exactly 400 × 300 is valid.
+    /// The saved size as (width, height), or None when either side is smaller than the minimum (which covers zero and negative), so the window opens at its default size instead. A size of exactly 360 × 294 is valid.
     pub fn size(&self) -> Option<(i32, i32)> {
         if self.width >= Self::MIN_WIDTH && self.height >= Self::MIN_HEIGHT {
             Some((self.width, self.height))

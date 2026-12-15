@@ -210,6 +210,42 @@ fn the_header_button_opens_the_trainer_dialog() {
 }
 
 #[test]
+fn trainer_choices_scroll_at_the_minimum_phone_window_size() {
+    run(|ui| {
+        let folder = TempDir::new().expect("a temporary folder");
+        let path = settings_path(&folder);
+        write_settings(&path, r#"{"version": 1, "ftp": 200}"#);
+        let backend = Arc::new(FakeBackend::new());
+        for index in 0..18 {
+            backend.add_trainer(
+                &format!("fake-trainer-{index}"),
+                &format!("Synthetic trainer {index}"),
+                ride_features(),
+            );
+        }
+
+        let controller = launch(ui, &path, &backend);
+        let window = controller.widget();
+        window.set_default_size(360, 294);
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()));
+        open_trainer_dialog(ui, window);
+
+        assert!(ui.wait_until(SHOWN_DEADLINE, || trainer_row_count(window) == 18));
+        let dialog = trainer_dialog(window).expect("the trainer dialog is open");
+        let scrolled = descendants(&dialog)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<gtk::ScrolledWindow>().ok())
+            .expect("trainer choices are in a scrollable viewport");
+        let adjustment = scrolled.vadjustment();
+        assert!(
+            adjustment.upper() > adjustment.page_size(),
+            "the trainer choices cannot scroll to trainers below the viewport"
+        );
+    });
+}
+
+#[test]
 fn the_picker_follows_system_connections_and_hides_unused_offline_trainers() {
     let folder = TempDir::new().expect("a temporary folder");
     let path = settings_path(&folder);

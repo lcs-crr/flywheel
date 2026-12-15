@@ -222,6 +222,70 @@ fn each_workout_row_offers_an_export_menu_with_the_zwo_mrc_and_erg_formats() {
 }
 
 #[test]
+fn import_and_export_actions_are_available_in_the_minimum_sized_window() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    save(
+        &workouts_path(&folder),
+        &workout(1, "Test Workout A", &[(55, 300)]),
+    );
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.set_default_size(360, 294);
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.is_mapped()
+            && find_action_row(window, "Test Workout A").is_some()));
+        assert_eq!(
+            (window.width(), window.height()),
+            (360, 294),
+            "the actual library window allocation differs from its requested size"
+        );
+
+        let main_menu = find_menu_buttons_by_tooltip(window, "Main menu")
+            .into_iter()
+            .next()
+            .expect("the library menu is reachable");
+        assert!(
+            menu_items(&main_menu)
+                .iter()
+                .any(|(label, action)| label == "Import…" && action == "win.import"),
+            "the import action is missing at 360 by 294"
+        );
+
+        let export_menu = find_menu_buttons_by_tooltip(window, "Export workout")
+            .into_iter()
+            .next()
+            .expect("the saved workout has an export menu");
+        let scrolled = common::widgets::descendants(window)
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<gtk::ScrolledWindow>().ok())
+            .find(|scrolled| export_menu.is_ancestor(scrolled))
+            .expect("the workout row is in a scrollable library viewport");
+        let adjustment = scrolled.vadjustment();
+        adjustment.set_value((adjustment.upper() - adjustment.page_size()).max(0.0));
+        let bounds = export_menu
+            .compute_bounds(&scrolled)
+            .expect("the export menu is in the library scroll viewport");
+        assert!(
+            bounds.x() >= 0.0 && bounds.x() + bounds.width() <= 360.0,
+            "the export menu lies outside the available window width: {bounds:?}"
+        );
+        assert!(
+            bounds.y() >= 0.0 && bounds.y() + bounds.height() <= scrolled.height() as f32,
+            "the export menu cannot be brought into the visible viewport: {bounds:?} in {} pixels",
+            scrolled.height()
+        );
+        assert!(
+            menu_items(&export_menu)
+                .iter()
+                .any(|(label, action)| label.contains("Zwift") && action == "row.export-zwo"),
+            "the export action is missing at 360 by 294"
+        );
+    });
+}
+
+#[test]
 fn exporting_writes_the_workout_as_zwift_text_and_says_so() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);

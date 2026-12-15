@@ -212,7 +212,8 @@ impl SimpleComponent for Library {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let new_button = gtk::Button::with_label("New workout");
+        let new_button = gtk::Button::with_label("New");
+        new_button.set_tooltip_text(Some("New workout"));
         new_button.add_css_class("suggested-action");
         let new_sender = sender.clone();
         new_button.connect_clicked(move |_| {

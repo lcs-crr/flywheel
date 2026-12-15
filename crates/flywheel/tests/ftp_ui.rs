@@ -102,6 +102,7 @@ fn a_first_launch_asks_for_the_ftp_and_continue_saves_the_prefilled_200() {
     run(move |ui| {
         let controller = launch(ui, &path);
         let window = controller.widget();
+        window.set_default_size(360, 294);
         window.present();
 
         assert!(
@@ -109,6 +110,13 @@ fn a_first_launch_asks_for_the_ftp_and_continue_saves_the_prefilled_200() {
             "the first launch does not ask for the FTP"
         );
         let button = find_button(window, "Continue").expect("the prompt has a Continue button");
+        let dialog = open_dialog(window).expect("the first-launch prompt is open");
+        assert!(
+            descendants(&dialog)
+                .into_iter()
+                .any(|widget| widget.is::<gtk::ScrolledWindow>()),
+            "the FTP entry cannot scroll into view when the on-screen keyboard reduces space"
+        );
         assert!(
             button.is_sensitive(),
             "the prefilled 200 is valid, so Continue is insensitive"
@@ -117,6 +125,16 @@ fn a_first_launch_asks_for_the_ftp_and_continue_saves_the_prefilled_200() {
             !path.exists(),
             "the settings file is written before Continue is pressed"
         );
+
+        let row = ftp_row(window).expect("the prompt has an FTP entry");
+        row.set_text("275");
+        row.grab_focus();
+        window.set_default_size(420, 520);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || window.default_size() == (420, 520)),
+            "the main window does not reflow to the chosen size"
+        );
+        assert_eq!(row.text(), "275", "resizing loses the FTP edit");
 
         click(&button);
 
@@ -128,14 +146,14 @@ fn a_first_launch_asks_for_the_ftp_and_continue_saves_the_prefilled_200() {
             &fs::read_to_string(&path).expect("the settings file is readable"),
         )
         .expect("the settings file is JSON");
-        assert_eq!(saved, json!({"version": 1, "ftp": 200}));
+        assert_eq!(saved, json!({"version": 1, "ftp": 275}));
         assert!(
             ui.wait_until(SHOWN_DEADLINE, || find_label(window, HINT).is_none()),
             "the prompt stays open after Continue"
         );
         assert_eq!(
             controller.model().ftp(),
-            Some(Ftp::new(200).expect("200 is in range"))
+            Some(Ftp::new(275).expect("275 is in range"))
         );
     });
 }

@@ -406,6 +406,122 @@ fn new_workout_opens_the_composer_on_untitled_workout_and_writes_its_file() {
 }
 
 #[test]
+fn a_complex_workout_keeps_its_focused_draft_and_touch_actions_after_reflow() {
+    let folder = TempDir::new().expect("a temporary folder");
+    write_valid_settings(&folder);
+    let workouts = workouts_path(&folder);
+    let mut saved = workout(1, "Adaptive ride", &[]);
+    saved.add_block(ramp(90, 60, 300)).expect("the ramp fits");
+    saved
+        .add_block(repeat(4, &[(110, 30), (55, 60)]))
+        .expect("the repeat fits");
+    saved.add_block(free_ride(600)).expect("the free ride fits");
+    save(&workouts, &saved);
+    run(move |ui| {
+        let controller = launch(ui, &folder);
+        let window = controller.widget();
+        window.set_default_size(420, 520);
+        window.present();
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 420
+            && window.height() == 520
+            && find_action_row(window, "Adaptive ride").is_some()));
+        open_saved_workout(ui, window, "Adaptive ride");
+
+        let expected = [
+            ramp(90, 60, 300),
+            repeat(4, &[(110, 30), (55, 60)]),
+            free_ride_step(600),
+        ];
+        wait_for_block_rows(ui, window, &workouts, &expected);
+        let move_up = find_buttons_by_tooltip(window, "Move block up");
+        let move_down = find_buttons_by_tooltip(window, "Move block down");
+        assert_eq!(move_up.len(), 3, "each block has a Move up button");
+        assert_eq!(move_down.len(), 3, "each block has a Move down button");
+        let scrolled = move_down[0]
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .expect("the composer is in a scrollable viewport");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || scrolled.height() > 0));
+        let viewport = descendants(&scrolled)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<gtk::Viewport>().ok())
+            .expect("the composer scroller has a viewport");
+        let adjustment = scrolled.vadjustment();
+        assert!(adjustment.upper() > adjustment.page_size());
+        viewport.scroll_to(&move_down[0], None);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || move_down[0]
+                .compute_bounds(&scrolled)
+                .is_some_and(|bounds| {
+                    bounds.y() >= 0.0 && bounds.y() + bounds.height() <= scrolled.height() as f32
+                })),
+            "the first Move down control cannot be brought into view: {:?}",
+            move_down[0].compute_bounds(&scrolled),
+        );
+        assert!(
+            move_up[0]
+                .compute_bounds(&scrolled)
+                .is_some_and(|bounds| bounds.y() >= 0.0
+                    && bounds.y() + bounds.height() <= scrolled.height() as f32),
+            "the first block's Move up control is not visible with Move down"
+        );
+        click(&move_down[0]);
+        wait_for_block_rows(
+            ui,
+            window,
+            &workouts,
+            &[
+                repeat(4, &[(110, 30), (55, 60)]),
+                ramp(90, 60, 300),
+                free_ride_step(600),
+            ],
+        );
+        let move_up = find_buttons_by_tooltip(window, "Move block up");
+        assert!(
+            move_up[1].is_sensitive(),
+            "the reordered block cannot move up"
+        );
+
+        let draft = duration_rows(window)[0].clone();
+        draft.set_text("00:00");
+        let input = descendants(&draft)
+            .into_iter()
+            .find_map(|widget| widget.downcast::<gtk::Text>().ok())
+            .expect("the duration row has an editable text control");
+        input.grab_focus();
+        assert!(
+            input.has_focus(),
+            "the duration draft did not receive focus"
+        );
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_label(window, DURATION_MESSAGE).is_some()
+        }));
+
+        window.set_default_size(360, 294);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 360
+            && window.height() == 294));
+        let visible = ui.wait_until(SHOWN_DEADLINE, || {
+            input.compute_bounds(&scrolled).is_some_and(|bounds| {
+                bounds.y() >= 0.0 && bounds.y() + bounds.height() <= scrolled.height() as f32
+            })
+        });
+        assert!(
+            visible,
+            "the focused duration field is hidden after shrinking"
+        );
+        assert!(input.has_focus(), "shrinking the composer moves focus away");
+
+        window.set_default_size(420, 520);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 420
+            && window.height() == 520));
+        assert_eq!(draft.text(), "00:00", "reflow discards the duration draft");
+        assert!(ui.wait_until(SHOWN_DEADLINE, || {
+            find_label(window, DURATION_MESSAGE).is_some()
+        }));
+    });
+}
+
+#[test]
 fn renaming_saves_the_name_and_an_empty_name_shows_a_message_and_keeps_the_saved_name() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);

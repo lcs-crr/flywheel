@@ -329,9 +329,9 @@ fn a_remembered_window_is_saved_beside_the_ftp() {
 }
 
 #[test]
-fn a_window_of_1000_by_700_and_one_of_exactly_400_by_300_are_valid() {
+fn a_window_of_1000_by_700_and_one_of_exactly_360_by_294_are_valid() {
     assert_eq!(RememberedWindow::new(1000, 700).size(), Some((1000, 700)));
-    assert_eq!(RememberedWindow::new(400, 300).size(), Some((400, 300)));
+    assert_eq!(RememberedWindow::new(360, 294).size(), Some((360, 294)));
 }
 
 #[test]
@@ -341,8 +341,8 @@ fn a_window_with_a_side_under_the_minimum_or_not_positive_is_refused() {
         (1000, 0),
         (-5, 700),
         (1000, -5),
-        (399, 300),
-        (400, 299),
+        (359, 294),
+        (360, 293),
     ] {
         assert_eq!(
             RememberedWindow::new(width, height).size(),

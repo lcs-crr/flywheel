@@ -14,8 +14,8 @@ use relm4::ComponentController;
 use serde_json::json;
 use tempfile::TempDir;
 
-/// The size that a test resizes the window to. The Broadway display's monitor is 1024 by 768, and GTK clamps a default size to the monitor, so a size that fits inside it reads back as it was set.
-const RESIZED: (i32, i32) = (800, 600);
+/// The smallest window size supported on a touch-only phone.
+const RESIZED: (i32, i32) = (360, 294);
 
 /// The default size of the main window, which it opens at when the settings hold no usable size.
 const DEFAULT: (i32, i32) = (1000, 700);
@@ -109,7 +109,7 @@ fn a_saved_size_that_is_too_small_is_ignored() {
     let folder = TempDir::new().expect("a temporary folder");
     run(move |ui| {
         // Each size has a side below the minimum, or is zero or negative. The settings still load, so the window shows and the prompt does not.
-        for (width, height) in [(100, 100), (0, 0), (-5, 700), (1000, 299), (399, 700)] {
+        for (width, height) in [(100, 100), (0, 0), (-5, 700), (1000, 293), (359, 700)] {
             let text = json!({
                 "version": 1,
                 "ftp": 200,
@@ -239,7 +239,7 @@ fn a_window_closed_at_its_saved_size_leaves_the_settings_file_as_it_was() {
         );
         assert_eq!(
             window.default_size(),
-            RESIZED,
+            (800, 600),
             "the window does not open at its saved size"
         );
 

@@ -79,13 +79,19 @@ impl SimpleComponent for TrainerDialog {
             set_child = &adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar {},
                 #[wrap(Some)]
-                set_content = &gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 12,
-                    set_margin_top: 12,
-                    set_margin_bottom: 12,
-                    set_margin_start: 12,
-                    set_margin_end: 12,
+                set_content = &gtk::ScrolledWindow {
+                    set_hscrollbar_policy: gtk::PolicyType::Never,
+                    set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                    set_min_content_height: 120,
+                    set_max_content_height: 600,
+                    #[wrap(Some)]
+                    set_child = &gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 12,
+                        set_margin_top: 12,
+                        set_margin_bottom: 12,
+                        set_margin_start: 12,
+                        set_margin_end: 12,
                     gtk::Label {
                         set_wrap: true,
                         set_xalign: 0.0,
@@ -175,6 +181,7 @@ impl SimpleComponent for TrainerDialog {
                                 connect_clicked => TrainerDialogInput::Forget,
                             },
                         },
+                    },
                     },
                 },
             },
