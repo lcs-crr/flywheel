@@ -232,6 +232,19 @@ impl SimpleComponent for MainWindow {
         preferences.connect_activate(move |_, _| action_sender.input(MainInput::OpenPreferences));
         window.add_action(&preferences);
 
+        window.add_action_entries([gio::ActionEntry::builder("about")
+            .activate(|window, _, _| {
+                adw::AboutDialog::builder()
+                    .application_name("Flywheel")
+                    .application_icon(APP_ID)
+                    .version(env!("CARGO_PKG_VERSION"))
+                    .license_type(gtk::License::Gpl30)
+                    .issue_url("https://github.com/lcs-crr/flywheel/issues")
+                    .build()
+                    .present(Some(window));
+            })
+            .build()]);
+
         let import = gio::SimpleAction::new("import", None);
         let import_sender = sender.clone();
         let import_window = window.clone();
@@ -417,10 +430,11 @@ impl MainWindow {
     }
 }
 
-/// The primary menu that each page's header bar shows. Its Preferences item runs the window's preferences action.
+/// The shared menu with Preferences first and About Flywheel last.
 pub(crate) fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     menu.append(Some("Preferences"), Some("win.preferences"));
+    menu.append(Some("About Flywheel"), Some("win.about"));
     menu
 }
 
@@ -453,10 +467,10 @@ fn choose_import_files(window: &adw::ApplicationWindow, sender: &ComponentSender
     });
 }
 
-/// The menu of the library's header bar: the primary menu with Import after Preferences, which stays first. Import runs the window's import action.
+/// The menu of the library's header bar, with Import between Preferences and About Flywheel.
 pub(crate) fn library_menu() -> gio::Menu {
     let menu = primary_menu();
-    menu.append(Some("Import…"), Some("win.import"));
+    menu.insert(1, Some("Import…"), Some("win.import"));
     menu
 }
 

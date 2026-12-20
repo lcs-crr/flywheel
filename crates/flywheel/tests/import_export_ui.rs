@@ -9,7 +9,9 @@ use common::app::{
     SHOWN_DEADLINE, launch, save, saved_workouts, workout, workouts_path, write_valid_settings,
 };
 use common::ui::run;
-use common::widgets::{find_action_row, find_label, find_menu_buttons_by_tooltip};
+use common::widgets::{
+    click, find_action_row, find_button, find_label, find_menu_buttons_by_tooltip,
+};
 use flywheel::MainInput;
 use flywheel_core::{
     Block, ExportError, Format, ImportError, MAX_FILE_BYTES, PowerTarget, Purpose, StepTarget,
@@ -56,7 +58,7 @@ fn menu_items(button: &gtk::MenuButton) -> Vec<(String, String)> {
 }
 
 #[test]
-fn the_main_menu_lists_preferences_then_import() {
+fn the_library_and_composer_main_menus_end_with_about_flywheel() {
     let folder = TempDir::new().expect("a temporary folder");
     write_valid_settings(&folder);
     run(move |ui| {
@@ -76,12 +78,62 @@ fn the_main_menu_lists_preferences_then_import() {
             .into_iter()
             .next()
             .expect("the main menu is shown");
+        let items = menu_items(&menu);
         assert_eq!(
-            menu_items(&menu),
-            vec![
-                ("Preferences".to_owned(), "win.preferences".to_owned()),
-                ("Import…".to_owned(), "win.import".to_owned()),
-            ]
+            items
+                .iter()
+                .map(|(label, _)| label.as_str())
+                .collect::<Vec<_>>(),
+            ["Preferences", "Import…", "About Flywheel"]
+        );
+        assert_eq!(items[0].1, "win.preferences");
+        assert_eq!(items[1].1, "win.import");
+        WidgetExt::activate_action(&menu, &items[2].1, None)
+            .expect("the About Flywheel menu item opens the dialog");
+
+        let about = window
+            .visible_dialog()
+            .and_downcast::<adw::AboutDialog>()
+            .expect("About Flywheel presents a standard About dialog");
+        assert_eq!(about.application_name(), "Flywheel");
+        assert_eq!(about.application_icon(), flywheel::APP_ID);
+        assert!(
+            ui.wait_until(SHOWN_DEADLINE, || find_label(
+                &about,
+                env!("CARGO_PKG_VERSION")
+            )
+            .is_some()),
+            "the About dialog does not show the running version"
+        );
+        assert_eq!(about.license_type(), gtk::License::Gpl30);
+        assert_eq!(
+            about.issue_url(),
+            "https://github.com/lcs-crr/flywheel/issues"
+        );
+
+        assert!(about.close());
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.visible_dialog().is_none()));
+        click(&find_button(window, "New workout").expect("the library can start a workout"));
+        assert!(ui.wait_until(SHOWN_DEADLINE, || !menu.is_mapped()));
+
+        let composer_menu = find_menu_buttons_by_tooltip(window, "Main menu")
+            .into_iter()
+            .next()
+            .expect("the composer shows the main menu");
+        let items = menu_items(&composer_menu);
+        assert_eq!(
+            items
+                .iter()
+                .map(|(label, _)| label.as_str())
+                .collect::<Vec<_>>(),
+            ["Preferences", "About Flywheel"]
+        );
+        WidgetExt::activate_action(&composer_menu, &items[1].1, None)
+            .expect("the composer menu can open About Flywheel");
+        assert!(
+            window
+                .visible_dialog()
+                .is_some_and(|dialog| dialog.is::<adw::AboutDialog>())
         );
     });
 }
