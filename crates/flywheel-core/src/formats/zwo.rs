@@ -14,7 +14,7 @@ const MAX_DEPTH: usize = 32;
 
 /// Writes `workout` as the text of a `.zwo` file, with a trailing newline.
 pub(super) fn write(workout: &Workout) -> String {
-    let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+    let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
     emit(
         &mut writer,
         Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)),
