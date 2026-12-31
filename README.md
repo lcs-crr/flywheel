@@ -38,32 +38,6 @@ sudo dnf install cargo rust clippy rustfmt gtk4-devel libadwaita-devel dbus-daem
 cargo run
 ```
 
-### Dev container
-
-The dev container includes Rust, GTK, and libadwaita. Make sure Docker or Podman works from your user account.
-
-#### Visual Studio Code
-
-Install Microsoft's [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension. Open this checkout and run **Dev Containers: Reopen in Container** from the command palette. If you use Podman, set `dev.containers.dockerPath` to `podman` before reopening. [VS Code container engine settings](https://code.visualstudio.com/remote/advancedcontainers/docker-options#_podman)
-
-#### VSCodium
-
-1. Install [Dev Containers OSS](https://open-vsx.org/extension/s-h-a-d-o-w/dev-containers-oss). For Podman with a native VSCodium install, set `dev-containers-oss.dockerPath` to `podman` in VSCodium's user settings.
-2. In VSCodium 1.140 and later, run **Preferences: Configure Runtime Arguments** from the command palette. In `argv.json`, add `"enable-proposed-api": ["s-h-a-d-o-w.dev-containers-oss"]` or append the extension ID to the existing array. Quit VSCodium completely and relaunch it to load the setting. The warning about native devcontainer permissions refers to this API opt-in. [Dev Containers OSS setup guide](https://github.com/s-h-a-d-o-w/dev-containers-oss#dev-containers-oss)
-3. If you use the VSCodium Flatpak with Podman, follow the steps below. Open this checkout and run **Dev Containers: Reopen Folder in Container** from the command palette.
-
-##### VSCodium Flatpak with Podman
-
-Set `dev-containers-oss.dockerPath` to the absolute path of [`.devcontainer/podman-host`](.devcontainer/podman-host) in your checkout. Set a temporary directory that both VSCodium and host Podman can access, then quit VSCodium completely and reopen it from the app launcher.
-
-```sh
-flatpak override --user --env=TMPDIR="$HOME/.var/app/com.vscodium.codium/cache" com.vscodium.codium
-```
-
-#### Running Flywheel
-
-Run the [checks below](#checks) in the container terminal. If linking the tests runs out of memory, use `cargo test --locked --jobs 2`. Use the host's `cargo run` or installed Flatpak for manual desktop and Bluetooth testing.
-
 ## Checks
 
 ```sh
