@@ -5,11 +5,13 @@
   <project_license>GPL-3.0-or-later</project_license>
 
   <name>Flywheel</name>
-  <summary>Compose FTP-relative bike workouts and ride them on a Bluetooth trainer</summary>
+  <summary>Create cycling workouts and ride them on your smart trainer</summary>
   <description>
-    <p>Flywheel is a GNOME app for composing time-based cycling workouts out of simple blocks, and for riding them on a Bluetooth bike trainer. Every power target is a percentage of your FTP, so a workout follows your FTP when it changes.</p>
+    <p>Build structured cycling workouts with warm-ups, intervals, ramps, recovery periods and cool-downs. Set power targets as a percentage of your Functional Threshold Power (FTP), so your workouts adapt as your fitness changes.</p>
+    <p>Connect your smart trainer over Bluetooth and start riding. Flywheel automatically adjusts resistance to match your workout while displaying your live power, cadence and progress.</p>
   </description>
   <url type="homepage">https://github.com/lcs-crr/flywheel</url>
+  <url type="help">https://github.com/lcs-crr/flywheel/blob/main/README.md</url>
   <url type="bugtracker">https://github.com/lcs-crr/flywheel/issues</url>
   <url type="vcs-browser">https://github.com/lcs-crr/flywheel</url>
   <developer id="io.github.lcs_crr">
@@ -22,12 +24,13 @@
   </provides>
 
   <categories>
+    <category>Utility</category>
     <category>Sports</category>
   </categories>
 
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="0.8.5" date="2027-01-01"/>
+    <release version="0.8.6" date="2027-01-01"/>
   </releases>
 </component>
