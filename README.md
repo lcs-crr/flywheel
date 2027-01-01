@@ -2,7 +2,11 @@
 
 # Flywheel
 
-Flywheel is a GNOME app, written in Rust with GTK 4 and libadwaita, that composes FTP-relative bike workouts and rides them on a Bluetooth bike trainer.
+Create indoor cycling workouts and ride them on your Bluetooth smart trainer. Flywheel runs on GNOME and adjusts your trainer’s resistance as you ride.
+
+Set power targets as a percentage of your functional threshold power (FTP). For example, a 90% interval targets 180 W at an FTP of 200 W. Update your FTP to 220 W and the same interval targets 198 W.
+
+[Install Flywheel](#installing-a-release) · [Connect a trainer](#your-first-ride) · [Preview a ride without a trainer](#previewing-a-ride-without-a-trainer)
 
 ## Screenshots
 
@@ -13,22 +17,44 @@ Flywheel is a GNOME app, written in Rust with GTK 4 and libadwaita, that compose
 
 ## What it does
 
-- Composes workouts from eight block choices, with targets and ranges relative to your FTP. Configure your own power zones or start from the standard 6-, 7- or 8-zone choice, add step names, notes and cadence targets, and make steps open-ended.
-- Keeps a library of your workouts and the built-in ones. The ramp FTP test stays read-only; Duplicate saves an editable copy.
-- Rides a workout on the trainer. The ride screen shows the workout's profile with a marker for now and your power drawn over the part you have ridden. You can pause, stop, skip a block, nudge the intensity by 5% steps, and set the grade in a free-ride block.
-- Runs the ramp FTP test, scores it and proposes a new FTP.
-- Imports and exports workouts as MRC, ERG and ZWO files, refusing a file or export when Flywheel cannot preserve its workout settings. The MRC and ERG layouts were not checked against the format documentation, so files from other software may differ in small details.
-- Remembers the size of the main window between sessions.
+- **Build a workout.** Combine warm-ups, steady efforts, ramps, repeated intervals, free rides and cool-downs. Add cadence targets and notes, or leave a step open until you’re ready to advance.
+- **Follow your ride.** Compare live power with the workout profile and see how long you have left in each effort. Flywheel shows cadence and heart rate when your trainer reports them.
+- **Adjust as you go.** Change intensity in 5% steps, skip a block or pause. During free rides, you can adjust the simulated gradient.
+- **Estimate your FTP.** Ride the built-in ramp test and review the FTP Flywheel suggests. Choose **Duplicate** to edit a copy of the test.
+- **Set your power zones.** Start with six, seven or eight zones, or define your own.
 
-Your settings are kept in a `flywheel` folder under your user config folder, and your workouts in a `flywheel` folder under your user data folder.
+Flywheel imports and exports MRC, ERG and ZWO files. It refuses conversions that would lose workout settings. Compatibility with the MRC and ERG specifications hasn’t been fully verified.
 
 ## Requirements
 
-Flywheel drives the trainer through the standard Bluetooth Fitness Machine Service (FTMS) only, so it needs a trainer that supports FTMS, and BlueZ on Linux. See `docs/adr/0002-trainer-control-through-ftms-only.md`. It is not on Flathub yet: install a release bundle, as described under "Installing a release", or build the Flatpak yourself, as described under "Building a Flatpak".
+To control a trainer, Flywheel needs Linux with BlueZ and a trainer that supports power measurement and target power control over the [Bluetooth Fitness Machine Service (FTMS)](docs/adr/0002-trainer-control-through-ftms-only.md).
 
-Connect your trainer in **GNOME Settings → Bluetooth**, then select it from the trainer button in Flywheel. If you have trouble connecting, see [Troubleshoot trainer connections](docs/trainer-connection-troubleshooting.md).
+## Installing a release
+
+Download `flywheel.flatpak` from the [latest GitHub release](https://github.com/lcs-crr/flywheel/releases/latest). Open a terminal in the download folder and run the following commands. Flathub supplies the GNOME runtime.
+
+```sh
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flywheel.flatpak
+flatpak run io.github.lcs_crr.Flywheel
+```
+
+To update Flywheel, install the newer bundle over the existing one.
+
+## Your first ride
+
+1. Open Flywheel and enter your FTP in watts. You can change it later in **Preferences**.
+2. Connect your trainer in **GNOME Settings → Bluetooth**.
+3. Select the Bluetooth button in Flywheel and choose your trainer.
+4. Choose **New** to build a workout, or select **Ride** beside the built-in ramp test.
+
+If the trainer doesn’t appear or won’t connect, see [Troubleshoot trainer connections](docs/trainer-connection-troubleshooting.md).
+
+Flywheel saves settings in the `flywheel` folder under your user configuration directory and workouts in the `flywheel` folder under your user data directory.
 
 ## Layout
+
+Flywheel is written in Rust with GTK 4 and libadwaita.
 
 - `crates/flywheel-core`: the workout and ride model, the FTP test and the file formats, with no GTK.
 - `crates/flywheel-trainer`: the FTMS client over BlueZ, and the fake and replay trainers.
@@ -105,17 +131,9 @@ The application ID is `io.github.lcs_crr.Flywheel`. It is set once in `APP_ID` i
 
 The metainfo's homepage, bug tracker and source-code URLs point at the GitHub project, and its developer name is the maintainer's public name.
 
-## Installing a release
+## Publishing releases
 
 Every version that reaches `main` gets a git tag `v<version>` and a GitHub Release on the [Releases page](https://github.com/lcs-crr/flywheel/releases), with `flywheel.flatpak` attached. The bundle downloads without a GitHub login and stays there after the CI artifact expires, and GitHub generates the release notes from the pull request titles.
-
-To install a release, download `flywheel.flatpak`, then run the commands below. The app needs the GNOME 50 runtime from Flathub, so the first command makes sure that remote exists. Installing a newer bundle over an installed one replaces it.
-
-```sh
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user flywheel.flatpak
-flatpak run io.github.lcs_crr.Flywheel
-```
 
 CI's `release` job runs after the checks, the `cargo-sources` check and the Flatpak build pass on a push to `main`. It tags the pushed commit, attaches the bundle that the same run's Flatpak build produced, and does nothing when the run is repeated on the same commit. If the version's tag already exists on a different commit, the job fails and names both commits, which means a change landed without raising the version.
 
