@@ -74,6 +74,7 @@ impl SimpleComponent for TrainerDialog {
         adw::Dialog {
             set_title: "Trainer",
             set_content_width: 360,
+            set_follows_content_size: true,
             connect_closed => TrainerDialogInput::Closed,
             #[wrap(Some)]
             set_child = &adw::ToolbarView {
@@ -84,6 +85,7 @@ impl SimpleComponent for TrainerDialog {
                     set_vscrollbar_policy: gtk::PolicyType::Automatic,
                     set_min_content_height: 120,
                     set_max_content_height: 600,
+                    set_propagate_natural_height: true,
                     #[wrap(Some)]
                     set_child = &gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
