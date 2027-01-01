@@ -63,8 +63,8 @@
   </screenshots>
 
   <releases>
-    <release version="0.9.5" date="2027-01-01">
-      <url type="details">https://github.com/lcs-crr/flywheel/releases/tag/v0.9.5</url>
+    <release version="0.9.6" date="2027-01-01">
+      <url type="details">https://github.com/lcs-crr/flywheel/releases/tag/v0.9.6</url>
     </release>
   </releases>
 </component>
