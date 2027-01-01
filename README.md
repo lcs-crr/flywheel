@@ -1,8 +1,8 @@
+<p align="center"><img src="data/icons/hicolor/scalable/apps/io.github.lcs_crr.Flywheel.svg" alt="Flywheel app icon" width="128" height="128"></p>
+
 # Flywheel
 
 Flywheel is a GNOME app, written in Rust with GTK 4 and libadwaita, that composes FTP-relative bike workouts and rides them on a Bluetooth bike trainer.
-
-![Flywheel app icon](data/icons/hicolor/scalable/apps/io.github.lcs_crr.Flywheel.svg)
 
 ## Screenshots
 
