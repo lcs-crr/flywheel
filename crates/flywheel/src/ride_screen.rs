@@ -24,21 +24,24 @@ use crate::trainer_status::ConnectedTrainer;
 
 /// How often the page reads the clock, so its labels are at most this late.
 const TICK: Duration = Duration::from_millis(100);
-/// The height of the profile on the ride page in pixels, a little shorter than the composer's.
+/// Minimum graph height before it takes up spare vertical space.
 const GRAPH_HEIGHT_PX: i32 = 140;
 
 /// The focus ring of the profile on the ride page. GTK draws no focus ring for a plain drawing area, so the rule draws the outline itself, in the theme's accent colour and only while the focus is visible, as keyboard focus is.
-const GRAPH_FOCUS_CSS: &str = "#ride-profile:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -2px; }";
+const RIDE_CSS: &str = "
+.ride-status.horizontal .ride-value { font-size: 2.2em; font-weight: 800; font-feature-settings: 'tnum'; }
+.ride-readings.horizontal label { font-size: 1.25em; font-feature-settings: 'tnum'; }
+#ride-profile:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -2px; }";
 
-/// Adds `GRAPH_FOCUS_CSS` to the display once for the whole process, so that the ride pages do not each add a provider.
-fn load_graph_focus_css() {
+/// Adds `RIDE_CSS` to the display once for the whole process, so that the ride pages do not each add a provider.
+fn load_ride_css() {
     static LOADED: std::sync::Once = std::sync::Once::new();
     LOADED.call_once(|| {
         let Some(display) = gdk::Display::default() else {
             return;
         };
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(GRAPH_FOCUS_CSS);
+        provider.load_from_string(RIDE_CSS);
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
@@ -303,6 +306,13 @@ fn detail(text: &str) -> gtk::Label {
     label
 }
 
+fn remaining(label: &gtk::Label, left: Duration, unit: &str) {
+    label.set_markup(&format!(
+        "{} <span size='11pt' weight='normal' alpha='75%'>left in {unit}</span>",
+        format_total(left.as_secs())
+    ));
+}
+
 /// A centred column of the given widgets.
 fn column(children: &[&gtk::Widget]) -> gtk::Box {
     let column = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -382,22 +392,28 @@ impl SimpleComponent for RideScreen {
         let cadence = detail("— rpm");
         let heart_rate = detail("— bpm");
         heart_rate.set_visible(false);
-        let live = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-        live.set_halign(gtk::Align::Center);
-        live.append(&cadence);
-        live.append(&heart_rate);
         let elapsed = detail("");
         let intensity = small("Intensity 100%");
+        let live = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        live.add_css_class("ride-readings");
+        // Keep elapsed time in the right column before the first heart-rate sample.
+        for reading in [&cadence, &heart_rate, &elapsed] {
+            let slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            slot.append(reading);
+            live.append(&slot);
+        }
         let riding_page = column(&[
+            live.upcast_ref(),
             block.upcast_ref(),
             part.upcast_ref(),
             step_details.upcast_ref(),
-            workout_left.upcast_ref(),
             next.upcast_ref(),
-            live.upcast_ref(),
-            elapsed.upcast_ref(),
             intensity.upcast_ref(),
         ]);
+        riding_page.set_spacing(6);
+        for label in [&elapsed, &part, &intensity] {
+            label.add_css_class("dim-label");
+        }
 
         let complete_title = heading("Workout complete");
         let complete_elapsed = detail("");
@@ -417,7 +433,7 @@ impl SimpleComponent for RideScreen {
 
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::None);
-        stack.set_vexpand(true);
+        stack.set_vhomogeneous(false);
         stack.add_named(&countdown_page, Some(COUNTDOWN_PAGE));
         stack.add_named(&riding_page, Some(RIDING_PAGE));
         stack.add_named(&complete_page, Some(COMPLETE_PAGE));
@@ -466,7 +482,7 @@ impl SimpleComponent for RideScreen {
         grades.append(&grade_down);
         grades.append(&grade_up);
 
-        load_graph_focus_css();
+        load_ride_css();
         let graph = Chart::new();
         graph.set_widget_name("ride-profile");
         graph.set_content_height(GRAPH_HEIGHT_PX);
@@ -537,14 +553,39 @@ impl SimpleComponent for RideScreen {
         back_to_now.connect_clicked(move |_| back_sender.input(RideScreenInput::BackToNow));
 
         let graph_overlay = gtk::Overlay::new();
+        graph_overlay.set_vexpand(true);
         graph_overlay.set_child(Some(&graph));
         graph_overlay.add_overlay(&back_to_now);
 
         let status = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        status.append(&target);
-        status.append(&grade);
-        status.append(&time_left);
-        status.append(&power);
+        status.add_css_class("ride-status");
+        for value in [&power, &time_left, &workout_left] {
+            value.add_css_class("ride-value");
+            value.set_justify(gtk::Justification::Center);
+        }
+        let effort = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        effort.append(&power);
+        effort.append(&target);
+        effort.append(&grade);
+        status.append(&effort);
+        // Keep the centre column in place during an open-ended step.
+        let step = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        step.append(&time_left);
+        status.append(&step);
+        workout_left.set_valign(gtk::Align::Start);
+        status.append(&workout_left);
+
+        let wide = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("min-width: 760sp").expect("valid ride breakpoint"),
+        );
+        for row in [&status, &live] {
+            wide.add_setter(
+                row,
+                "orientation",
+                Some(&gtk::Orientation::Horizontal.to_value()),
+            );
+            wide.add_setter(row, "homogeneous", Some(&true.to_value()));
+        }
 
         let scroll_content = gtk::Box::new(gtk::Orientation::Vertical, 18);
         scroll_content.append(&stack);
@@ -576,7 +617,20 @@ impl SimpleComponent for RideScreen {
 
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
-        toolbar.set_content(Some(&content));
+        let layout = adw::BreakpointBin::new();
+        layout.set_size_request(320, 200);
+        let narrow = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("max-width: 440sp").expect("valid controls breakpoint"),
+        );
+        narrow.add_setter(
+            &tuning,
+            "orientation",
+            Some(&gtk::Orientation::Vertical.to_value()),
+        );
+        layout.add_breakpoint(narrow);
+        layout.set_child(Some(&content));
+        layout.add_breakpoint(wide);
+        toolbar.set_content(Some(&layout));
         root.set_child(Some(&toolbar));
 
         let clock = init.clock.clone();
@@ -936,15 +990,11 @@ impl RideScreen {
                         self.time_left.set_visible(false);
                     } else if ride.part_label().is_some() {
                         if let Some(left) = ride.time_left_in_part() {
-                            self.time_left.set_label(&format!(
-                                "{} left in step",
-                                format_total(left.as_secs())
-                            ));
+                            remaining(&self.time_left, left, "step");
                             self.time_left.set_visible(true);
                         }
                     } else if let Some(left) = ride.time_left_in_block() {
-                        self.time_left
-                            .set_label(&format!("{} left in block", format_total(left.as_secs())));
+                        remaining(&self.time_left, left, "block");
                         self.time_left.set_visible(true);
                     }
                     self.target.set_visible(true);
@@ -1210,14 +1260,11 @@ impl RideScreen {
         self.graph.show_power(&self.power_trace);
     }
 
-    /// The labels of a riding page that change while the ride runs: the intensity, the time left in the workout, the next block, and the live readings. A dash stands for a reading that is missing or stale, and the heart rate is shown only once the trainer has reported one.
+    /// The labels of a riding page that change while the ride runs: the intensity, the time left in the workout, the next effort, and the live readings. A dash stands for a reading that is missing or stale, and the heart rate is shown only once the trainer has reported one.
     fn refresh_live(&self, ride: &Ride) {
         let workout_left = ride.time_left_in_workout().unwrap_or_default();
-        self.workout_left.set_label(&format!(
-            "{} left in workout",
-            format_total(workout_left.as_secs())
-        ));
-        match ride.next_text() {
+        remaining(&self.workout_left, workout_left, "workout");
+        match ride.next_effort_text() {
             Some(text) => {
                 self.next.set_label(&text);
                 self.next.set_visible(true);
