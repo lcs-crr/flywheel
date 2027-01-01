@@ -757,7 +757,7 @@ impl Ride {
         let current = &self.plan.blocks[block];
         // Several stages of a stepped ramp can belong to the same named step.
         let label = current.parts[part].label;
-        let (sequence, next) =
+        let (effort_block, next) =
             if let Some(next) = current.parts[part + 1..].iter().find(|p| p.label != label) {
                 (current, next)
             } else if let Some(block) = self.next_block().filter(|b| b.parts[0].label.is_some()) {
@@ -769,7 +769,7 @@ impl Ride {
         let name = match next.label?.part {
             IntervalPart::Work => "Work".to_owned(),
             IntervalPart::Rest => "Rest".to_owned(),
-            IntervalPart::Part { number, .. } => match &sequence.block {
+            IntervalPart::Part { number, .. } => match &effort_block.block {
                 Block::Repeat { steps, .. } => {
                     let step = steps.get(usize::try_from(number.checked_sub(1)?).ok()?)?;
                     if step.open_ended {
