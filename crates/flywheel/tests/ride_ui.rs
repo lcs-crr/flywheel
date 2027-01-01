@@ -404,12 +404,33 @@ fn the_live_ride_status_and_controls_stay_visible_at_the_minimum_window_size() {
 
         window.set_default_size(640, 480);
         assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 640
-            && window.height() == 480));
+            && window.height() == 480
+            && graph.is_mapped()));
         assert!(shows(&window, "180 W"), "resizing reset the live power");
         assert!(
             shows(&window, "1:00 left in block"),
             "resizing reset the ride clock"
         );
+
+        window.set_default_size(1000, 700);
+        assert!(ui.wait_until(SHOWN_DEADLINE, || window.width() == 1000
+            && graph.is_mapped()));
+        wait_for_label(ui, &window, "180 W");
+        let bounds = |text| {
+            find_label(&window, text)
+                .unwrap()
+                .compute_bounds(&window)
+                .unwrap()
+        };
+        let watts = bounds("180 W");
+        let step = bounds("1:00 left in block");
+        let workout = bounds("3:00 left in workout");
+        assert!(
+            watts.x() + watts.width() <= step.x() && step.x() + step.width() <= workout.x(),
+            "expected three columns: {watts:?} {step:?} {workout:?}"
+        );
+        assert!((watts.y() - step.y()).abs() < 5.0 && (step.y() - workout.y()).abs() < 5.0);
+        assert!(graph.height() > 140);
     });
 }
 
@@ -1440,7 +1461,7 @@ fn power_is_the_average_of_the_last_three_seconds_and_drops_out_after_them() {
 }
 
 #[test]
-fn the_next_line_follows_the_ride_through_each_block_and_says_finish_on_the_last() {
+fn the_next_line_shows_the_upcoming_rest_inside_the_last_block() {
     run(|ui| {
         let mut saved = workout(7, "Mixed ride", &[(50, 60)]);
         saved
@@ -1461,10 +1482,14 @@ fn the_next_line_follows_the_ride_through_each_block_and_says_finish_on_the_last
 
         click(&skip_button(&window));
         wait_for_label(ui, &window, "Block 2 of 3");
-        wait_for_label(ui, &window, "Next: Intervals 4 × 3:00 / 3:00, 24:00");
+        wait_for_label(ui, &window, "Next: Work, 3:00");
 
         click(&skip_button(&window));
         wait_for_label(ui, &window, "Block 3 of 3");
+        wait_for_label(ui, &window, "Next: Rest, 3:00");
+        advance(ui, &clock, secs(180));
+        wait_for_label(ui, &window, "Next: Work, 3:00");
+        advance(ui, &clock, secs(1080));
         wait_for_label(ui, &window, "Next: Finish");
     });
 }

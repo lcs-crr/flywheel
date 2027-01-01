@@ -749,6 +749,41 @@ impl Ride {
         self.plan.blocks.get(block + 1)
     }
 
+    /// Preview the next repeat step, falling back to the next block at the end of a sequence.
+    pub fn next_effort_text(&self) -> Option<String> {
+        let Stage::Riding { block, part, .. } = self.stage()? else {
+            return None;
+        };
+        let current = &self.plan.blocks[block];
+        // Several stages of a stepped ramp can belong to the same named step.
+        let label = current.parts[part].label;
+        let (sequence, next) =
+            if let Some(next) = current.parts[part + 1..].iter().find(|p| p.label != label) {
+                (current, next)
+            } else if let Some(block) = self.next_block().filter(|b| b.parts[0].label.is_some()) {
+                (block, &block.parts[0])
+            } else {
+                return self.next_text();
+            };
+        let mut duration = next.duration.as_secs();
+        let name = match next.label?.part {
+            IntervalPart::Work => "Work".to_owned(),
+            IntervalPart::Rest => "Rest".to_owned(),
+            IntervalPart::Part { number, .. } => match &sequence.block {
+                Block::Repeat { steps, .. } => {
+                    let step = steps.get(usize::try_from(number.checked_sub(1)?).ok()?)?;
+                    if step.open_ended {
+                        return Some(format!("Next: {}, open-ended", step.name));
+                    }
+                    duration = u64::from(step.duration_secs);
+                    step.name.clone()
+                }
+                _ => format!("Part {number}"),
+            },
+        };
+        Some(format!("Next: {name}, {}", format_total(duration)))
+    }
+
     /// The line the rider reads for the block after the one being ridden, such as "Next: Steady 60% (120 W), 5:00", or "Next: Finish" on the last block. None unless a block is being ridden or is paused.
     pub fn next_text(&self) -> Option<String> {
         self.block_index()?;
