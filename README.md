@@ -141,11 +141,11 @@ CI's `release` job runs after the checks, the `cargo-sources` check and the Flat
 
 This builds a Flatpak of Flywheel on your own machine. It is local-only: Flywheel is not on Flathub, the manifest `io.github.lcs_crr.Flywheel.yml` is not a Flathub submission, and the result is a bundle file that you install yourself.
 
-Once per machine, make sure the Flathub remote exists, then install the Flatpak builder, the GNOME 50 platform and SDK, and the `rust-stable` SDK extension. GNOME 50 is built on Freedesktop 25.08, so the extension is its `25.08` branch.
+Once per machine, make sure the Flathub remote exists, then install the Flatpak builder, the GNOME 51 platform and SDK, and the `rust-stable` SDK extension. GNOME 51 is built on Freedesktop 26.08, so the extension is its `26.08` branch.
 
 ```sh
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install flathub org.flatpak.Builder org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
+flatpak install flathub org.flatpak.Builder org.gnome.Platform//51 org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.rust-stable//26.08
 ```
 
 Then, from the repo root, build the manifest, turn the result into a bundle, install the bundle for your user and run it:
@@ -157,7 +157,7 @@ flatpak install --user flywheel.flatpak
 flatpak run io.github.lcs_crr.Flywheel
 ```
 
-The first command downloads every crate listed in `cargo-sources.json`, which is the build's only network use, and then compiles the app in release mode with `cargo` running offline inside the SDK. That took about 30 seconds on a 16-core machine. Together with the bundle step it leaves `.flatpak-builder/` (the download and build cache), `build-dir/`, `repo/` and `flywheel.flatpak` in the repo root, and git ignores all four. The install step asks you to confirm, and the app needs the GNOME 50 runtime from the setup step. Installing a newer bundle over an installed one replaces it.
+The first command downloads every crate listed in `cargo-sources.json`, which is the build's only network use, and then compiles the app in release mode with `cargo` running offline inside the SDK. That took about 30 seconds on a 16-core machine. Together with the bundle step it leaves `.flatpak-builder/` (the download and build cache), `build-dir/`, `repo/` and `flywheel.flatpak` in the repo root, and git ignores all four. The install step asks you to confirm, and the app needs the GNOME 51 runtime from the setup step. Installing a newer bundle over an installed one replaces it.
 
 CI builds the manifest on every push to `main` and every pull request, in a Flathub image with nothing cached, so each run compiles every crate from scratch with the build sandbox offline. Each run also bundles the result and keeps it as the `flywheel-flatpak` workflow artifact, a zip with `flywheel.flatpak` inside, which expires after the repository's artifact retention period (90 days by default). Download it from the run's page, unzip it, and install it with `flatpak install --user flywheel.flatpak` as above. A push to `main` that brings a new version also publishes the bundle as a GitHub Release, as described under "Installing a release".
 

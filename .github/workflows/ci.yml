@@ -102,9 +102,9 @@ jobs:
   # Builds the Flatpak from the manifest, much as the README's "Building a Flatpak" section does, and keeps the result as a workflow artifact, a single-file bundle you can install, so a run can be tried on a machine before it merges. It is also what the `release` job attaches to a GitHub Release when a push to main brings a new version, and the artifact itself still expires with the run's retention period. The build sandbox has no network unless the manifest asks for it, and this manifest asks for none, so cargo runs offline on the crates from cargo-sources.json and a locked crate missing from that list fails the build. Nothing is cached, so every run builds every crate from scratch.
   flatpak:
     runs-on: ubuntu-latest
-    # flatpak-builder builds inside a bubblewrap sandbox, which needs user namespaces, and a privileged container lets it start. Flathub's image has flatpak-builder, the Flathub remote and the GNOME 50 platform and SDK, but not the Rust SDK extension, which --install-deps-from installs.
+    # flatpak-builder builds inside a bubblewrap sandbox, which needs user namespaces, and a privileged container lets it start. Flathub's image has flatpak-builder, the Flathub remote and the GNOME 51 platform and SDK, but not the Rust SDK extension, which --install-deps-from installs.
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
       - name: Check out repository
