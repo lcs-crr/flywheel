@@ -164,6 +164,7 @@ def bump(root, target, date):
     new_cargo = apply_edits(cargo, [(v_start, v_end, new)])
     new_lock = apply_edits(lock, lock_edits)
     new_meta = apply_edits(meta, meta_edits)
+    new_meta = new_meta.replace("/releases/tag/v" + current + "</url>", "/releases/tag/v" + new + "</url>")
     write(cargo_path, new_cargo)
     write(lock_path, new_lock)
     write(meta_path, new_meta)
