@@ -30,7 +30,30 @@
 
   <content_rating type="oars-1.1"/>
 
+  <screenshots>
+    <screenshot type="default">
+      <caption>Edit the warm-up and five work intervals in a VO₂ max workout</caption>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/intervals-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Follow live power, cadence and heart rate during a work interval</caption>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/interval-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browse saved workouts in dark mode</caption>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/library-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Build a workout with a warm-up, five intervals and a cool-down</caption>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/intervals-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choose a saved workout or start a ramp test</caption>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/library-light.png</image>
+    </screenshot>
+  </screenshots>
+
   <releases>
-    <release version="0.9.0" date="2027-01-01"/>
+    <release version="0.9.1" date="2027-01-01"/>
   </releases>
 </component>
