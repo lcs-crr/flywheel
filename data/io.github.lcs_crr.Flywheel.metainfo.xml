@@ -30,32 +30,41 @@
 
   <content_rating type="oars-1.1"/>
 
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+
   <screenshots>
     <screenshot type="default">
       <caption>Edit the warm-up and five work intervals in a VO₂ max workout</caption>
-      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/intervals-dark.png</image>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/243249eb3b72d0ff7d7b27edab05557141108b5e/docs/screenshots/intervals-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Follow live power, cadence and heart rate during a work interval</caption>
-      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/interval-dark.png</image>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/243249eb3b72d0ff7d7b27edab05557141108b5e/docs/screenshots/interval-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse saved workouts in dark mode</caption>
-      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/library-dark.png</image>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/243249eb3b72d0ff7d7b27edab05557141108b5e/docs/screenshots/library-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Build a workout with a warm-up, five intervals and a cool-down</caption>
-      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/intervals-light.png</image>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/243249eb3b72d0ff7d7b27edab05557141108b5e/docs/screenshots/intervals-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Choose a saved workout or start a ramp test</caption>
-      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/v0.9.1/docs/screenshots/library-light.png</image>
+      <image type="source">https://raw.githubusercontent.com/lcs-crr/flywheel/243249eb3b72d0ff7d7b27edab05557141108b5e/docs/screenshots/library-light.png</image>
     </screenshot>
   </screenshots>
 
   <releases>
-    <release version="0.9.4" date="2027-01-01">
-      <url type="details">https://github.com/lcs-crr/flywheel/releases/tag/v0.9.4</url>
+    <release version="0.9.5" date="2027-01-01">
+      <url type="details">https://github.com/lcs-crr/flywheel/releases/tag/v0.9.5</url>
     </release>
   </releases>
 </component>
