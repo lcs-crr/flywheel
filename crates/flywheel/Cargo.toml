@@ -1,6 +1,6 @@
 [package]
 name = "flywheel"
-description = "Compose FTP-relative bike workouts and ride them on a Bluetooth trainer"
+description = "Create cycling workouts and ride them on your smart trainer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
